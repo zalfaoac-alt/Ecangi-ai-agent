@@ -76,7 +76,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Upload every screenshot and manifest
-        if: always()
+        # The isolated journey takes no screenshots: its own script demands the exact pass and prints its evidence.
+        if: always() && inputs.only != 'G02'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.api == 34 && 'emulator-step-screenshots' || format('emulator-step-screenshots-api-{0}', matrix.api) }}

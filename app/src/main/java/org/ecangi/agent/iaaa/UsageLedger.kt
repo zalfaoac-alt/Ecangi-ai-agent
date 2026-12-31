@@ -4,6 +4,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
@@ -35,6 +36,10 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         // An older generation may have lost entire days, not merely counters in surviving rows.
         internal const val HISTORY_INCOMPLETE = "_history_incomplete"
 
+        /** Shown to him when nothing can be counted, so nothing is sent. */
+        internal fun meterLost() =
+            tr("لم أرسل السؤال: سجل الاستهلاك على هاتفك لا يُفتح الآن. أعد المحاولة، وإن تكرر ذلك فافتح صفحة الذاكرة واختر الاسترجاع من نسخة أو البدء من جديد.")
+
         fun parseUsage(body: String): Day? = UsageResponseCodec.parseUsage(body)
         fun parseBalance(body: String): String? = UsageResponseCodec.parseBalance(body)
         fun line(d: Day?): String = UsageResponseCodec.line(d)
@@ -58,6 +63,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
 
     /** Persist uncertainty BEFORE crossing the transport boundary; if storage is unavailable, never dispatch. */
     private fun begin(): Attempt = synchronized(lock) {
+        repairOlderGeneration()   // a readable older count must never keep Eagle from answering
         val attempt = Attempt(LocalDate.now(), java.util.UUID.randomUUID().toString())
         val all = read(forWrite = true)
         val old = previous(all, attempt.day)
@@ -84,7 +90,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     }
 
     private fun writeAll(all: JSONObject) {
-        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.isRouted(file)) { org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, all.toString()); return }
+        if (SecureJson.isRouted(file)) { org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, all.toString()); return }
         StorageRecovery.writeAtomically(file, all.toString())
     }
 
@@ -94,10 +100,15 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
      * The vault retains both original ciphertexts; uncertainty is recorded in the same atomic write. */
     internal fun prepareOwnerRestore() = synchronized(lock) {
         check(SecureJson.restoreCaller()) { "usage recovery requires owner restore" }
-        if (!SecureJson.isRouted(file)) return@synchronized
+        repairOlderGeneration()
+    }
+    /** The newest copy is damaged and the one before it opens: the counts go on from it, and the history says for good that
+     * something is missing. */
+    private fun repairOlderGeneration() {
+        if (!SecureJson.isRouted(file)) return
         var body: String? = null
         val status = SecureJson.readWithStatus(file) { body = it }
-        if (status != SecureJson.ReadStatus.PREVIOUS) return@synchronized
+        if (status != SecureJson.ReadStatus.PREVIOUS) return
         val old = JSONObject(checkNotNull(body))
         historyIncomplete(old)
         old.keys().asSequence().filter { it != HISTORY_INCOMPLETE }.toList().forEach { key ->
@@ -256,7 +267,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         val attempt = try { begin() }
         catch (failure: Exception) {
             // Local accounting failure is not a provider outage: no retry or fallback may bypass it.
-            throw ProviderFailure.Unavailable("usage ledger unavailable before dispatch").apply { initCause(failure) }
+            throw ProviderFailure.Unavailable(meterLost()).apply { initCause(failure) }
         }
         val response = try { chain.proceed(chain.request()) }
         catch (failure: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached) {

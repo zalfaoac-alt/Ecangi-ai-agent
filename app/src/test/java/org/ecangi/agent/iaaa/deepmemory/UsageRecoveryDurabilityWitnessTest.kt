@@ -86,4 +86,29 @@ class UsageRecoveryDurabilityWitnessTest {
         assertFalse(ledger().measuredDay(day,ZoneOffset.UTC).complete)
         assertTrue(ledger().month(day).partial)
     }
+    private fun send(client:okhttp3.OkHttpClient)=client.newCall(okhttp3.Request.Builder().url("http://localhost/").build()).execute().use{it.code}
+    private fun meteredClient(reached:()->Unit)=okhttp3.OkHttpClient.Builder().addInterceptor(ledger()).addInterceptor{chain->
+        reached()
+        okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("ok")
+            .body(okhttp3.ResponseBody.create(null,"{\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"prompt_cache_hit_tokens\":1,\"completion_tokens\":2}}")).build()
+    }.build()
+    /** The meter only counts: an older readable count must not stop every question he asks, and stays marked as incomplete. */
+    @Test fun aRecoveredOlderCountStillLetsQuestionsThroughAndStaysIncomplete() {
+        broken()
+        var sent=0
+        val client=meteredClient{sent++}
+        repeat(2){assertEquals(200,send(client))}
+        assertEquals(2,sent)
+        assertEquals(2L,ledger().day(LocalDate.now())!!.calls)
+        assertFalse(period().first.complete);assertEquals(count.calls,period().first.day!!.calls)
+    }
+    @Test fun aLostMeterIsToldInPlainWordsAndNothingIsSent() {
+        seed(count);DeviceKey.override={null}
+        var sent=0
+        val failure=runCatching{send(meteredClient{sent++})}.exceptionOrNull()
+        assertEquals(0,sent)
+        assertTrue(failure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
+        assertEquals(UsageLedger.meterLost(),(failure as org.ecangi.agent.iaaa.ProviderFailure.Unavailable).text)
+        assertFalse("no internal wording",failure.text.contains("ledger"))
+    }
 }

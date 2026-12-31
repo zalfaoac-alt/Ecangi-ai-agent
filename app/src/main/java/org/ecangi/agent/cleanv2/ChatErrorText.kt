@@ -16,7 +16,7 @@ object ChatErrorText {
         val message = e.message.orEmpty()
         return compatibleErrorText(e, ::pick) ?: when {
             e is ProviderFailure.LastTry -> ProviderFailure.message(lang, ProviderFailure.Kind.CONNECTION)
-            e is ProviderFailure.Unavailable -> e.text
+            e is ProviderFailure.Unavailable -> ChatInternalText.of(e, ::pick)
             e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",
                 "The service took too long, so the request was stopped. Please try again.",
