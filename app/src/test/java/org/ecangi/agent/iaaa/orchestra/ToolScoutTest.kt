@@ -53,6 +53,15 @@ class ToolScoutTest {
         assertFalse(r.blind)
     }
 
+    /** Servers switched off: what they once offered is not proposed, and he is told that they were not searched. */
+    @Test fun serversSwitchedOffOfferNothingEvenIfTheyAreKnown() {
+        ports.registryOn = false
+        ports.known = { listOf(option("mcp:s/translate_text", "translate_text", "Translate text")) }
+        val r = look(request(step("translate text")))
+        assertEquals(listOf(null), best(r))
+        assertEquals(Coverage.OFF, r.coverage.gaps(0)[ToolScout.MCP])
+    }
+
     @Test fun nothingFoundBecauseASourceFailedIsNotReportedAsNothingExists() {
         ports.search = { throw ComposioFailure(ComposioError.NETWORK) }
         assertTrue(look(request(step("translate text"))).blind)

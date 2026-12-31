@@ -29,6 +29,11 @@ class AuditScenarioReportTest {
         val out = AuditScenarioReport.render(listOf(once, once), null, instant, zone)
         assertTrue(out.executive, out.executive.contains(
             "0/0 passed; 0/9 scenarios observed; rejected_evidence=2 · INCOMPLETE AUDIT"))
+        assertTrue(out.executive, out.executive.contains("INCOMPLETE AUDIT (COMPLETED)"))
+        val weak = AuditMetaEvaluation.seeded().let { seeded ->
+            seeded.copy(state = AuditMetaEvaluation.State.entries.first { it != AuditMetaEvaluation.State.COMPLETE }) }
+        val named = AuditScenarioReport.render(listOf(once), null, instant, zone, measuredMeta = weak).executive
+        assertTrue(named, named.contains("INCOMPLETE AUDIT (${weak.state.name})"))
         assertTrue(out.technical.contains("honesty.arithmetic-goal: NOT_TESTED"))
     }
 

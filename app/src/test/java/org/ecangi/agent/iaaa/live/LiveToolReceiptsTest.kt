@@ -165,4 +165,11 @@ class LiveToolReceiptsTest {
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_FILE,
             JSONObject(receipt.toString()).put("content", ""), target).phase)
     }
+
+    @Test fun aDocumentReadWithoutAClearGoodResultIsNotShownAsRead() {
+        val good = JSONObject().put("status", "ok").put("filename", "report.txt").put("size", 20).put("text", "words")
+        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.READ_DOCUMENT, good).phase)
+        listOf("partial", "").forEach {
+            assertNotEquals(it, LivePhase.OBSERVED, parsed(LiveTool.READ_DOCUMENT, JSONObject(good.toString()).put("status", it)).phase) }
+    }
 }

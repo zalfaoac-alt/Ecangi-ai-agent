@@ -559,4 +559,14 @@ class TaskRunnerTest {
         assertEquals(Outcome.NOTHING, unmarked)
         assertEquals(before, store.get(task))
     }
+
+    /** "After" is a promise to him: the second task does not start while the first is unfinished. */
+    @Test fun aTaskWaitsForTheOneBeforeIt() = runBlocking {
+        val first = store.create("first", "o", listOf(step("web_search")))
+        val second = store.create("second", "o", listOf(step("web_search")), dependsOn = listOf(first.id))
+        store.apply(second.id, TaskMachine.Event.QUEUE)
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, second.id, "w", present, exec(searchOk)))
+        assertTrue(calls.isEmpty())
+        assertEquals(State.QUEUED, store.get(second.id)!!.state)
+    }
 }

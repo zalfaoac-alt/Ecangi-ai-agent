@@ -349,4 +349,19 @@ class DynamicProviderRouteTest {
         assertEquals("and without the tools for changes", "free 0",
             paidRoute.attempt(task, tools, "auto", legacyPaid = true, paidFailed = true)?.content)
     }
+
+    /** Once another model took over, the reviewer kept from before must not go on asking the first one. */
+    @Test fun aReviewerOfAModelThatWasReplacedIsRefused() = runBlocking {
+        var full = false
+        val a = candidate("A") { _, _, _ -> if (full) throw CompatibleHttpError(429, definiteQuotaRejection = true,
+            dailyQuotaExhausted = true) else ModelTurn("a") }
+        val r = route(a, candidate("B") { _, _, _ -> ModelTurn("b") })
+        assertEquals("a", use(r)?.content)
+        val reviewer = r.pinnedProvider()!!
+        full = true
+        assertEquals("b", use(r)?.content)
+        full = false
+        assertTrue(runCatching { reviewer.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals("b", r.pinnedProvider()!!.complete(JSONArray(), JSONArray(), "none").content)
+    }
 }

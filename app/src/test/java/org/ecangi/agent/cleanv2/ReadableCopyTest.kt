@@ -43,6 +43,7 @@ class ReadableCopyTest {
         val all = parts.values.joinToString("\n")
         listOf("second", "third", "answer 1", "يحب القهوة", "بيت", "موعد", "الطبيب", "شراء الدهان", "2026-01-02",
             "example.com").forEach { assertTrue(it, it in all) }
+        assertTrue("a fact keeps its project", all.lines().any { "يحب القهوة" in it && it.endsWith("From project: بيت") })
         assertTrue("the page has its real day", "2025-12-26 · https://example.com" in all)
     }
 

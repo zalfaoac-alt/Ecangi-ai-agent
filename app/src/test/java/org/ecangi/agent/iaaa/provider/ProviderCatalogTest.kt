@@ -83,4 +83,9 @@ class ProviderCatalogTest {
             }
         }
     }
+
+    @Test fun aListWithoutAnEnvelopeIsReadToo() {
+        assertEquals(listOf("one"), ProviderCatalog.parse(""" [{"id":"one"}]""").map { it.id })
+        assertEquals(listOf("one"), ProviderCatalog.parse("""{"data":[{"id":"one"}]}""").map { it.id })
+    }
 }

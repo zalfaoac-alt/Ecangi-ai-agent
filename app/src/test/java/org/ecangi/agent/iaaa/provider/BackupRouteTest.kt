@@ -301,4 +301,15 @@ class BackupRouteTest {
         assertEquals("[1]", BackupRoute.marked("[1]", notice))
         assertTrue(BackupRoute.notice("One", false, "fr").contains("sans outils"))
     }
+
+    /** An inner question (a check, a plan) is not his question: a model without his consent never sees it. */
+    @Test fun aModelForQuestionsOnlyIsNeverAskedAnInnerQuestion() = runBlocking {
+        val backup = Fake { ModelTurn("{}") }
+        val chat = JSONArray().put(system(rules)).put(said("user", asked.text))
+        withContext(asked + org.ecangi.agent.iaaa.StructuredReplyScope()) {
+            assertNull(BackupRoute("One", false, backup).attempt(chat, tools, "auto"))
+        }
+        assertTrue(backup.seen.isEmpty())
+        withContext(asked) { assertEquals("{}", BackupRoute("One", false, backup).attempt(chat, tools, "auto")?.content) }
+    }
 }

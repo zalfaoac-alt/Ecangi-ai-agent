@@ -456,4 +456,20 @@ class ModuleRegistryTest {
         val again = reopen(dir); again.register(Broken(fails = true))
         assertFalse(again.isEnabled("broken"))
     }
+
+    /** The record says what really happened: an ending that failed is not written down as a success. */
+    @Test fun theRecordTellsARegistrationAndHowASwitchOffEnded() {
+        val folder = Files.createTempDirectory("module-registry").toFile()
+        val log = java.io.File(folder, "audit.jsonl")
+        val registry = ModuleRegistry(java.io.File(folder, "states.json"), ModuleAuditLog(log),
+            cancelTag = { if (it.contains("bad")) error("cannot") }, permissionGranted = { true })
+        listOf("good-one", "bad-one").forEach { registry.register(FakeModule(it)); registry.setEnabled(it, true) }
+        assertTrue(registry.setEnabled("good-one", false)); assertFalse(registry.setEnabled("bad-one", false))
+        val rows = log.readLines().map(::JSONObject)
+        fun results(module: String, action: String) =
+            rows.filter { it.getString("module") == module && it.getString("action") == action }.map { it.getString("result") }
+        assertEquals(listOf("success"), results("good-one", "register"))
+        assertEquals(listOf("success"), results("good-one", "disable"))
+        assertEquals(listOf("failed"), results("bad-one", "disable"))
+    }
 }

@@ -31,11 +31,11 @@ class IndependentRouteCredentialTest {
             val store = GroqKeyStore(app, "exa"); store.save("synthetic-audit-key")
             ServiceWatch.install(app)
             var body = """{"success":false,"error":{"code":"AUTH"}}"""
-            var wires = 0
+            var wires = 0; var status = 200
             val client = OkHttpClient.Builder().addInterceptor(ServiceWatch.on(Service.Kind.EXA))
                 .addInterceptor { chain ->
                     wires++
-                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200)
+                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status)
                         .message("synthetic").body(body.toResponseBody()).build()
                 }.build()
             val request = Request.Builder().url("https://api.exa.ai/search")
@@ -48,6 +48,10 @@ class IndependentRouteCredentialTest {
             assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, store.validation()?.atTime(System.currentTimeMillis()))
             assertEquals(ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE, store.validation()?.basis)
             assertEquals(2, wires) // non-network terminal fake only
+            status = 401
+            client.newCall(request).execute().close()
+            assertEquals("A refused key is not a good key", ServiceCredentialCheck.Status.REFUSED,
+                store.validation()?.atTime(System.currentTimeMillis()))
         } finally {
             GroqKeyStore.testStorage = null
             field.set(null, oldBinding)

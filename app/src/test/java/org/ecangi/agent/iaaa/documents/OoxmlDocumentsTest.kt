@@ -42,4 +42,12 @@ class OoxmlDocumentsTest {
             assertFalse(xml.contains("<f>"))
         }
     }
+
+    /** "$75.20" in an Arabic line of a Word file must not be turned around; other lines stay as written. */
+    @Test fun aPriceInAnArabicLineKeepsItsOrder() {
+        val arabic = "السعر $75.20 اليوم"
+        assertEquals(TextDocuments.xml(org.ecangi.agent.iaaa.cite.NumberDirection.inFile(arabic)), OoxmlDocuments.words(arabic))
+        assertNotEquals(arabic, OoxmlDocuments.words(arabic))
+        assertEquals("Price $75.20 today", OoxmlDocuments.words("Price $75.20 today"))
+    }
 }

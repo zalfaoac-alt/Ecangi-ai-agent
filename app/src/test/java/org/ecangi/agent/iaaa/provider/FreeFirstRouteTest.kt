@@ -110,4 +110,21 @@ class FreeFirstRouteTest {
         val changed = JSONArray().put(org.json.JSONObject().put("role", "tool").put("content", "sent"))
         assertTrue(later(changed).exceptionOrNull() is CompatibleHttpError)
     }
+
+    /** The model that reviews an answer is the one that wrote it, and only while it may still be used. */
+    @Test fun theReviewerIsAskedOnlyWhileItMayBeUsed() = runBlocking {
+        var ready = true
+        val r = route(candidate("A", { ready }) { ModelTurn("ok") })
+        use(r)
+        val reviewer = r.pinnedProvider()!!
+        assertEquals("ok", reviewer.complete(messages, noTools, "none").content)
+        ready = false
+        assertTrue(runCatching { reviewer.complete(messages, noTools, "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals("nothing is sent to it any more", 2, calls.size)
+        // Taken away while it was answering: that answer is not used either.
+        ready = true
+        val late = route(candidate("B", { ready }) { calls.count { it == "B" }.let { if (it > 1) ready = false }; ModelTurn("ok") })
+        use(late)
+        assertTrue(runCatching { late.pinnedProvider()!!.complete(messages, noTools, "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+    }
 }

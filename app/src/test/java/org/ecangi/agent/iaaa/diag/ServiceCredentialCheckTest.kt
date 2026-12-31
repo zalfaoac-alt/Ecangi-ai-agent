@@ -25,6 +25,7 @@ class ServiceCredentialCheckTest {
     @Test fun typedMetadataAndFailureClasses() {
         fun status(p: String, code: Int, body: String) = ServiceCredentialCheck.classify(p, code, body)
         assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, status("deepseek", 200, """{"is_available":true,"balance_infos":[]}"""))
+        assertEquals(ServiceCredentialCheck.Status.UNVERIFIED, status("deepseek", 200, """{"is_available":true}"""))
         assertEquals(ServiceCredentialCheck.Status.NO_BALANCE, status("deepseek", 200, """{"is_available":false,"balance_infos":[]}"""))
         assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, status("gemini", 200, """{"models":[]}"""))
         assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, status("tavily", 200, """{"key":{},"account":{}}"""))

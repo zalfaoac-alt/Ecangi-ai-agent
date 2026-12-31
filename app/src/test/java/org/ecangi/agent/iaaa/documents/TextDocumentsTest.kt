@@ -29,4 +29,12 @@ class TextDocumentsTest {
         assertTrue(html.contains("<td dir=\"auto\">ليمون</td>"))
         assertTrue(html.contains("&quot;نص&quot;"))
     }
+
+    @Test fun aTableWithoutTitlesGetsNoEmptyTitleRow() {
+        val request = parseBlocks("html")
+        fun page(header: List<Any>) = TextDocuments.content(request.copy(blocks = listOf(
+            DocumentBlock.Table(DocumentTable(header, listOf(listOf("a", 1)))))))
+        assertFalse(page(emptyList()).contains("<thead>"))
+        assertTrue(page(listOf("Item", "Count")).contains("<thead>"))
+    }
 }

@@ -27,5 +27,6 @@ class InsightRenderTest {
     @Test fun failedProvidersAndLimitsAreShownNotHidden() {
         val text = InsightRender.render(outcome(Status.PARTIAL), "en", ZoneId.of("UTC"))
         assertTrue(text.contains("gemini") && text.contains("a limit"))
+        assertTrue(text, text.contains("took part: deepseek\n") && text.contains("- gemini: FAILED"))
     }
 }

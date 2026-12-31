@@ -27,4 +27,11 @@ class ResearchBackgroundHandoffTest {
         assertEquals(false, output.getBoolean("researchCompleted"))
         assertFalse(ResearchBackgroundHandoff.respond("Research jobs", null).toolResults.single().success)
     }
+
+    @Test fun onlyAConfirmedScheduleIsCheckedAsDone() {
+        fun verdict(scheduled: Boolean) = ResearchBackgroundHandoff.respond("Research jobs",
+            ResearchScheduleReceipt(id, scheduled)).toolResults.single().actionVerdict!!.status
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.VERIFIED, verdict(true))
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED, verdict(false))
+    }
 }
