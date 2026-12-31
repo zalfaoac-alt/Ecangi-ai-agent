@@ -21,21 +21,62 @@ object SecretFilter {
 
     internal fun isCredentialLabel(label: String): Boolean = Regex("(?iu)^$LABEL$").matches(label.trim())
 
-    private val PATTERNS = listOf(
+    private val SHAPES = listOf(
         Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])"),
         Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),
-        Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b"),
+        Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b")
+    ) + KEY_SHAPES
+    private val PATTERNS = SHAPES + listOf(
         // A delimiter or connecting word identifies a value; without one, require a value with digits.
         Regex("(?iu)$LABEL(?:\\s*[:=：،,]\\s*|\\s+(?:is|est|es|ist|هو|هي)\\s+)\\S+"),
-        Regex("(?iu)$LABEL\\s+(?=\\S*[0-9])\\S{3,}")
-    ) + KEY_SHAPES
+        Regex("(?iu)$LABEL\\s+(?=\\S*[0-9])\\S{3,}"))
 
     internal fun maskKeyShapes(text: String): String = KEY_SHAPES.fold(text) { value, rule -> rule.replace(value, "•••") }
+
+    /** A label that is given a value, also inside a longer name ("mypassword:"). A comma only goes on with the sentence. */
+    private val GIVEN = Regex("(?iu)" + LABEL.replace("\\b", "") + "\\s*[:=：＝]\\s*")
+    private val QUOTES = mapOf('"' to '"', '\'' to '\'', '«' to '»', '“' to '”')
 
     /** His recovery code however he writes it, also without "EAGLE". Its check characters tell it from other text. */
     private val CODE = Regex("(?i)(?<![0-9A-Z])(?=([0-9A-Z](?:[^\\p{L}\\p{N}]{0,3}[0-9A-Z]){35})(?![0-9A-Z]))")
     internal fun recoveryCodes(ascii: String): Sequence<IntRange> = CODE.findAll(ascii)
         .mapNotNull { it.groups[1] }.filter { RecoveryCode.normalize(it.value.toCharArray()) != null }.map { it.range }
+
+    private fun shaped(ascii: String): List<IntRange> =
+        SHAPES.flatMap { p -> p.findAll(ascii).map { it.range }.toList() } + recoveryCodes(ascii)
+
+    /**
+     * What a public search must not receive, as places in the original words. All are found before anything is removed, so
+     * that one finding cannot cut another short. [named] = places another rule found; they count as part of a labelled value.
+     */
+    internal fun searchSpans(text: String, named: List<IntRange> = emptyList()): List<IntRange> {
+        val ascii = asciiDigits(text)
+        val shaped = shaped(ascii) + named
+        return shaped + given(ascii, shaped)
+    }
+
+    /**
+     * From each label to the end of its value: quoted words whole, and the word after a number or key that stands first.
+     * A copy he keeps ([copy]) loses that word only when it holds a digit; a public search never gets it.
+     */
+    private fun given(ascii: String, shaped: List<IntRange>, copy: Boolean = false): List<IntRange> = GIVEN.findAll(ascii).map { label ->
+        val first = label.range.last + 1
+        var at = first
+        while (true) {
+            at = (shaped.firstOrNull { at in it } ?: break).last + 1
+            while (at < ascii.length && ascii[at] != '\n' && !ascii[at].isLetterOrDigit()) at++
+        }
+        val end = wordEnd(ascii, at)
+        val ordinary = copy && at > first && ascii.substring(at, end).none(Char::isDigit)
+        label.range.first until (if (ordinary) first else end)
+    }.toList()
+
+    /** The end of the word at [at]; quoted words count as one. */
+    private fun wordEnd(ascii: String, at: Int): Int {
+        val closed = ascii.getOrNull(at)?.let(QUOTES::get)?.let { ascii.indexOf(it, at + 1) } ?: -1
+        val from = if (closed > 0) closed + 1 else at
+        return (from until ascii.length).firstOrNull { ascii[it].isWhitespace() } ?: ascii.length
+    }
 
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
@@ -48,8 +89,9 @@ object SecretFilter {
     fun mask(raw: String): String {
         val text = BackupSecretValues.redactQuery(org.ecangi.agent.iaaa.ReceiptMarks.strip(raw))
         val ascii = asciiDigits(text)
-        val spans = (PATTERNS.flatMap { p -> p.findAll(ascii).map { it.range } } + recoveryCodes(ascii) +
-            BackupSecretValues.namedSpans(ascii))
+        val shaped = shaped(ascii)
+        val spans = (PATTERNS.flatMap { p -> p.findAll(ascii).map { it.range } } + shaped + BackupSecretValues.namedSpans(ascii) +
+            given(ascii, shaped + SearchCredentials.spans(ascii), copy = true))
             .sortedBy { it.first }
         val out = StringBuilder()
         var pos = 0
