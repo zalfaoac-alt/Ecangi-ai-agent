@@ -28,7 +28,7 @@ class BudgetConservationWitnessTest {
         val meter = SpendInterceptor({store().statusAt("deepseek",time)},
             {at, m -> store().record("deepseek",at,m)}, {"synthetic cap"}, {time},
             unknown = {at, bound -> store().record("deepseek",at,null,bound)},
-            statusAt = {at -> store().statusAt("deepseek",at)})
+            admission = SpendInterceptor.Admission({at -> store().statusAt("deepseek",at)}))
         val client = OkHttpClient.Builder().addInterceptor(meter).addInterceptor { c ->
             wire++
             if (kind == "dns") throw UnknownHostException("fixture no dispatch")
