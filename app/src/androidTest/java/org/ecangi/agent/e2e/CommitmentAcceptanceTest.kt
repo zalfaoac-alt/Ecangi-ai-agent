@@ -19,6 +19,8 @@ import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.notice.NoticeLedger
+import org.ecangi.agent.iaaa.notice.NoticeState
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
@@ -33,7 +35,9 @@ import org.ecangi.agent.iaaa.promises.CommitmentStateStore
 import org.ecangi.agent.iaaa.promises.CommitmentWorker
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStore
+import org.ecangi.agent.iaaa.promises.SourceOutcome
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -78,11 +82,13 @@ class CommitmentAcceptanceTest : InstrumentationBase() {
         ModuleRegistry.forApp(app).setEnabled(CommitmentModule.ID, true, confirmed = true)
         states.change { CommitmentState(CommitmentSettings(sources = setOf(CommitmentSource.CHATS))) }
         ModelProviderFactory.modelOverride = { Reader() }
+        SpendMeter.Store(app).setBudget(SpendMeter.DEEPSEEK, 5.0)
     }
 
     @After fun restore() {
         ScreenPolicy.resume(byOwner = true)
         states.change { CommitmentState() }
+        SpendMeter.Store(app).setBudget(SpendMeter.DEEPSEEK, null)
         registerFiles.zip(registerBefore).forEach { (file, bytes) ->
             if (bytes == null) file.delete() else file.writeBytes(bytes)
         }
@@ -111,6 +117,17 @@ class CommitmentAcceptanceTest : InstrumentationBase() {
         states.change { it.copy(lastSearch = 0, chatsTo = 0) }
         wake()
         assertEquals("the same sentence is one commitment", 1, found().size)
+    }
+
+    /** His rule of 31 December 2026: no budget and no free service, so nothing is read and he is told why. */
+    @Test fun withoutABudgetHisChatsWaitAndHeIsTold() {
+        SpendMeter.Store(app).setBudget(SpendMeter.DEEPSEEK, null)
+        writeInChat()
+        wake()
+        assertTrue(found().isEmpty())
+        assertEquals(SourceOutcome.NO_BUDGET, states.load().reports[CommitmentSource.CHATS]?.outcome)
+        val told = NoticeLedger.of(app).row("service-stopped:${SpendMeter.DEEPSEEK}")
+        assertTrue("he was told", told?.state == NoticeState.POSTED)
     }
 
     @Test fun afterStopAWakeUpDoesNothing() {
