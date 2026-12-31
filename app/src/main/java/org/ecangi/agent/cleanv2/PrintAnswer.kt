@@ -27,7 +27,10 @@ object PrintAnswer {
         )
     }
 
-    /** Nothing else holds the page while it loads; collected then, the dialog would never open and nobody would say why. */
+    /**
+     * Nothing else holds the page while it loads; collected then, the dialog would never open and nobody would
+     * say why.
+     */
     private var waiting: WebView? = null
 
     /** Opens the print dialog. Needs an Activity context, called on the main thread. */

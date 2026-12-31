@@ -38,7 +38,10 @@ internal object ResearchBackgroundAuthority {
             { ScreenPolicy.stopped.get() || StrictLocal.on() || MemoryBackup.restorePending(context) }) { token(context) }
     }
 
-    /** True while no Stop or privacy change has come since now, nothing forbids the work, and his choices are the same. */
+    /**
+     * True while no Stop or privacy change has come since now, nothing forbids the work, and his choices are the
+     * same.
+     */
     internal fun standing(expected: String, changes: () -> List<Any>, forbidden: () -> Boolean,
                           token: () -> String): () -> Boolean {
         val atStart = changes()

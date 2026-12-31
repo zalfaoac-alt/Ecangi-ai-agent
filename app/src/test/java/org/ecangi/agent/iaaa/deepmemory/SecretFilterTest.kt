@@ -55,7 +55,10 @@ class SecretFilterTest {
         assertEquals("a ••• b", SecretFilter.mask("a pin 4111-1111-1111-1111 b").replace("•••b", "••• b"))
     }
 
-    /** A name a program gave a file or an order holds a long run of digits by chance; about one in fifty was taken for a card. */
+    /**
+     * A name a program gave a file or an order holds a long run of digits by chance; about one in fifty was taken
+     * for a card.
+     */
     @Test fun aGeneratedNameIsNoCardNumber() {
         val names = listOf("49896163-1745-4fe8-92ba-be0e1b06197a", "0b6c451d-d061-4021-8632-308d9848be18",
             "DEB5B8D7-FEB9-47FD-A2C8-301829307829", "٤٩٨٩٦١٦٣-1745-4fe8-92ba-be0e1b06197a")

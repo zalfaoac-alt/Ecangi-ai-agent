@@ -80,7 +80,7 @@ internal object FactMerge {
         val settled = here.firstOrNull { it.status == Status.CONFIRMED }
         val raised = if (sure) raised(settled, here, incoming) else null
         // The same words said in general cover a project, except when only he confirmed them there.
-        val known = settled != null || alike.any { !it.trashed && it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) } || !sure && here.isNotEmpty()
+        val known = settled != null || general(alike, sure) || !sure && here.isNotEmpty()
         val next = when {
             raised != null -> raised.copy(status = Status.CONFIRMED, source = incoming.source, origin = incoming.origin,
                 updated = maxOf(raised.updated, incoming.updated), sensitive = raised.sensitive || incoming.sensitive,
@@ -114,3 +114,7 @@ internal object FactMerge {
     private fun inferred(f: Fact) = f.status == Status.PROVISIONAL || f.status == Status.CONTRADICTED
     private fun same(a: String, b: String) = FactStore.norm(a) == FactStore.norm(b)
 }
+
+/** The words are already said in general, outside every project. */
+private fun general(alike: List<Fact>, sure: Boolean) =
+    alike.any { !it.trashed && it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) }

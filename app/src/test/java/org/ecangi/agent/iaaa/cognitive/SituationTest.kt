@@ -42,7 +42,10 @@ class SituationTest {
         assertTrue(Situation.compose(now, up, emptyList()).contains("Meeting with Sami tomorrow 09:00"))
     }
 
-    /** Beirut is two or three hours ahead of UTC: a day-long event used to be told with a clock time, and a running one as tomorrow. */
+    /**
+     * Beirut is two or three hours ahead of UTC: a day-long event used to be told with a clock time, and a
+     * running one as tomorrow.
+     */
     @Test fun whatIsGoingOnAndWhatLastsAllDayIsSaidRightly() {
         val zone = java.time.ZoneId.of("Asia/Beirut")
         val at = java.time.ZonedDateTime.of(2026, 12, 11, 10, 0, 0, 0, zone)

@@ -92,7 +92,10 @@ class UsageRecoveryDurabilityWitnessTest {
         okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("ok")
             .body(okhttp3.ResponseBody.create(null,"{\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"prompt_cache_hit_tokens\":1,\"completion_tokens\":2}}")).build()
     }.build()
-    /** The meter only counts: an older readable count must not stop every question he asks, and stays marked as incomplete. */
+    /**
+     * The meter only counts: an older readable count must not stop every question he asks, and stays marked as
+     * incomplete.
+     */
     @Test fun aRecoveredOlderCountStillLetsQuestionsThroughAndStaysIncomplete() {
         broken()
         var sent=0

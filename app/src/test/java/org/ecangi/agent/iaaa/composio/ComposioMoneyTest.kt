@@ -39,6 +39,7 @@ class ComposioMoneyTest {
         assertEquals(Tier.CONFIRM,
             tier(tool("TRELLO_CARD_CREATE", """["createHint"]""", "card_id"), "productivity"))
         assertEquals(Tier.READ_ONLY, tier(tool("APP_PAYMENT_STATUS", """["readOnlyHint"]""", "id"), "documents"))
+        assertTrue(ComposioMoney.moves("SHOP_BULK_CREATE_ORDERS", taggedRead = false))
         assertFalse(ComposioMoney.moves("DRIVE_TRANSFER_OWNERSHIP", taggedRead = false))
         assertTrue(ComposioMoney.acts("STRIPE_CREATE_X"))
     }

@@ -43,13 +43,10 @@ object QuietHours {
     fun quietAt(index: Int, minuteOfDay: Int): Boolean =
         PRESETS.getOrNull(index)?.let { (from, to) -> inWindow(minuteOfDay, from, to) } ?: false
 
-    /** A full hour in the clock he chose. */
-    fun hour(of: Int): String = java.time.LocalTime.of(of, 0).format(Formats.formatter("h:mm a"))
-
     /** Pure: menu title in the owner's language. */
     fun title(lang: String, index: Int): String {
         val head = when (lang) { "ar" -> "ساعات الهدوء"; "fr" -> "Heures calmes"; else -> "Quiet hours" }
-        val value = PRESETS.getOrNull(index)?.let { (from, to) -> hour(from) + " – " + hour(to) }
+        val value = PRESETS.getOrNull(index)?.let { (from, to) -> Formats.hour(from) + " – " + Formats.hour(to) }
             ?: when (lang) { "ar" -> "متوقفة"; "fr" -> "désactivées"; else -> "off" }
         return "$head: $value"
     }

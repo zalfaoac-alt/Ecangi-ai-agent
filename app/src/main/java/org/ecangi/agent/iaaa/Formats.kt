@@ -34,6 +34,9 @@ object Formats {
     fun formatter(own: String, chosen: Style = style): DateTimeFormatter =
         DateTimeFormatter.ofPattern(pattern(own, chosen), Locale.ENGLISH)
 
+    /** A full hour in the clock he chose. */
+    fun hour(of: Int): String = java.time.LocalTime.of(of, 0).format(formatter("h:mm a"))
+
     /** An answer in his formats. Code, addresses and quoted lines keep every character. */
     fun show(text: String, chosen: Style = style): String {
         if (chosen.clock == Clock.TWELVE && chosen.numbers == Numbers.POINT) return text

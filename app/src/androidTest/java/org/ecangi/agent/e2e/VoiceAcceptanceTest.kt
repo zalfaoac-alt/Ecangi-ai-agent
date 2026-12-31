@@ -186,7 +186,7 @@ class VoiceAcceptanceTest : InstrumentationBase() {
         useFake(FakeModelProvider.Mode.PLAIN_PROSE)
         open()
         hear("hello", final = false)
-        compose.onNodeWithContentDescription("Send").performClick()
+        compose.pressSendWhenStill()
         await("the microphone closes") { "cancel" in log() }
         tell("final", "hello again")
         await("the answer is there") { compose.onAllNodesWithTag("eagle-chat-message-1").fetchSemanticsNodes().isNotEmpty() }

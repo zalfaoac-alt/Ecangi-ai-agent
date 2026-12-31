@@ -46,16 +46,19 @@ object Proactive {
         projects.filter { it.status == ProjectStore.Status.ACTIVE }.forEach { p ->
             p.entries.filter { it.kind == "action" && it.state == ProjectStore.ActionState.PLANNED }.forEach { a ->
                 val due = runCatching { LocalDate.parse(a.due.trim().take(10)) }.getOrNull() ?: return@forEach
-                val label = when {
-                    due.isBefore(today) -> tr("متأخر")
-                    due == today -> tr("اليوم")
-                    due == today.plusDays(1) -> tr("غداً")
-                    else -> return@forEach
-                }
+                val label = dueWord(due, today) ?: return@forEach
                 lines += "📌 ${p.name}: ${a.text.take(80)} ($label)"
             }
         }
         return lines.sortedBy { if (it.startsWith("⏰")) 0 else 1 }
+    }
+
+    /** Late, today or tomorrow; what is further away does not belong in the morning note. */
+    private fun dueWord(due: LocalDate, today: LocalDate): String? = when {
+        due.isBefore(today) -> tr("متأخر")
+        due == today -> tr("اليوم")
+        due == today.plusDays(1) -> tr("غداً")
+        else -> null
     }
 
     /** Pure: how long until the next morning note, so the daily work runs near [HOUR]. */

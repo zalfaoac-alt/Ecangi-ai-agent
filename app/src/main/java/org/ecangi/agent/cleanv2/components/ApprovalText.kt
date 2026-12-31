@@ -5,7 +5,10 @@ import org.ecangi.agent.iaaa.diag.Stamp
 import org.json.JSONObject
 import java.util.Locale
 
-/** The one text of an approval, the same in the chat and in the bottom panel: words, never the program's own writing. */
+/**
+ * The one text of an approval, the same in the chat and in the bottom panel: words, never the program's own
+ * writing.
+ */
 internal class ApprovalText(val head: String, val body: String) {
     val whole: String get() = listOf(head, body).filter { it.isNotBlank() }.joinToString("\n")
 

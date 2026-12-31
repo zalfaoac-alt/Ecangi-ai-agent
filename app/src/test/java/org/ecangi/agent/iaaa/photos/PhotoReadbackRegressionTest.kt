@@ -65,10 +65,17 @@ class PhotoReadbackRegressionTest {
         assertEquals(PhotoLibrary.Access.DENIED, PhotoLibrary.classifyAccess(28, false, false))
     }
 
+    /** One photo read before and after the request, as Eagle reads it. */
+    private fun trashStatus(before: Boolean, after: Boolean?, desired: Boolean): PhotoLibrary.TrashStatus {
+        fun row(trashed: Boolean) = PhotoTrashReadback.Snapshot("content://media/1", 7, "v1", trashed)
+        return PhotoLibrary.TrashStatus.valueOf(
+            PhotoTrashReadback.classify(row(before), after?.let(::row), desired).name)
+    }
+
     @Test fun trashApprovalCannotReplaceIndividualReadback() {
-        val verified = PhotoLibrary.classifyTrash(false, true, true)
-        val unchanged = PhotoLibrary.classifyTrash(false, false, true)
-        val unknown = PhotoLibrary.classifyTrash(false, null, true)
+        val verified = trashStatus(false, true, true)
+        val unchanged = trashStatus(false, false, true)
+        val unknown = trashStatus(false, null, true)
         assertEquals(PhotoLibrary.TrashStatus.VERIFIED, verified)
         assertEquals(PhotoLibrary.TrashStatus.UNCHANGED, unchanged)
         assertEquals(PhotoLibrary.TrashStatus.UNCONFIRMED, unknown)
@@ -80,6 +87,6 @@ class PhotoReadbackRegressionTest {
         assertFalse(json.getBoolean("approved"))
         assertEquals(1, json.getInt("trashed"))
         assertEquals(3, json.getJSONArray("items").length())
-        assertEquals(PhotoLibrary.TrashStatus.VERIFIED, PhotoLibrary.classifyTrash(true, false, false))
+        assertEquals(PhotoLibrary.TrashStatus.VERIFIED, trashStatus(true, false, false))
     }
 }

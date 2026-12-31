@@ -31,7 +31,10 @@ internal class GmailAttachmentFiles(
         fun preview(): JSONObject = JSONObject().put("source", source).put("filename", name)
             .put("mimetype", mime).put("size", bytes.size).put("sha256", sha256)
 
-        /** The file as he approves it: its name, its size and where it goes. That it stays the same file is Eagle's check. */
+        /**
+         * The file as he approves it: its name, its size and where it goes. That it stays the same file is
+         * Eagle's check.
+         */
         fun words(direct: Boolean): String = tr("الملف المرفق: %s (%s)", name, OutputFiles.size(bytes.size.toLong())) + "\n" +
             if (direct) tr("يُرسَل مباشرة عبر Gmail.") else tr("يُرفَع إلى Composio قبل الإرسال.")
     }

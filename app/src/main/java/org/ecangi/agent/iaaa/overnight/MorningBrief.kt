@@ -47,7 +47,7 @@ object MorningBrief {
     fun reasonText(code: String, provider: String = SpendMeter.DEEPSEEK): String = when (code) {
         OvernightRunner.ALL_DONE -> tr("لم يبقَ عمل ممكن هذه الليلة.")
         OvernightRunner.NOTHING_RUNNABLE -> tr("تعذّر بدء العمل الباقي.")
-        OvernightPolicy.WINDOW_CLOSED -> tr("انتهى وقت عمل الليل عند %s.", QuietHours.hour(OvernightPolicy.END_HOUR))
+        OvernightPolicy.WINDOW_CLOSED -> tr("انتهى وقت عمل الليل عند %s.", Formats.hour(OvernightPolicy.END_HOUR))
         OvernightPolicy.STEP_LIMIT -> tr("بلغ حد الأمان، وهو %s خطوة في الليلة.", OvernightPolicy.MAX_STEPS_PER_NIGHT)
         OvernightPolicy.BUDGET -> tr("بلغت ميزانية %s حدها.", mind(provider))
         OvernightPolicy.STOPPED -> tr("أنت ضغطت «إيقاف».")

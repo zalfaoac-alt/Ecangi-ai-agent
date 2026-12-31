@@ -65,7 +65,10 @@ internal class BackgroundResearchJournal(
         }
     }
 
-    /** The owner asked for the job to go on: a call that was given up, or that a service refused, may be asked again. */
+    /**
+     * The owner asked for the job to go on: a call that was given up, or that a service refused, may be asked
+     * again.
+     */
     fun allowAnotherTry() = synchronized(lock) {
         val rows = read()
         val kept = rows.dropLastWhile { it.refused }

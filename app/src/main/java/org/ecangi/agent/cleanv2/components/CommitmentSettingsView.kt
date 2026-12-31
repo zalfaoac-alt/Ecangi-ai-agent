@@ -125,7 +125,7 @@ private fun timing(now: CommitmentSettings, wording: CommitmentWording, edit: Ed
         edit { it.copy(alerts = after(CommitmentPace.entries, it.alerts)) }
     }
     choice(R.string.commit_brief_daily, now.briefing, "commit-brief") { on -> edit { it.copy(briefing = on) } }
-    if (now.briefing) step(R.string.commit_brief_hour, org.ecangi.agent.iaaa.QuietHours.hour(now.briefingHour), "commit-brief-hour") {
+    if (now.briefing) step(R.string.commit_brief_hour, org.ecangi.agent.iaaa.Formats.hour(now.briefingHour), "commit-brief-hour") {
         edit { it.copy(briefingHour = after(CommitmentSettings.BRIEFING_HOURS.toList(), it.briefingHour)) }
     }
     step(R.string.commit_days_before, now.daysBefore.toString(), "commit-days") {

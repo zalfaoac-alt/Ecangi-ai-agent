@@ -10,7 +10,10 @@ class SensitivityTest {
         assertFalse(Sensitivity.isSensitive("يسكن في زوق مصبح"))
     }
 
-    /** Arabic joins "the", "my" and "and" to the word: before, only the bare form was kept out of the always-on profile. */
+    /**
+     * Arabic joins "the", "my" and "and" to the word: before, only the bare form was kept out of the always-on
+     * profile.
+     */
     @Test fun joinedArabicWordsAreSensitiveToo() {
         listOf("راتبي ألف دولار", "الراتب يصل أول الشهر", "عندي السكري", "أسدّد ديوني", "مرضي مزمن", "والقرض من البنك",
             "بالمحكمة غداً", "راتبُه جيد", "أدويتي كثيرة", "علاجها طويل", "I am diabetic", "mes dettes", "je suis malade")

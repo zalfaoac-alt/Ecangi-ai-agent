@@ -81,7 +81,10 @@ class SearchSecretBoundaryTest {
         assertSearch("weather password: $code", "weather", code)
     }
 
-    /** R02-C1: a comma after "password" only goes on with the sentence. The whole question reaches all four providers. */
+    /**
+     * R02-C1: a comma after "password" only goes on with the sentence. The whole question reaches all four
+     * providers.
+     */
     @Test fun ordinaryQuestionsWithACommaStayWhole() = runBlocking {
         for (query in listOf("forgot password, iPhone 15 locked", "change SIM PIN, Android settings", "نسيت كلمة السر، حساب جيميل",
             "how to spin, bowling technique", "passkey vs password, OTP, SMS security",
@@ -134,7 +137,10 @@ class SearchSecretBoundaryTest {
         for (named in listOf("Bearer", "token:", "secret =", "密码＝")) assertSearch("weather $named $password", "weather", password)
     }
 
-    /** The labels Dot's line added (id token, client secret, cookie, passwd) hold in a search, and a short or quoted token too. */
+    /**
+     * The labels Dot's line added (id token, client secret, cookie, passwd) hold in a search, and a short or
+     * quoted token too.
+     */
     @Test fun everyNamedCredentialStaysOutOfASearch() = runBlocking {
         for (label in listOf("id_token", "client_secret:", "private key:", "cookie", "passwd", "pwd", "refresh token"))
             assertSearch("weather ${label.trimEnd(':')}: $token Beirut", "weather Beirut", token)

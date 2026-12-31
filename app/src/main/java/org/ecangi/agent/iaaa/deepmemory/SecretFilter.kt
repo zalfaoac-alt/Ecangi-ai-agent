@@ -23,7 +23,10 @@ object SecretFilter {
 
     private val NUMBER = Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])")
 
-    /** The name a program gives a file or an order (8-4-4-4-12). Some hold a long run of digits by chance: no card number. */
+    /**
+     * The name a program gives a file or an order (8-4-4-4-12). Some hold a long run of digits by chance: no card
+     * number.
+     */
     private val NAME = Regex("(?i)(?<![0-9a-z])(?=[0-9-]*[a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-z])")
     private fun numbers(ascii: String): Sequence<IntRange> =
         NUMBER.findAll(NAME.replace(ascii) { "x".repeat(it.value.length) }).map { it.range }
@@ -39,9 +42,11 @@ object SecretFilter {
 
     internal fun maskKeyShapes(text: String): String = KEY_SHAPES.fold(text) { value, rule -> rule.replace(value, "•••") }
 
-    /** A label that is given a value, also inside a longer name ("mypassword:"). A comma only goes on with the sentence. */
+    /**
+     * A label that is given a value, also inside a longer name ("mypassword:"). A comma only goes on with the
+     * sentence.
+     */
     private val GIVEN = Regex("(?iu)" + LABEL.replace("\\b", "") + "\\s*[:=：＝]\\s*")
-    private val QUOTES = mapOf('"' to '"', '\'' to '\'', '«' to '»', '“' to '”')
 
     /** His recovery code however he writes it, also without "EAGLE". Its check characters tell it from other text. */
     private val CODE = Regex("(?i)(?<![0-9A-Z])(?=([0-9A-Z](?:[^\\p{L}\\p{N}]{0,3}[0-9A-Z]){35})(?![0-9A-Z]))")
@@ -77,13 +82,6 @@ object SecretFilter {
         label.range.first until (if (ordinary) first else end)
     }.toList()
 
-    /** The end of the word at [at]; quoted words count as one. */
-    private fun wordEnd(ascii: String, at: Int): Int {
-        val closed = ascii.getOrNull(at)?.let(QUOTES::get)?.let { ascii.indexOf(it, at + 1) } ?: -1
-        val from = if (closed > 0) closed + 1 else at
-        return (from until ascii.length).firstOrNull { ascii[it].isWhitespace() } ?: ascii.length
-    }
-
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
         return PATTERNS.any { it.containsMatchIn(ascii) } || numbers(ascii).any() || recoveryCodes(ascii).any() ||
@@ -111,4 +109,13 @@ object SecretFilter {
 
     /** Each digit of any script as its ASCII form, one character for one character, so match positions stay the same. */
     internal fun asciiDigits(text: String): String = org.ecangi.agent.iaaa.NumericGlyphs.digits(text)
+}
+
+private val QUOTES = mapOf('"' to '"', '\'' to '\'', '«' to '»', '“' to '”')
+
+/** The end of the word at [at]; quoted words count as one. */
+private fun wordEnd(ascii: String, at: Int): Int {
+    val closed = ascii.getOrNull(at)?.let(QUOTES::get)?.let { ascii.indexOf(it, at + 1) } ?: -1
+    val from = if (closed > 0) closed + 1 else at
+    return (from until ascii.length).firstOrNull { ascii[it].isWhitespace() } ?: ascii.length
 }

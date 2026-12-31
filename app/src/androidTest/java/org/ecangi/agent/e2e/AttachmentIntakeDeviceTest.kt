@@ -172,7 +172,7 @@ class AttachmentIntakeDeviceTest : InstrumentationBase() {
         compose.onAllNodesWithContentDescription("Remove attachment")[0].performClick()
         compose.waitUntil(10_000) { "first.txt" !in kept() }
         compose.onNodeWithText("first.txt").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Send").performClick()
+        compose.pressSendWhenStill()
         compose.waitUntil(45_000) { ChatHistoryManager.loadSessions(app).firstOrNull()?.messages?.size == 2 }
         assertEquals(listOf("second.csv"), ChatHistoryManager.loadSessions(app).single().messages.first().attachments)
         assertEquals(setOf("second.csv"), kept())

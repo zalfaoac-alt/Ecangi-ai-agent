@@ -37,7 +37,7 @@ class SilentTurnAcceptanceTest : InstrumentationBase() {
         } }
         val stoppedBefore = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
-        compose.onNodeWithContentDescription("Send").performClick()
+        compose.pressSendWhenStill()
         val thinking = app.getString(R.string.chat_thinking)
         try {
             compose.waitUntil(45_000L) {

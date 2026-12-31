@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.documents.PhoneFolderSearch
 import org.ecangi.agent.iaaa.documents.PhoneFolderSource
@@ -74,7 +76,7 @@ internal fun phoneFolderSearchDialog(initialFolder: Uri? = null, onDismiss: () -
         val scan = request ?: return@LaunchedEffect
         issue = null
         try {
-            page = source.search(scan.tree, scan.query, scan.offset)
+            page = withContext(Dispatchers.Main.immediate) { source.search(scan.tree, scan.query, scan.offset) }
         } catch (_: SecurityException) {
             issue = R.string.phone_folder_unavailable
         } catch (_: IllegalArgumentException) {

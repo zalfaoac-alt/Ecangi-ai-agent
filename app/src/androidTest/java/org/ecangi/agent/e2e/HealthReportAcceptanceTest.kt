@@ -224,7 +224,7 @@ class HealthReportAcceptanceTest {
             val suiteId = awaitSuite(suite)
             val actualTrials = readDurationRecord(suiteId, "LOCAL", beforeClick)
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertExists()
-            val prefix = app.getString(R.string.health_suite_local_finished).substringBefore("%1\$d").trimEnd()
+            val prefix = app.getString(R.string.health_suite_local_finished).substringBefore("%1\$").trimEnd()
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertTextContains(prefix, substring = true)
             val copy = app.getString(R.string.health_audit_copy)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))

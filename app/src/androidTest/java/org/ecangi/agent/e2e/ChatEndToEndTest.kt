@@ -182,7 +182,8 @@ class ChatEndToEndTest : InstrumentationBase() {
     @Test fun malformedModelResponseNeverLeaksRawText() {
         useFake(FakeModelProvider.Mode.INVALID)
         send("Check malformed output")
-        awaitText("json_parse_failed")
+        awaitText(org.ecangi.agent.cleanv2.ChatInternalText.notShown("json_parse_failed", "en"))
+        compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_rejection_reason_visible")
         compose.onNodeWithText("[{broken-json]", substring = true).assertDoesNotExist()
         compose.onNodeWithText(notVerified(), substring = true).assertDoesNotExist()
@@ -191,7 +192,8 @@ class ChatEndToEndTest : InstrumentationBase() {
     @Test fun twoTruncatedResponsesShowResponseTruncated() {
         useFake(FakeModelProvider.Mode.TRUNCATED)
         send("Compare the source pages")
-        awaitText("response_truncated")
+        awaitText(org.ecangi.agent.cleanv2.ChatInternalText.notShown("response_truncated", "en"))
+        compose.onNodeWithText("response_truncated", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_response_truncated_visible")
         compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
     }

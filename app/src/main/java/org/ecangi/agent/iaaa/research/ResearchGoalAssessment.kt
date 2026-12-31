@@ -106,7 +106,10 @@ internal object ResearchGoalAssessment {
         }
     }
 
-    /** The same words of his request in another case, spacing or punctuation are the same goal; never used for evidence. */
+    /**
+     * The same words of his request in another case, spacing or punctuation are the same goal; never used for
+     * evidence.
+     */
     private fun plain(text: String): String =
         text.lowercase(java.util.Locale.ROOT).replace(separators, " ").trim()
 

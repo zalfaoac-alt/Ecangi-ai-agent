@@ -35,7 +35,7 @@ internal object ComposioMoney {
     fun moves(slug: String, taggedRead: Boolean): Boolean {
         val all = words(slug)
         val acts = all.any { it in actions }
-        val order = "ORDER" in all && all.any { it in orders }
+        val order = ("ORDER" in all || "ORDERS" in all) && all.any { it in orders }
         val looks = !acts && (taggedRead || all.any { it in reads })
         return order || (all.any { it in money } && !looks)
     }

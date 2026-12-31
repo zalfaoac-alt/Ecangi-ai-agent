@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.photos
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class PhotoTrashIdentityTest {
+class PhotoTrashReadbackTest {
     private val before = PhotoTrashReadback.Snapshot("content://media/external/images/2", 12L, "db-a", false)
 
     @Test fun replacedItemsAndStoreVersionChangesNeverVerifyTrash() {

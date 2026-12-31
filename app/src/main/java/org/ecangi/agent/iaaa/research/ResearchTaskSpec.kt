@@ -19,7 +19,10 @@ internal fun researchSubject(arguments: org.json.JSONObject): String =
 
 /** Explicit, public-research request only. No recalled memory, attachments or provider credentials. */
 data class ResearchTaskSpec(val turnId: String, val question: String, val project: String?, internal val policyToken: String,
-                            /** What his words refer to, when they point to something said earlier in the conversation. */
+                            /**
+                             * What his words refer to, when they point to something said earlier in the
+                             * conversation.
+                             */
                             val subject: String = "") {
     /** What the research is about: his own words, and what they refer to. */
     val request: String get() = researchRequest(question, subject)

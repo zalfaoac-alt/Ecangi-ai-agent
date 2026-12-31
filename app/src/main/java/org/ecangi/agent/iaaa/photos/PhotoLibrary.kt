@@ -25,13 +25,6 @@ class PhotoLibrary(private val context: Context) {
         /** Pure: where an album lives on the phone (the name was made safe by PhotoLogic.safeAlbum). */
         fun albumPath(album: String) = "Pictures/$album/"
 
-        internal fun classifyTrash(before: Boolean?, after: Boolean?, desired: Boolean): TrashStatus = when {
-            before == null || after == null -> TrashStatus.UNCONFIRMED
-            after == desired -> TrashStatus.VERIFIED
-            after == before -> TrashStatus.UNCHANGED
-            else -> TrashStatus.UNCONFIRMED
-        }
-
         internal fun classifyAccess(sdk: Int, full: Boolean, selected: Boolean): Access = when {
             full -> Access.FULL
             sdk >= 34 && selected -> Access.SELECTED

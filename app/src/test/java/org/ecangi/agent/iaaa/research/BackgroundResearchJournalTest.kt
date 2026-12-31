@@ -33,7 +33,10 @@ class BackgroundResearchJournalTest {
         assertEquals("web receipt", third.perform("WEB", "exact query") { error("replayed wire") })
     }
 
-    /** A cut call only read something: the next run asks it again, a bounded number of times, then the owner decides. */
+    /**
+     * A cut call only read something: the next run asks it again, a bounded number of times, then the owner
+     * decides.
+     */
     @Test fun aCutCallIsAskedAgainOnTheNextRunButNeverWithoutEnd() = runBlocking {
         journal().initialize()
         journal().cursor().perform("PLAN", "plan") { "planned" }
