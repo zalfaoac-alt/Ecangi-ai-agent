@@ -14,6 +14,30 @@ class FactMergeTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun store(name: String) = FactStore(File(tmp.root, name))
 
+    /** EAG-012: a backup from a phone with a wrong clock would otherwise undo every later word of his. */
+    @Test fun aRecordFromTheFutureNeverReplacesAFactOfThisPhone() {
+        val now = 1_000_000_000_000L
+        val s = store("a")
+        val mine = s.add("Lives in Beirut", FACT, now = 10, status = Status.PROVISIONAL)!!
+        val forged = FactStore.encode(mine).put("text", "Lives in Rome").put("status", "CONFIRMED").put("updated", Long.MAX_VALUE)
+        assertEquals(0, s.mergeFrom(org.json.JSONArray().put(forged), now))
+        assertEquals(mine, s.get(mine.id))
+        assertEquals("a day between two phones is ordinary", 1,
+            s.mergeFrom(org.json.JSONArray().put(forged.put("updated", now + 3_600_000)), now))
+        assertEquals("Lives in Rome" to Status.CONFIRMED, s.get(mine.id)!!.let { it.text to it.status })
+    }
+
+    @Test fun aNewRecordFromTheFutureIsDatedNowSoHisNextWordWins() {
+        val now = 1_000_000_000_000L
+        val a = store("a"); val b = store("b")
+        val id = b.add("Lives in Rome", FACT, now = now * 50)!!.id
+        assertEquals(1, a.mergeFrom(b.toJson(), now))
+        assertEquals(now to now, a.get(id)!!.let { it.created to it.updated })
+        a.update(id, "Lives in Beirut", now = now + 60_000)
+        a.mergeFrom(b.toJson(), now + 120_000)
+        assertEquals("Lives in Beirut", a.get(id)!!.text)
+    }
+
     /** The other phone's guess is not lost and not believed: it waits for him, once, however often he restores. */
     @Test fun anInferredWordingWaitsBesideHisOwn() {
         val a = store("a"); val b = store("b")

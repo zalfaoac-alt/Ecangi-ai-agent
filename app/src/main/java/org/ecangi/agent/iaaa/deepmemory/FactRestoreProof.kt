@@ -54,11 +54,16 @@ internal object FactRestoreProof {
 
     private fun sameWording(a: Fact, b: Fact) = words(a) == words(b)
     private fun scopeMatches(a: Fact, b: Fact) = ChatProject.sameScope(a.project, b.project)
+
+    /** More than a day ahead of this phone: a wrong clock. Such a time may not be stored, so it cannot be compared. */
+    private fun ahead(time: Long) = time - 24L * 60 * 60_000 > System.currentTimeMillis()
+
     private fun exact(f: Fact, i: Fact): Boolean =
-        f.text == i.text && f.kind == i.kind && f.updated == i.updated &&
+        f.text == i.text && f.kind == i.kind && (f.updated == i.updated || ahead(i.updated)) && !ahead(f.updated) &&
             f.status == i.status && f.trashed == i.trashed && scopeMatches(f, i) &&
             governed(f) == governed(i) &&
-            versions(f).containsAll(i.history.filterNot { SecretFilter.isSecret(it.text) }.map { h(it.text, it.at) })
+            i.history.filterNot { SecretFilter.isSecret(it.text) }.all { old ->
+                f.history.any { it.text == old.text && (it.at == old.at || ahead(old.at) && !ahead(it.at)) } }
 
     private fun compatibleWording(f: Fact, i: Fact): Boolean =
         !f.trashed && !i.trashed && sameWording(f, i) &&
@@ -122,6 +127,7 @@ internal object FactRestoreProof {
                 (final.erased || scopeMatches(final, i)) &&
                 (final.erased || sameWording(final, i) || final.history.any { it.text == i.text })
             when {
+                ahead(i.updated) -> if (final != null && retained(final, baseline)) preserved++ else missing++
                 final != null && oldConfirmed && inferred(i) && !i.trashed && newer ->
                     if (authorityPreserved(final, i, here, baseline)) preserved++ else missing++
                 final != null && newer && exact(final, i) -> {
@@ -161,7 +167,7 @@ internal object FactRestoreProof {
                 lookup(baseline, "factWords", f.id) == words(i) &&
                 lookup(baseline, "factScope", f.id) == scope(f) &&
                 lookup(baseline, "factState", f.id) == "PROVISIONAL:false" &&
-                f.updated >= i.updated && f.source == i.source && f.origin == i.origin
+                (f.updated >= i.updated || ahead(i.updated)) && f.source == i.source && f.origin == i.origin
 
         // What was present only on this phone cannot be represented by an incoming record.
         private fun verifyLocal() {
