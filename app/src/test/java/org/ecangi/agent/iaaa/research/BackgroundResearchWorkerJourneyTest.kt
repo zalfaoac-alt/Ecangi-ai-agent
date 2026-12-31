@@ -30,7 +30,7 @@ class BackgroundResearchWorkerJourneyTest {
     private val pageId = "123e4567-e89b-12d3-a456-426614174001"
     private val quote = "Alpha advertises a research analyst position."
     private val spec = ResearchTaskSpec(turn, "Research synthetic jobs.", "fixture", "a".repeat(64))
-    private class Trace(var fail: Boolean = false, var cancel: (() -> Unit)? = null) {
+    private class Trace(var fail: Boolean = false, var refusal: Exception? = null, var cancel: (() -> Unit)? = null) {
         var models = 0
         var searches = 0
         var reads = 0
@@ -52,6 +52,7 @@ class BackgroundResearchWorkerJourneyTest {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             trace.models++
             if (trace.fail) throw java.io.IOException("synthetic unknown after wire")
+            trace.refusal?.let { throw it }
             trace.cancel?.invoke()
             val p = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
@@ -137,6 +138,35 @@ class BackgroundResearchWorkerJourneyTest {
         assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker-2"))
         assertEquals(1, trace.searches)
         assertNotNull(store.get(task.id)?.report)
+    }
+
+    /** His spending limit, his credit and his key: no further try can help, so none is made and the reason is said. */
+    @Test fun aRefusalOnlyHeCanEndIsNeitherRepeatedNorCalledALostConnection() = runBlocking {
+        val refusals = listOf(
+            "RESEARCH_BUDGET_REACHED" to org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("deepseek", "limit"),
+            "RESEARCH_CREDIT_ENDED" to java.io.IOException("DeepSeek HTTP 402: no balance"),
+            "RESEARCH_KEY_REFUSED" to java.io.IOException("DeepSeek HTTP 401: bad key"),
+            // A refusal that passes: it was saved as the answer, so "Resume" met it again for ever.
+            "RESEARCH_FAILED_Unavailable" to org.ecangi.agent.iaaa.ProviderFailure.Unavailable("service is off"))
+        val task = create()
+        val trace = Trace()
+        refusals.forEachIndexed { i, (code, refusal) ->
+            trace.refusal = refusal
+            assertEquals(BackgroundResearchWork.Outcome.PAUSED, advance(task, trace, "worker-$i"))
+            assertEquals(code, store.get(task.id)?.errorCode)
+            assertEquals("asked once", i + 1, trace.models)
+            assertTrue(BackgroundTaskController(store, QuietScheduler(), root).resume(task.id))
+        }
+        trace.refusal = null
+        assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker-last"))
+        assertNotNull(store.get(task.id)?.report)
+    }
+
+    private class QuietScheduler : BackgroundTaskController.Scheduler {
+        private val active = mutableSetOf<String>()
+        override fun enqueue(taskId: String, append: Boolean) { active += taskId }
+        override fun cancel(taskId: String) { active.remove(taskId) }
+        override fun isActive(taskId: String) = taskId in active
     }
 
     /** One call was cancelled from elsewhere while the worker itself goes on: the task must not stay "running". */

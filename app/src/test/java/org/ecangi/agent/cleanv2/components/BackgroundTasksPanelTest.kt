@@ -110,4 +110,17 @@ class BackgroundTasksPanelTest {
             BackgroundTaskStore.State.entries.forEach { assertEquals(false, it.name in words) }
         } }
     }
+
+    /** A limit he set, an empty account and a refused key each say what he can do, not that the line was cut. */
+    @Test fun everyReasonOfAPauseHasItsOwnWords() {
+        listOf("ar", "en", "fr").forEach { language -> speaking(language) {
+            val words = listOf("RESEARCH_BUDGET_REACHED", "RESEARCH_CREDIT_ENDED", "RESEARCH_KEY_REFUSED",
+                "RESEARCH_OUTCOME_UNKNOWN", "RESEARCH_AUTHORITY_CHANGED").map { code ->
+                requireNotNull(pauseWords(BackgroundTaskStore.Task("id", BackgroundTaskStore.State.PAUSED,
+                    listOf(BackgroundTaskStore.Step("s1", "x")), errorCode = code)))
+            }
+            assertEquals(words.size, words.toSet().size)
+            assertFalse(words.any { "RESEARCH" in it })
+        } }
+    }
 }

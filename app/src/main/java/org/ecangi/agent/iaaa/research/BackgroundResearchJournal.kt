@@ -26,7 +26,11 @@ internal class BackgroundResearchJournal(
     private val owns: () -> Boolean
 ) {
     class Blocked(val code: String) : CancellationException(code)
-    private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1)
+    private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1) {
+        /** The model's service said no: true then, not for ever. */
+        val refused get() = operation == "MODEL" && result != null &&
+            StrictJson.objectOrNull(result)?.opt("kind") == BackgroundResearchReplay.UNAVAILABLE
+    }
 
     companion object {
         private val lock = Any()
@@ -37,6 +41,9 @@ internal class BackgroundResearchJournal(
         internal const val MAX_TRIES = 4
         const val INTERRUPTED = "RESEARCH_INTERRUPTED"
         const val OUTCOME_UNKNOWN = "RESEARCH_OUTCOME_UNKNOWN"
+        const val BUDGET = "RESEARCH_BUDGET_REACHED"
+        const val CREDIT = "RESEARCH_CREDIT_ENDED"
+        const val KEY = "RESEARCH_KEY_REFUSED"
         private val hex = Regex("[0-9a-f]{64}")
         private val operationName = Regex("[A-Z][A-Za-z0-9_:-]{0,79}")
 
@@ -58,11 +65,17 @@ internal class BackgroundResearchJournal(
         }
     }
 
-    /** The owner asked for the job to go on: a call that was given up may be asked again. */
+    /** The owner asked for the job to go on: a call that was given up, or that a service refused, may be asked again. */
     fun allowAnotherTry() = synchronized(lock) {
         val rows = read()
-        val last = rows.lastOrNull()
-        if (last != null && last.result == null) write(rows.dropLast(1) + last.copy(tries = 0))
+        val kept = rows.dropLastWhile { it.refused }
+        val last = kept.lastOrNull()?.takeIf { it.result == null }
+        val next = when {
+            kept.size < rows.size -> kept + rows[kept.size].copy(result = null, tries = 0)
+            last != null -> kept.dropLast(1) + last.copy(tries = 0)
+            else -> rows
+        }
+        if (next != rows) write(next)
     }
 
     fun cursor() = Cursor()
@@ -192,7 +205,15 @@ private fun checkJournal(valid: Boolean, code: String) {
 /** A thrown transport failure after reservation never proves the request did not happen: the job runs again later. */
 private suspend fun invokeUncertainExternal(tries: Int, execute: suspend () -> String): String =
     try { execute() } catch (e: CancellationException) { throw e }
-    catch (_: Exception) {
-        throw BackgroundResearchJournal.Blocked(if (tries < BackgroundResearchJournal.MAX_TRIES)
+    catch (failure: Exception) {
+        throw BackgroundResearchJournal.Blocked(waitsForOwner(failure) ?: if (tries < BackgroundResearchJournal.MAX_TRIES)
             BackgroundResearchJournal.INTERRUPTED else BackgroundResearchJournal.OUTCOME_UNKNOWN)
     }
+
+/** A refusal that no further try can change: only he can (his limit, his credit, his key). Asked once, then said. */
+internal fun waitsForOwner(failure: Throwable): String? = when {
+    failure is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached -> BackgroundResearchJournal.BUDGET
+    failure.message.orEmpty().contains("HTTP 402") -> BackgroundResearchJournal.CREDIT
+    failure.message.orEmpty().contains("HTTP 401") -> BackgroundResearchJournal.KEY
+    else -> null
+}

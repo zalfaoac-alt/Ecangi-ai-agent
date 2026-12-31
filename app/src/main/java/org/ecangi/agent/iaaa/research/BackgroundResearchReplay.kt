@@ -13,6 +13,8 @@ import org.json.JSONObject
 
 /** Adapts the real engine's external model/tool seams to the device-local operation history. */
 internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJournal.Cursor) {
+    companion object { const val UNAVAILABLE = "UNAVAILABLE" }
+
     fun provider(delegate: LLMProvider): LLMProvider = object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val route = coroutineContext[DeepThinking]
@@ -25,7 +27,8 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
                 } catch (_: ProviderFailure.LastTry) {
                     JSONObject().put("kind", "LAST_TRY")
                 } catch (e: ProviderFailure.Unavailable) {
-                    JSONObject().put("kind", "UNAVAILABLE").put("message", e.text)
+                    if (waitsForOwner(e) != null) throw e
+                    JSONObject().put("kind", UNAVAILABLE).put("message", e.text)
                 }
                 value.put("route", route?.replayState()?.let(::routeJson) ?: JSONObject.NULL).toString()
             }
@@ -36,7 +39,7 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
             return when (value.opt("kind")) {
                 "MODEL_TURN" -> modelTurn(value)
                 "LAST_TRY" -> throw ProviderFailure.LastTry()
-                "UNAVAILABLE" -> throw ProviderFailure.Unavailable(required(value, "message"))
+                UNAVAILABLE -> throw ProviderFailure.Unavailable(required(value, "message"))
                 else -> throw blocked()
             }
         }

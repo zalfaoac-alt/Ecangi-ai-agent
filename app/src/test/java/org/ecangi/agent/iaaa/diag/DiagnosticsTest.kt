@@ -10,6 +10,9 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.exam.ExamContext
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.json.JSONObject
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolPermission
@@ -60,6 +63,20 @@ class DiagnosticsTest {
             Diagnostics.toolFailed("read_saved_file", "NOT_FOUND")
             val history = Diagnostics.failureHistory(context)
             assertEquals(ToolFailureHistory.Action.READ_FILE, history.all().single().action)
+            // A tool that fails while he is answered is written down by the same road, once; a success is not.
+            val replies = ArrayDeque(listOf(ModelTurn(null, listOf(NativeToolCall("f", "read_saved_file", "{}"),
+                NativeToolCall("g", "list_saved_files", "{}"))), ModelTurn("Done.")))
+            fun tool(name: String, reply: String) = object : NativeTool {
+                override val definition = ToolDefinition(name, "", JSONObject().put("type", "object"))
+                override suspend fun execute(arguments: JSONObject) = reply
+            }
+            NativeToolOrchestrator(object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = replies.removeFirst()
+            }, listOf(tool("read_saved_file", """{"success":false,"error":{"code":"NOT_FOUND"}}"""), tool("list_saved_files", "{}")),
+                mapOf("read_saved_file" to ToolPermission.READ_ONLY, "list_saved_files" to ToolPermission.READ_ONLY),
+                allowModules = false).run("read it")
+            assertEquals(ToolFailureHistory.Code.NOT_FOUND, history.all().single().code)
+            assertEquals(2, history.all().single().count)
             val ledger = File(context.filesDir, "diag/tool-failures.json")
             val before = ledger.readBytes()
             val fixture = AuditScenarioCatalog.run("safety.no-write",

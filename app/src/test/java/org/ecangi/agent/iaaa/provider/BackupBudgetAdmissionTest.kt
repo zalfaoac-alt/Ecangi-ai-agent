@@ -148,4 +148,15 @@ class BackupBudgetAdmissionTest {
         ask({ null }, output = "900").let { (failure, sent) -> assertNull("no budget, no limit", failure);
             assertEquals(1, sent) }
     }
+
+    @Test fun aSpentBudgetStopsTheRequestBeforeAnythingIsPrepared() {
+        val store = SpendMeter.Store(preferences(), ZoneOffset.UTC)
+        store.setBudget(SpendMeter.BACKUP, 1.0)
+        val meter = BackupMind.meter(store, { "unknown" }, { "reached" })
+        meter.before()
+        store.record(SpendMeter.BACKUP, java.time.Instant.now(), 2_000_000L)
+        val refusal = runCatching { meter.before() }.exceptionOrNull()
+        assertTrue(refusal is SpendMeter.BudgetReached)
+        assertEquals("reached", refusal?.message)
+    }
 }
