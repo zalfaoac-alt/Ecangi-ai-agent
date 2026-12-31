@@ -77,7 +77,16 @@ class VoiceAcceptanceTest : InstrumentationBase() {
     }
     private fun box() = compose.onNode(hasSetTextAction())
     private fun phase(wanted: MicPhase) = await("phase $wanted") { VoiceControls.phase.value == wanted }
-    private fun open() { compose.onNodeWithTag("eagle-mic").performClick(); listening() }
+    /** The keyboard that typing brought up still moves the button; a touch aimed at its old place would miss it. */
+    private fun open() {
+        var seen: androidx.compose.ui.geometry.Rect? = null
+        await("the microphone button stands still") {
+            val now = compose.onNodeWithTag("eagle-mic").fetchSemanticsNode().boundsInWindow
+            (now == seen).also { seen = now }
+        }
+        compose.onNodeWithTag("eagle-mic").performClick()
+        listening()
+    }
     private fun listening() = await("the recognizer listens") { tell("log").getBoolean("listening") }
     private fun hear(text: String, final: Boolean) {
         listening()

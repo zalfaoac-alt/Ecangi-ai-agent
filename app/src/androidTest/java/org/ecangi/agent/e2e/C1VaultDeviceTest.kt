@@ -158,6 +158,8 @@ class C1VaultDeviceTest {
         assertTrue(body.contentEquals(requireNotNull(vault.asideBody(aside.id))))
     }
 
+    private fun marks() = root.listFiles().orEmpty().filter { it.name.startsWith("usage.json.uncounted-") }
+
     @Test fun anInFlightUsageAttemptSurvivesTemporaryKeystoreRefusalInTheRealVault() {
         assertEquals(VaultInstaller.Health.OK, start(dbA))
         val usageFile = File(root, "usage.json")
@@ -188,11 +190,16 @@ class C1VaultDeviceTest {
             assertEquals(1, calls.get())
             assertTrue(durableAtDispatch!!.contentEquals(SecureJson.vault!!.load("usage.json")!!.body))
             assertFalse(UsageLedger(usageFile).measuredDay(today).complete)
-            val blocked = runCatching {
+            // The usage record only informs him: while it cannot be written his question still goes out, and a
+            // durable mark says that the day is not fully counted. The money limit is refused in SpendMeter.
+            assertTrue(marks().isEmpty())
+            val second = runCatching {
                 client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
             }.exceptionOrNull()
-            assertTrue(blocked is java.io.IOException)
-            assertEquals("no dispatch while the Keystore is unavailable", 1, calls.get())
+            assertTrue(second === failure)
+            assertEquals("an unavailable record never stops an answer", 2, calls.get())
+            assertEquals("the uncounted call left its mark", 1, marks().size)
+            assertTrue("the record itself stays as it was", durableAtDispatch!!.contentEquals(SecureJson.vault!!.load("usage.json")!!.body))
         } finally {
             DeviceKey.override = keyOverride
         }

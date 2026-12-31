@@ -21,8 +21,14 @@ object SecretFilter {
 
     internal fun isCredentialLabel(label: String): Boolean = Regex("(?iu)^$LABEL$").matches(label.trim())
 
+    private val NUMBER = Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])")
+
+    /** The name a program gives a file or an order (8-4-4-4-12). Some hold a long run of digits by chance: no card number. */
+    private val NAME = Regex("(?i)(?<![0-9a-z])(?=[0-9-]*[a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-z])")
+    private fun numbers(ascii: String): Sequence<IntRange> =
+        NUMBER.findAll(NAME.replace(ascii) { "x".repeat(it.value.length) }).map { it.range }
+
     private val SHAPES = listOf(
-        Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])"),
         Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),
         Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b")
     ) + KEY_SHAPES
@@ -43,7 +49,7 @@ object SecretFilter {
         .mapNotNull { it.groups[1] }.filter { RecoveryCode.normalize(it.value.toCharArray()) != null }.map { it.range }
 
     private fun shaped(ascii: String): List<IntRange> =
-        SHAPES.flatMap { p -> p.findAll(ascii).map { it.range }.toList() } + recoveryCodes(ascii)
+        SHAPES.flatMap { p -> p.findAll(ascii).map { it.range }.toList() } + numbers(ascii) + recoveryCodes(ascii)
 
     /**
      * What a public search must not receive, as places in the original words. All are found before anything is removed, so
@@ -80,7 +86,7 @@ object SecretFilter {
 
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
-        return PATTERNS.any { it.containsMatchIn(ascii) } || recoveryCodes(ascii).any() ||
+        return PATTERNS.any { it.containsMatchIn(ascii) } || numbers(ascii).any() || recoveryCodes(ascii).any() ||
             BackupSecretValues.namedSpans(ascii).isNotEmpty() || BackupSecretValues.hasQueryCredential(ascii)
     }
 

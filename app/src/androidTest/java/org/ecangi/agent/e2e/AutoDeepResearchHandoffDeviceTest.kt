@@ -70,7 +70,7 @@ class AutoDeepResearchHandoffDeviceTest : InstrumentationBase() {
             StrictLocal.set(app, false)
             val answer = send(question)
             val task = matching().singleOrNull()
-            assertTrue("A semantic deep-research request must create one durable task", task != null)
+            assertTrue("A semantic deep-research request must create one durable task; answer=$answer", task != null)
             val id = requireNotNull(task).id
             assertEquals(id, matching().single().id)
             assertTrue("The receipt must come from native scheduling and identify the persisted task",
