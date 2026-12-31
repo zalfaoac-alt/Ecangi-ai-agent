@@ -6,10 +6,12 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.StrictJson
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.provider.ProviderNotDispatched
 import org.ecangi.agent.iaaa.requireDispatchAuthority
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +46,9 @@ internal class BackgroundResearchJournal(
         const val BUDGET = "RESEARCH_BUDGET_REACHED"
         const val CREDIT = "RESEARCH_CREDIT_ENDED"
         const val KEY = "RESEARCH_KEY_REFUSED"
+        /** The service answered no, and would again: its words are for the health log, he is told that it stopped. */
+        const val REFUSED = "RESEARCH_REQUEST_REFUSED"
+        const val UNAVAILABLE = "RESEARCH_SERVICE_UNAVAILABLE"
         private val hex = Regex("[0-9a-f]{64}")
         private val operationName = Regex("[A-Z][A-Za-z0-9_:-]{0,79}")
 
@@ -216,7 +221,11 @@ private suspend fun invokeUncertainExternal(tries: Int, execute: suspend () -> S
 /** A refusal that no further try can change: only he can (his limit, his credit, his key). Asked once, then said. */
 internal fun waitsForOwner(failure: Throwable): String? = when {
     failure is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached -> BackgroundResearchJournal.BUDGET
-    failure.message.orEmpty().contains("HTTP 402") -> BackgroundResearchJournal.CREDIT
-    failure.message.orEmpty().contains("HTTP 401") -> BackgroundResearchJournal.KEY
+    failure is org.ecangi.agent.iaaa.DeepSeekKeyMissing -> BackgroundResearchJournal.KEY
+    "HTTP 402" in failure.message.orEmpty() -> BackgroundResearchJournal.CREDIT
+    Regex("HTTP (401|403)\\b").containsMatchIn(failure.message.orEmpty()) -> BackgroundResearchJournal.KEY
+    Regex("HTTP (400|404|422)\\b").containsMatchIn(failure.message.orEmpty()) -> BackgroundResearchJournal.REFUSED
+    failure is ProviderFailure.Uncertain || failure is ProviderNotDispatched -> null
+    failure is ProviderFailure.Unavailable -> BackgroundResearchJournal.UNAVAILABLE
     else -> null
 }

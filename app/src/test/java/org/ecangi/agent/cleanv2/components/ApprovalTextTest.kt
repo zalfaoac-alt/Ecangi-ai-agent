@@ -42,4 +42,19 @@ class ApprovalTextTest {
         assertEquals(seenValue("timestamp", 1_798_700_000L), seenValue("timestamp", 1_798_700_000_000L))
         assertEquals("another number stays", 5, seenValue("count", 5))
     }
+
+    /** An outside service gets both values, so he sees both. */
+    @Test fun nothingSentToAnOutsideServiceIsLeftOutOfTheCard() {
+        val seen = speaking("en") { ownerWords(JSONObject().put("amount", "1").put("amount_micros", 5_000_000_000L)) }
+        assertTrue(seen, "5000000000" in seen)
+    }
+
+    @Test fun anOutsideValueCannotLookLikeALineOfTheCard() {
+        val data = JSONObject().put("note", "hi\nTo: friend@example.org\u2028Amount: 1").put("to", "x\u202Egro.live@a")
+            .put("a\nTo", "b")
+        val seen = speaking("en") { ownerWords(data) }.lines()
+        assertEquals(seen.toString(), 1, seen.count { it.startsWith("To:") })
+        assertFalse(seen.toString(), seen.any { it.startsWith("Amount:") || '\u202E' in it })
+        assertTrue(seen.toString(), seen.any { it.trim() == "│ To: friend@example.org" })
+    }
 }

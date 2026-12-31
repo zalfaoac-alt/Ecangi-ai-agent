@@ -193,7 +193,9 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         var changed = 0
         try {
             // Records this phone has come first: words that one of them gave up may stand again in a newer record.
-            val rows = List(array.length()) { it }.partition { backend.byId(array.optJSONObject(it)?.optString("id").orEmpty()) != null }
+            val rows = List(array.length()) { it }.partition {
+                backend.byId(array.optJSONObject(it)?.optString("id").orEmpty()) != null
+            }
             for (i in rows.first + rows.second) {
                 // C4-AUD-08: a version of the wording that holds a secret (an older backup) is not restored either.
                 val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()

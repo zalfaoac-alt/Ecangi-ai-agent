@@ -9,6 +9,12 @@ object ProviderFailure {
     /** Thrown to the chat screen so a failed send keeps its bubble with Retry; [text] is the owner's message. */
     open class Unavailable(val text: String) : java.io.IOException(text)
 
+    /** The request or its reply is larger than the chosen model takes: asking again changes nothing. */
+    open class TooLarge(text: String) : Unavailable(text)
+
+    /** The connection was lost after the request may have left: whether it was answered is not known. */
+    class Uncertain(text: String) : Unavailable(text)
+
     /** The one call promised after two cut deep replies failed too: nobody asks again, neither a retry nor another service. */
     class LastTry : Unavailable("The one extra call after two cut replies failed.")
 

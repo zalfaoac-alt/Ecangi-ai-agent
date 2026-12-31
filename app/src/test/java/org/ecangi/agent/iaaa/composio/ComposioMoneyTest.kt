@@ -43,4 +43,15 @@ class ComposioMoneyTest {
         assertFalse(ComposioMoney.moves("DRIVE_TRANSFER_OWNERSHIP", taggedRead = false))
         assertTrue(ComposioMoney.acts("STRIPE_CREATE_X"))
     }
+
+    /** The catalog's word "read" is not believed when the name of the tool says that it does something. */
+    @Test fun aToolThatActsNeverRunsUnaskedBecauseItIsCalledARead() {
+        for (slug in listOf("WISE_CREATE_TRANSFER", "STRIPE_CREATE_SUBSCRIPTION", "X_BOOK_FLIGHT", "X_TRANSFER_CREATE",
+            "X_SUBSCRIBE_PLAN", "X_RENT_NUMBER", "X_VOID_INVOICE"))
+            assertEquals(slug, Tier.STRICT, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
+        for (slug in listOf("COINBASE_TRADE_ASSET", "X_TIP_CREATOR", "X_TOPUP_BALANCE"))
+            assertEquals(slug, Tier.HUMAN_ONLY, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
+        for (slug in listOf("LIBRARY_GET_BOOK", "CRM_LIST_DEALS"))
+            assertEquals(slug, Tier.READ_ONLY, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
+    }
 }

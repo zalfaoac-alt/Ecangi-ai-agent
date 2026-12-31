@@ -140,7 +140,10 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            offMain { controller.resume(id) }; refresh()
+            val paused = tasks.any { it.id == id && it.state == BackgroundTaskStore.State.PAUSED }
+            if (!done { controller.resume(id) } && paused)
+                onError(tr("تعذّر استئناف المهمة. راجع إعدادات الخصوصية والخدمة، ثم أعد المحاولة."))
+            refresh()
         } },
         onStop = { id ->
             val stopped = offMain { controller.stop(id) }
@@ -148,10 +151,17 @@ fun BackgroundTaskInputs(
             stopped
         },
         onDelete = { id -> scope.launch {
-            offMain { controller.delete(id) }; refresh()
+            if (!done { controller.delete(id) }) onError(tr("تعذّر حذف المهمة. بقيت في القائمة؛ أعد المحاولة."))
+            refresh()
         } },
         onRefresh = { refresh() })
 }
+
+/** False when the phone's storage refused, or the task may not do that now. */
+internal fun attempted(action: () -> Boolean): Boolean =
+    try { action() } catch (_: java.io.IOException) { false } catch (_: SecurityException) { false }
+
+private suspend fun done(action: () -> Boolean): Boolean = offMain { attempted(action) }
 
 /** Why a task stands still and what he can do, never the code it is kept under. */
 internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {

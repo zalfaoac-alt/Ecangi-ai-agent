@@ -17,7 +17,7 @@ internal class PhoneOffline : ConnectException("The phone has no internet connec
 
 /** The request is larger than this model accepts. Nothing was sent, so another model may take it. */
 internal class RequestTooLarge :
-    ProviderFailure.Unavailable("Selected model context limit is too small for this request.")
+    ProviderFailure.TooLarge("Selected model context limit is too small for this request.")
 
 /** The connection of one provider. [current] is asked again as each request leaves the phone. */
 internal object ProviderWire {
@@ -28,9 +28,9 @@ internal object ProviderWire {
     fun boundedText(response: Response, error: Boolean = false): String {
         val limit = if (error) MAX_ERROR_BYTES else MAX_REPLY_BYTES
         val body = response.body ?: return ""
-        if (body.contentLength() > limit) throw ProviderFailure.Unavailable("Model reply exceeds the size limit")
+        if (body.contentLength() > limit) throw ProviderFailure.TooLarge("Model reply exceeds the size limit")
         return response.peekBody(limit + 1).use { snapshot ->
-            if (snapshot.contentLength() > limit) throw ProviderFailure.Unavailable("Model reply exceeds the size limit")
+            if (snapshot.contentLength() > limit) throw ProviderFailure.TooLarge("Model reply exceeds the size limit")
             snapshot.string()
         }
     }

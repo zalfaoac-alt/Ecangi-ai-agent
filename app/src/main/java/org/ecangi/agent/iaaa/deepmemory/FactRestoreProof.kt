@@ -181,9 +181,9 @@ internal object FactRestoreProof {
             for (id in ids) {
                 if (id in considered || id in touched) continue
                 val final = byId[id]
-                val lawfulSettlement = lawfullySettled(final, id)
-                val retainedLocally = final != null && retained(final, baseline)
-                if (!retainedLocally && !lawfulSettlement && (final == null || !cases.explained(final))) missing++
+                val right = final != null &&
+                    (retained(final, baseline) || lawfullySettled(final, id) || cases.explained(final))
+                if (!right) missing++
             }
         }
 

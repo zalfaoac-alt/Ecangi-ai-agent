@@ -13,10 +13,13 @@ internal class ApprovalText(val head: String, val body: String) {
     val whole: String get() = listOf(head, body).filter { it.isNotBlank() }.joinToString("\n")
 
     companion object {
+        private const val NIGHT = "overnight_add"
+
         /** A plain sentence where Eagle knows the tool, otherwise what the action touches and everything it holds. */
         fun of(request: PendingToolApproval, arabic: Boolean): ApprovalText {
+            val unseen = if (request.tool == NIGHT) ApprovalWords.NIGHT_UNSEEN else emptySet()
             val plain = ApprovalPhrases.sentence(request.tool, request.preview, arabic)
-                ?: ApprovalWords.lines(request.preview, arabic)?.takeIf { request.target == request.tool }
+                ?: ApprovalWords.lines(request.preview, arabic, unseen)?.takeIf { request.target == request.tool }
             return if (plain != null) ApprovalText(plain, "") else ApprovalText(request.target, request.preview)
         }
     }

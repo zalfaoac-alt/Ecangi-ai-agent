@@ -11,9 +11,11 @@ import org.json.JSONObject
 internal object ComposioMoney {
     private val money = setOf("PAY", "PAYMENT", "PAYMENTS", "PAYOUT", "PAYOUTS", "CHARGE", "CHARGES", "REFUND",
         "REFUNDS", "CHECKOUT", "PURCHASE", "PURCHASES", "BUY", "SELL", "WITHDRAW", "WITHDRAWAL", "DEPOSIT", "DONATE",
-        "FUNDS", "MONEY")
+        "FUNDS", "MONEY", "TRADE", "TOPUP", "TIP", "BID")
     private val actions = setOf("CREATE", "SEND", "PAY", "CHARGE", "CAPTURE", "CONFIRM", "EXECUTE", "TRANSFER",
-        "REFUND", "UPDATE", "DELETE", "CANCEL", "PLACE", "SUBMIT", "BUY", "SELL", "WITHDRAW", "DEPOSIT", "APPROVE")
+        "REFUND", "UPDATE", "DELETE", "CANCEL", "PLACE", "SUBMIT", "BUY", "SELL", "WITHDRAW", "DEPOSIT", "APPROVE",
+        "TRADE", "TOPUP", "TIP", "BID", "BOOK", "SUBSCRIBE", "RESERVE", "RENT", "ADD", "REMOVE", "SET", "MAKE",
+        "START", "VOID")
     private val reads = setOf("LIST", "GET", "SEARCH", "FETCH", "FIND", "RETRIEVE")
     private val orders = setOf("PLACE", "CREATE", "SUBMIT", "EXECUTE", "CONFIRM")
 
@@ -48,9 +50,16 @@ internal object ComposioMoney {
         return when {
             changesMoneyApp || (pays && (!read || moneyApp == null)) -> ComposioGate.Tier.HUMAN_ONLY
             pays || fields.count { it in prices } > 1 -> ComposioGate.Tier.STRICT
+            // Called a read but its name does something, or it hands something over: he is asked each time.
+            read && doesFirst(tool.optString("slug")) || "TRANSFER" in words(tool.optString("slug")) ->
+                ComposioGate.Tier.STRICT
             else -> null
         }
     }
+
+    /** "Create transfer" does something, "get transfer" looks: the first verb of the name decides. */
+    private fun doesFirst(slug: String): Boolean = slug.uppercase(java.util.Locale.ROOT).split('_', '-')
+        .firstOrNull { it in actions || it in reads } in actions
 
     private fun fields(tool: JSONObject): Set<String> = buildSet { collect(tool.opt("input_parameters"), this, 0) }
 

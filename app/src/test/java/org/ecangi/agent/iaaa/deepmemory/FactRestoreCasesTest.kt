@@ -37,15 +37,19 @@ class FactRestoreCasesTest {
         val s = store()
         val file = File(Files.createTempDirectory("after").toFile(), "facts.json")
         SecureJson.write(file, rows(after).toString())
-        return FactRestoreProof.check(r.sent, FactStore(file).takeIf { it.all(true).size == after.size } ?: s, r.baseline).missing
+        return FactRestoreProof.check(r.sent, FactStore(file).takeIf { it.all(true).size == after.size } ?: s,
+            r.baseline).missing
     }
 
-    private fun proved(name: String, mine: Fact, sent: Fact) = assertEquals(name, 0, missing(restore(listOf(mine), listOf(sent))))
+    private fun proved(name: String, mine: Fact, sent: Fact) =
+        assertEquals(name, 0, missing(restore(listOf(mine), listOf(sent))))
 
     @Test fun everyRightResultOfOneRecordIsRecognised() {
         proved("said himself after a note", fact("a", "tea", 10, Shape(origin = "note:1")), fact("x", "tea", 20))
-        proved("his older word over a newer guess", fact("a", "tea", 30, Shape(Status.PROVISIONAL)), fact("a", "tea", 20))
-        proved("his older other word over a guess", fact("a", "tea", 30, Shape(Status.PROVISIONAL)), fact("a", "milk", 20))
+        proved("his older word over a newer guess",
+            fact("a", "tea", 30, Shape(Status.PROVISIONAL)), fact("a", "tea", 20))
+        proved("his older other word over a guess",
+            fact("a", "tea", 30, Shape(Status.PROVISIONAL)), fact("a", "milk", 20))
         proved("deleted there, known here", fact("a", "tea", 10), fact("x", "tea", 20, Shape(trashed = true)))
         proved("deleted there before", fact("a", "tea", 30), fact("x", "tea", 20, Shape(trashed = true)))
         proved("deleted in a project, general here", fact("a", "tea", 10),
@@ -58,8 +62,10 @@ class FactRestoreCasesTest {
 
     private fun any(r: Random, ids: List<String>) = List(r.nextInt(1, 5)) {
         fact(ids.random(r), listOf("tea", "milk", "bread").random(r), r.nextLong(1, 6) * 10,
-            Shape(listOf(Status.CONFIRMED, Status.CONFIRMED, Status.PROVISIONAL).random(r), listOf("", "", "P").random(r),
-                if (r.nextInt(6) == 0) "note:1" else "", r.nextInt(4) == 0, r.nextInt(5) == 0, if (r.nextInt(5) == 0) Kind.PROFILE else Kind.FACT))
+            Shape(listOf(Status.CONFIRMED, Status.CONFIRMED, Status.PROVISIONAL).random(r),
+                    listOf("", "", "P").random(r),
+                if (r.nextInt(6) == 0) "note:1" else "", r.nextInt(4) == 0, r.nextInt(5) == 0,
+                    if (r.nextInt(5) == 0) Kind.PROFILE else Kind.FACT))
     }.distinctBy { it.id }
 
     /** A phone with a past: what it holds came from two earlier merges, so guesses already wait beside his words. */

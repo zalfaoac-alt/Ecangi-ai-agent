@@ -222,7 +222,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         AlertDialog(
             onDismissRequest = { confirmId = null },
             title = { Text(tr("تأكيد تفعيل %s", name)) },
-            text = { Text(tr("مستوى الخطر: %s\nستتمكن الوحدة من الوصول إلى: %s\nأذونات أندرويد: %s",
+            text = {
+                ShieldThisQuestion()
+                Text(tr("مستوى الخطر: %s\nستتمكن الوحدة من الوصول إلى: %s\nأذونات أندرويد: %s",
                 riskLabel(module.risk), description,
                 displayedPermissions.ifEmpty { listOf(tr("لا أذونات إضافية")) }.joinToString())) },
             confirmButton = { TextButton(onClick = {

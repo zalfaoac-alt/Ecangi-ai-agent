@@ -123,4 +123,10 @@ class BackgroundTasksPanelTest {
             assertFalse(words.any { "RESEARCH" in it })
         } }
     }
+
+    @Test fun aRefusedDeletionIsToldAndDoesNotCloseEagle() {
+        assertFalse(attempted { throw java.io.IOException("storage") })
+        assertFalse(attempted { false })
+        assertTrue(attempted { true })
+    }
 }

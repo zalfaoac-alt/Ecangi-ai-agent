@@ -162,7 +162,8 @@ class ScreenPolicyTest {
 
     @Test fun removingAppsMovingMoneyAndPublishingAreLeftToTheOwner() {
         listOf("Uninstall", "Clear data", "Withdraw", "Deposit", "Donate", "Place bid", "Book now", "Publish", "Submit",
-            "محو كل البيانات", "امسح كل شي", "إلغاء التثبيت", "إزالة الحساب", "سحب", "سحب الرصيد", "تبرّع", "نشر",
+            "محو كل البيانات", "مسح البيانات", "مسح مساحة التخزين", "مسح الكل",
+            "امسح كل شي", "إلغاء التثبيت", "إزالة الحساب", "سحب", "سحب الرصيد", "تبرّع", "نشر",
             "Désinstaller", "Retirer", "Publier").forEach { assertTrue(it, ScreenPolicy.isSensitive(it)) }
         listOf("Posts", "Presets", "Clear search", "مسح رمز QR", "منشورات", "المصنع", "المحور الأول", "Settings", "Display", "Battery")
             .forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }

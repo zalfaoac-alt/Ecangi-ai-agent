@@ -26,8 +26,8 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
                     modelJson(delegate.complete(JSONArray(messages.toString()), JSONArray(tools.toString()), toolChoice))
                 } catch (_: ProviderFailure.LastTry) {
                     JSONObject().put("kind", "LAST_TRY")
-                } catch (e: ProviderFailure.Unavailable) {
-                    if (waitsForOwner(e) != null) throw e
+                } catch (e: ProviderFailure.TooLarge) {
+                    // Only this is an answer. Every other failure is asked again or told, never kept as the end.
                     JSONObject().put("kind", UNAVAILABLE).put("message", e.text)
                 }
                 value.put("route", route?.replayState()?.let(::routeJson) ?: JSONObject.NULL).toString()

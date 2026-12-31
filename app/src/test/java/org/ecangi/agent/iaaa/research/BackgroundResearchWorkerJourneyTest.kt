@@ -36,14 +36,14 @@ class BackgroundResearchWorkerJourneyTest {
         var reads = 0
     }
 
-    private fun create(): BackgroundTaskStore.Task {
+    private fun create(turnId: String = turn): BackgroundTaskStore.Task {
         val scheduler = object : BackgroundTaskController.Scheduler {
             private val active = mutableSetOf<String>()
             override fun enqueue(taskId: String, append: Boolean) { active += taskId }
             override fun cancel(taskId: String) { active.remove(taskId) }
             override fun isActive(taskId: String) = taskId in active
         }
-        val receipt = BackgroundTaskController(store, scheduler, root).createResearch(spec)
+        val receipt = BackgroundTaskController(store, scheduler, root).createResearch(spec.copy(turnId = turnId))
         assertTrue(receipt.scheduled)
         return requireNotNull(store.get(receipt.taskId))
     }
@@ -146,8 +146,11 @@ class BackgroundResearchWorkerJourneyTest {
             "RESEARCH_BUDGET_REACHED" to org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("deepseek", "limit"),
             "RESEARCH_CREDIT_ENDED" to java.io.IOException("DeepSeek HTTP 402: no balance"),
             "RESEARCH_KEY_REFUSED" to java.io.IOException("DeepSeek HTTP 401: bad key"),
+            "RESEARCH_KEY_REFUSED" to java.io.IOException("DeepSeek HTTP 403: not allowed"),
+            "RESEARCH_KEY_REFUSED" to org.ecangi.agent.iaaa.DeepSeekKeyMissing(),
+            "RESEARCH_REQUEST_REFUSED" to java.io.IOException("DeepSeek HTTP 400: bad request"),
             // A refusal that passes: it was saved as the answer, so "Resume" met it again for ever.
-            "RESEARCH_FAILED_Unavailable" to org.ecangi.agent.iaaa.ProviderFailure.Unavailable("service is off"))
+            "RESEARCH_SERVICE_UNAVAILABLE" to org.ecangi.agent.iaaa.ProviderFailure.Unavailable("service is off"))
         val task = create()
         val trace = Trace()
         refusals.forEachIndexed { i, (code, refusal) ->
@@ -160,6 +163,42 @@ class BackgroundResearchWorkerJourneyTest {
         trace.refusal = null
         assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker-last"))
         assertNotNull(store.get(task.id)?.report)
+    }
+
+    /** A service that goes away after a page was found must not end the research with a cut report. */
+    @Test fun aServiceLostInTheMiddleNeverEndsTheResearchWithACutReport() = runBlocking {
+        val calm = create()
+        assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(calm, Trace(), "calm"))
+        val whole = requireNotNull(store.get(calm.id)?.report).answer
+        assertTrue(whole, whole.contains(quote))
+        val stages = listOf("Extract up to 5 learnings", "Verified learnings", "EAGLE_GOAL_REVIEW_V1")
+        for (stage in stages) for (lost in listOf(true, false)) {
+            val name = "$stage lost=$lost"
+            val task = create(java.util.UUID.randomUUID().toString())
+            val trace = Trace()
+            val real = model(trace)
+            var left = 1
+            val once = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    val asked = messages.getJSONObject(messages.length() - 1).getString("content")
+                    if (stage in asked && left-- > 0) throw if (lost)
+                        org.ecangi.agent.iaaa.ProviderFailure.Uncertain("lost") else
+                        org.ecangi.agent.iaaa.ProviderFailure.Unavailable("off")
+                    return real.complete(messages, tools, toolChoice)
+                }
+            }
+            suspend fun go(worker: String) = BackgroundResearchWork.advance(store, BackgroundResearchWork.Claim(task.id,
+                worker, task.steps.single().id), authority = { true }) { current, owns ->
+                ResearchTaskExecutor(once, tools(trace)).execute(current, File(root, "${task.id}.json"), owns)
+            }
+            assertEquals(name, if (lost) BackgroundResearchWork.Outcome.INTERRUPTED
+                else BackgroundResearchWork.Outcome.PAUSED, go("w1"))
+            assertEquals(name, null, store.get(task.id)?.report)
+            if (!lost) assertTrue(name, BackgroundTaskController(store, QuietScheduler(), root).resume(task.id))
+            assertEquals(name, BackgroundResearchWork.Outcome.FINISHED, go("w2"))
+            val answer = requireNotNull(store.get(task.id)?.report).answer
+            assertEquals(name, whole, answer)
+        }
     }
 
     private class QuietScheduler : BackgroundTaskController.Scheduler {

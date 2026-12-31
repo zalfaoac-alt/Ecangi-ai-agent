@@ -166,7 +166,7 @@ internal class DynamicProviderRoute(
 
     private fun rejectOrThrow(candidate: FreeFirstRoute.Candidate, e: Exception) {
         if (!mayAskAnother(candidate, e)) throw if (e is PhoneOffline || e is ProviderFailure.Unavailable) e
-            else ProviderFailure.Unavailable("Provider request outcome is uncertain; no automatic retry or switch.")
+            else ProviderFailure.Uncertain("Provider request outcome is uncertain; no automatic retry or switch.")
         val http = e as? CompatibleHttpError
         val quota = http?.definiteQuotaRejection == true
         val daily = quota && http?.dailyQuotaExhausted == true

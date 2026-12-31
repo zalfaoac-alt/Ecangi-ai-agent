@@ -117,6 +117,7 @@ private fun eraseConfirm(area: DataErasure.Area, onClose: () -> Unit) {
     AlertDialog(onDismissRequest = { if (!working) onClose() }, title = { Text(tr("حذف نهائي")) },
         text = {
             Column {
+                ShieldThisQuestion()
                 val many = count
                 Text(when {
                     many != null -> erasureWarning(area, many)

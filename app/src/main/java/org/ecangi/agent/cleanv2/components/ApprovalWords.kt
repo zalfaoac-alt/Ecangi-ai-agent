@@ -21,21 +21,19 @@ internal object ApprovalWords {
     private val MOMENT get() = Formats.formatter("d/M/uuuu, h:mm a")
 
     /** Null when the text is not an action's data; it is then shown exactly as it is. */
-    fun lines(text: String, arabic: Boolean): String? {
+    fun lines(text: String, arabic: Boolean, unseen: Set<String> = emptySet()): String? {
         val data = try {
             JSONObject(text)
         } catch (_: JSONException) {
             return null
         }
-        return ordered(data)
+        return ordered(data).filterNot { it in unseen }
             .joinToString("\n") { entry(name(it, arabic), seenValue(it, data.get(it)), arabic, "") }
             .ifBlank { words(arabic, "لا تفاصيل إضافية.") }
     }
 
     /** Who and what come first, then the decision, then the rest; the same order every time. */
     private fun ordered(data: JSONObject): List<String> = data.keys().asSequence().toList()
-        // The same amount in the smallest unit of money stands beside it for the program.
-        .filterNot { it.endsWith(SMALLEST_UNIT) && data.has(it.removeSuffix(SMALLEST_UNIT)) }
         .sortedWith(compareBy({ FIRST.indexOf(it).takeIf { at -> at >= 0 } ?: FIRST.size }, { it }))
 
     private fun entry(label: String, value: Any, arabic: Boolean, pad: String): String = when (value) {
@@ -43,17 +41,21 @@ internal object ApprovalWords {
             .joinToString("\n") { entry(name(it, arabic), seenValue(it, value.get(it)), arabic, pad + INDENT) }
         is JSONArray -> "$pad$label:\n" + (0 until value.length())
             .joinToString("\n") { item(value.get(it), arabic, pad + INDENT) }
-        else -> "$pad$label: " + plain(value, arabic)
+        else -> "$pad$label: " + within(plain(value, arabic), pad)
     }
 
     private fun item(value: Any, arabic: Boolean, pad: String): String = when (value) {
         is JSONObject -> "$pad• " + ordered(value)
             .joinToString("\n") { entry(name(it, arabic), seenValue(it, value.get(it)), arabic, pad + INDENT) }.trim()
         is JSONArray -> "$pad• " + (0 until value.length()).joinToString("، ".takeIf { arabic } ?: ", ") {
-            plain(value.get(it), arabic)
+            within(plain(value.get(it), arabic), pad)
         }
-        else -> "$pad• " + plain(value, arabic)
+        else -> "$pad• " + within(plain(value, arabic), pad)
     }
+
+    /** A value may hold several lines: each is marked as his to read inside this value, never as a line of the card. */
+    private fun within(text: String, pad: String) =
+        text.replace(TURNS, "").split(BREAKS).joinToString("\n$pad$INDENT│ ")
 
     private fun plain(value: Any, arabic: Boolean): String = when (value) {
         true -> words(arabic, "نعم")
@@ -78,10 +80,15 @@ internal object ApprovalWords {
         if (arabic) pair.first else latin(pair.first, pair.second)
 
     private fun name(key: String, arabic: Boolean): String =
-        FIELDS[key]?.let { inWords(it, arabic) } ?: key.replace('_', ' ')
+        FIELDS[key]?.let { inWords(it, arabic) } ?: key.replace(TURNS, "").replace(BREAKS, " ").replace('_', ' ')
 
     private val FIRST = listOf("person", "title", "name", "to", "subject", "date", "when", "action", "text", "body")
-    private const val SMALLEST_UNIT = "_micros"
+    /** Marks that turn the direction of what follows, and marks nobody sees. */
+    private val TURNS = Regex("[\\u202A-\\u202E" +
+        "\\u2066-\\u2069\\u200B\\u2060\\uFEFF\\u0000-\\u0008\\u000E-\\u001F\\u007F]")
+    private val BREAKS = Regex("\\r\\n|[\\n\\r\\u000B\\u000C\\u0085\\u2028\\u2029]")
+    /** What Eagle's own night card also holds for the program: the same amounts in the smallest unit. */
+    internal val NIGHT_UNSEEN = setOf("monthly_budget_usd_micros", "metered_month_usd_micros")
     private const val DATE_LENGTH = 10
     private const val LONGEST_MOMENT = 19
 
