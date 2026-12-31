@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("io.gitlab.arturbosch.detekt")
     id("org.jetbrains.kotlinx.kover")
@@ -26,7 +28,7 @@ android {
         val auditCommit = System.getenv("GITHUB_SHA")?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: "local"
         buildConfigField("String", "AUDIT_COMMIT", "\"$auditCommit\"")
         // The reference version this build descends from, e.g. EAGLE-BASE-1+1 (see app/eagle-base.properties).
-        val eagleBaseFile = java.util.Properties().apply { file("eagle-base.properties").inputStream().use { load(it) } }
+        val eagleBaseFile = Properties().apply { file("eagle-base.properties").inputStream().use { load(it) } }
         buildConfigField("String", "EAGLE_BASE", "\"${eagleBaseFile.getProperty("base")}+${eagleBaseFile.getProperty("plus")}\"")
         buildConfigField("int", "BUILD_NUMBER", System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.toString() ?: "0")
     }
