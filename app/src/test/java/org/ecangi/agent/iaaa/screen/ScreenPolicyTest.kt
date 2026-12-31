@@ -159,4 +159,23 @@ class ScreenPolicyTest {
         listOf("com.samsung.android.app.display", "com.google.android.play.games", "com.example.replay",
             "com.android.vending", "com.spotify.music").forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
     }
+
+    @Test fun removingAppsMovingMoneyAndPublishingAreLeftToTheOwner() {
+        listOf("Uninstall", "Clear data", "Withdraw", "Deposit", "Donate", "Place bid", "Book now", "Publish", "Submit",
+            "محو كل البيانات", "امسح كل شي", "إلغاء التثبيت", "إزالة الحساب", "سحب", "سحب الرصيد", "تبرّع", "نشر",
+            "Désinstaller", "Retirer", "Publier").forEach { assertTrue(it, ScreenPolicy.isSensitive(it)) }
+        listOf("Posts", "Presets", "Clear search", "مسح رمز QR", "منشورات", "المصنع", "Settings", "Display", "Battery")
+            .forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
+    }
+
+    @Test fun brokersExchangesAndTransferAppsAreBlockedByPackageAndByName() {
+        listOf("net.metaquotes.metatrader5", "com.kraken.trade", "com.bybit.app", "com.okinc.okex.gp", "com.kubi.kucoin",
+            "co.uk.getmondo", "de.number26.android", "io.metamask", "atws.app", "com.tradingview.tradingviewapp",
+            "com.Plus500", "com.xm.webapp", "com.exness.android.pa", "com.ledger.live", "MetaTrader 5", "Kraken Pro",
+            "OKX", "N26", "Suyool", "XM", "Ledger Live").forEach { assertTrue(it, ScreenPolicy.isBlockedPackage(it)) }
+        listOf("com.google.android.youtube", "com.instagram.android", "com.google.android.gm", "com.whatsapp",
+            "com.google.android.calendar", "com.samsung.android.messaging", "com.sec.android.gallery3d",
+            "com.google.android.apps.maps", "com.facebook.katana", "org.telegram.messenger", "Investigation")
+            .forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
+    }
 }
