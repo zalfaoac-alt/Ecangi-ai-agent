@@ -34,6 +34,7 @@ object ActionTitles {
         "photos_restore" to listOf("استعادة صور", "Restaurer des photos", "Restore photos"),
         "photos_share" to listOf("فتح مشاركة صور", "Ouvrir le partage de photos", "Open photo sharing"),
         "photos_describe" to listOf("تحليل صور", "Analyser des photos", "Analyze photos"),
+        "background_research" to listOf("جدولة البحث", "Planifier la recherche", "Schedule research"),
         "task_start" to listOf("إنشاء مهمة", "Créer une tâche", "Create task"),
         "goal_plan" to listOf("إنشاء خطة", "Créer un plan", "Create plan"),
         "commitment_decide" to listOf("تسجيل قرار في وعد", "Enregistrer une décision", "Record a decision"),

@@ -23,6 +23,7 @@ class StoreCatalogTest {
         root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") &&
             it.name != "StoreCatalog.kt" }.forEach { f ->
             val text = f.readText()
+            if (text.contains("\"background-research\"")) found += "background-research"
             fileLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsConstant.findAll(text).forEach { m ->
@@ -73,7 +74,7 @@ class StoreCatalogTest {
 
     @Test fun integratedRadarOvernightAndStopStateNeverReplayAcrossBackup() {
         val entries = StoreCatalog.entries.associateBy { it.name }
-        listOf("radar_state.json", "overnight_plan.json", "eagle_stop_guard.created").forEach { name ->
+        listOf("radar_state.json", "overnight_plan.json", "eagle_stop_guard.created", "background-research").forEach { name ->
             assertEquals(StoreCatalog.Class.EXCLUDED, entries[name]?.cls)
             assertTrue(name !in StoreCatalog.CORE + BackupExtras.covered)
         }

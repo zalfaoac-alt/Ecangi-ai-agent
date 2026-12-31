@@ -44,7 +44,8 @@ class DeepResearchEngine(
     private val critic: Boolean = false,
     private val dispatch: (suspend (NativeToolCall) -> ToolExecutionRecord)? = null,
     private val maxToolCalls: Int = 48,
-    private val arithmetic: NativeTool = org.ecangi.agent.iaaa.ArithmeticNativeTool()
+    private val arithmetic: NativeTool = org.ecangi.agent.iaaa.ArithmeticNativeTool(),
+    private val observationScope: String = UUID.randomUUID().toString()
 ) {
     /** [stated]: the learning's own wording is in its quote; otherwise only the quote is evidence (C5, AUD-04). */
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String,
@@ -59,7 +60,6 @@ class DeepResearchEngine(
     private val ids = AtomicInteger(0)
     private var providerFailure: Exception? = null
     private var synthesized = false
-    private val observationScope = UUID.randomUUID().toString()
 
     /** Production never turns a failed deep run into an unlabelled normal response. */
     internal suspend fun runAccepted(question: String, lessons: String = ""): AgentAnswer {

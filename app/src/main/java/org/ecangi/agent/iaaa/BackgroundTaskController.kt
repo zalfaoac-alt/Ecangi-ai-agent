@@ -7,20 +7,25 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import java.io.File
 
 /** Durable scheduling. An orphan lease is reclaimed only after WorkManager is inactive. */
 class BackgroundTaskController(
     private val store: BackgroundTaskStore,
-    private val scheduler: Scheduler
+    private val scheduler: Scheduler,
+    private val journalRoot: File? = null
 ) {
     interface Scheduler {
         fun enqueue(taskId: String, append: Boolean)
         fun cancel(taskId: String)
         fun isActive(taskId: String): Boolean
+        fun hasResearchWork(taskId: String): Boolean = isActive(taskId)
+        fun enqueueResearch(taskId: String): Boolean { enqueue(taskId, false); return hasResearchWork(taskId) }
     }
     constructor(context: Context) : this(
         BackgroundTaskStore(context.applicationContext.filesDir),
-        AndroidScheduler(context.applicationContext)
+        AndroidScheduler(context.applicationContext),
+        File(context.applicationContext.noBackupFilesDir, "background-research")
     )
 
     fun create(text: String): BackgroundTaskStore.Task = create(BackgroundTaskStore.plan(text))
@@ -29,6 +34,8 @@ class BackgroundTaskController(
         scheduler.enqueue(task.id, append = false)
         return task
     }
+
+    internal val researchScheduling = ResearchTaskScheduling(store, scheduler, journalRoot, ::stop)
 
     /** Persist cancellation before stopping WorkManager to reject late checkpoints. */
     fun stop(id: String): Boolean {
@@ -39,18 +46,15 @@ class BackgroundTaskController(
 
     fun resume(id: String): Boolean {
         val task = store.get(id) ?: return false
-        when (task.state) {
-            BackgroundTaskStore.State.RUNNING -> {
-                if (scheduler.isActive(id)) return false
-                if (!store.reclaimDeadLease(id, task.lease)) return false
-            }
-            BackgroundTaskStore.State.PAUSED -> if (!store.resume(id)) return false
-            BackgroundTaskStore.State.QUEUED -> if (scheduler.isActive(id)) return false
-            else -> return false
+        val allowed = when (task.state) {
+            BackgroundTaskStore.State.RUNNING -> !scheduler.isActive(id) && store.reclaimDeadLease(id, task.lease)
+            BackgroundTaskStore.State.PAUSED -> !researchReviewRequired(task) && store.resume(id)
+            BackgroundTaskStore.State.QUEUED -> !scheduler.isActive(id)
+            else -> false
         }
-        if (store.get(id)?.state != BackgroundTaskStore.State.QUEUED) return false
-        scheduler.enqueue(id, append = false)
-        return true
+        return if (!allowed || store.get(id)?.state != BackgroundTaskStore.State.QUEUED) false
+        else if (task.research == null) { scheduler.enqueue(id, append = false); true }
+        else scheduler.enqueueResearch(id)
     }
 
     /** Opening the app reconciles dead leases without replaying saved checkpoints. */
@@ -81,27 +85,44 @@ class BackgroundTaskController(
 
     private class AndroidScheduler(context: Context) : Scheduler {
         private val work = WorkManager.getInstance(context)
+        private val waitSeconds = 10L
         private val store = BackgroundTaskStore(context.filesDir)
         private val notifier = BackgroundTaskNotifier(context)
         private fun key(taskId: String) = "ignacio-bg:$taskId"
-        override fun enqueue(taskId: String, append: Boolean) {
-            val task = store.get(taskId) ?: return
-            val stepId = task.steps.getOrNull(task.next)?.id ?: return
-            val request = OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
+        private fun request(taskId: String): androidx.work.OneTimeWorkRequest? {
+            val task = store.get(taskId) ?: return null
+            val stepId = task.steps.getOrNull(task.next)?.id ?: return null
+            return OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
                 .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId)
                     .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
                 .addTag(key(taskId)).build()
+        }
+
+        override fun enqueue(taskId: String, append: Boolean) {
+            val request = request(taskId) ?: return
             notifier.clearEnd(taskId)
             work.enqueueUniqueWork(key(taskId),
-                if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
-                request)
+                if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE, request)
         }
+
+        override fun hasResearchWork(taskId: String): Boolean = runCatching {
+            work.getWorkInfosForUniqueWork(key(taskId)).get(waitSeconds, TimeUnit.SECONDS).any { !it.state.isFinished }
+        }.getOrDefault(false)
+
+        override fun enqueueResearch(taskId: String): Boolean = runCatching {
+            val request = request(taskId) ?: return@runCatching false
+            notifier.clearEnd(taskId)
+            work.enqueueUniqueWork(key(taskId), ExistingWorkPolicy.KEEP, request).result.get(waitSeconds, TimeUnit.SECONDS)
+            work.getWorkInfosForUniqueWork(key(taskId)).get(waitSeconds, TimeUnit.SECONDS)
+                .any { it.id == request.id || !it.state.isFinished }
+        }.getOrDefault(false)
+
         override fun cancel(taskId: String) {
             work.cancelUniqueWork(key(taskId))
             notifier.clearEnd(taskId)
         }
         override fun isActive(taskId: String): Boolean = try {
-            work.getWorkInfosForUniqueWork(key(taskId)).get(10, TimeUnit.SECONDS)
+            work.getWorkInfosForUniqueWork(key(taskId)).get(waitSeconds, TimeUnit.SECONDS)
                 .any { !it.state.isFinished }
         } catch (_: Exception) {
             // Fail closed: uncertainty must never steal an active Worker's lease.

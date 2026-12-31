@@ -51,6 +51,13 @@ class ChatPromptsTest {
         assertTrue(p.contains("use only sourceIds and verbatim quotes obtained in the current request"))
     }
 
+    @Test fun backgroundResearchExceptionRequiresNativeReceiptNotACompletedReportClaim() {
+        val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
+        assertTrue(p.contains("call think_deeply with research=true"))
+        assertTrue(p.contains("The sole exception is a durable background research task confirmed by a native scheduling receipt, never a model promise."))
+        assertTrue(p.contains("A scheduling receipt does not establish a completed report."))
+    }
+
     @Test fun eachQuoteHasItsOwnCitationNumber() {
         val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
         assertTrue(p.contains("Give each quote its own citation number, even when several quotes come from the same page: [1], [2], [3]... Never reuse a number for a different quote. Quotes stay in the page's original language, copied exactly, never translated."))

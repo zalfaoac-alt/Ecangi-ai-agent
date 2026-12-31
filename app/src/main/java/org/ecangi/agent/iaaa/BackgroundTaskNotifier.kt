@@ -59,6 +59,16 @@ class BackgroundTaskNotifier(private val context: Context) {
             "background-end:$taskId", "Eagle", words, NoticePlace.BACKGROUND, taskId)).delivered
     }
 
+    fun showResearchEnd(taskId: String, report: org.ecangi.agent.iaaa.research.ResearchTaskReport?): Boolean {
+        val words = when (report?.assessedComplete) {
+            true -> tr("تقرير البحث متاح في المهام الخلفية")
+            false -> tr("انتهى البحث بنتيجة جزئية؛ راجع التقرير والحدود")
+            null -> tr("توقف البحث قبل اكتماله؛ راجع حالة المهمة")
+        }
+        return Notices.post(context, Notice(if (report == null) NoticeKind.NEEDS_YOU else NoticeKind.TASKS,
+            "background-end:$taskId", "Eagle", words, NoticePlace.BACKGROUND, taskId)).delivered
+    }
+
     /** The task went on, was stopped or removed: what was said of its end no longer holds. */
     fun clearEnd(taskId: String) { Notices.withdraw(context, "background-end:$taskId") }
 

@@ -1412,3 +1412,8 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 طلب إيجل عرض الإشعار؛ لم يتأكد ظهوره	Eagle requested the notification; its display is not confirmed	Eagle a demandé l’affichage de la notification ; son affichage n’est pas confirmé
 تعذّر التحقق من حالة الإشعار	Could not verify notification status	Impossible de vérifier l’état de la notification
 طُلب عرض الإشعار؛ وصوله غير مثبت	Notification display requested; its arrival is not proved	Affichage de la notification demandé ; réception non vérifiée
+تقرير البحث متاح في المهام الخلفية	Research report available in Background Tasks	Rapport de recherche disponible dans les tâches de fond
+انتهى البحث بنتيجة جزئية؛ راجع التقرير والحدود	Research ended with partial results; review the report and its limitations	Recherche terminée avec des résultats partiels ; consultez le rapport et ses limites
+توقف البحث قبل اكتماله؛ راجع حالة المهمة	Research paused before completion; check the task status	Recherche arrêtée avant la fin ; vérifiez l’état de la tâche
+تقرير البحث متاح	Research report available	Rapport de recherche disponible
+انتهى البحث بنتيجة جزئية	Research ended with partial results	Recherche terminée avec des résultats partiels

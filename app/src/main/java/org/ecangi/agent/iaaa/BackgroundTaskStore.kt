@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.research.ResearchTaskCodec
+import org.ecangi.agent.iaaa.research.ResearchTaskSpec
+import org.ecangi.agent.iaaa.research.ResearchTaskReport
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -46,7 +49,9 @@ class BackgroundTaskStore(
         val steps: List<Step>,
         val next: Int = 0,
         val lease: String? = null,
-        val errorCode: String? = null
+        val errorCode: String? = null,
+        val research: ResearchTaskSpec? = null,
+        val report: ResearchTaskReport? = null
     )
 
     private val folder = privateFilesDir.canonicalFile
@@ -72,6 +77,37 @@ class BackgroundTaskStore(
         save(tasks)
         task
     }
+    /** The origin is unique. Initialize its sealed journal before publishing the task for scheduling. */
+    fun reserveResearch(spec: ResearchTaskSpec, initialize: (String) -> Unit): Pair<Task, Boolean> = synchronized(lock) {
+        val tasks = load().toMutableList()
+        val existing = tasks.filter { it.research?.turnId == spec.turnId }
+        require(existing.size <= 1) { "duplicate research origin" }
+        existing.singleOrNull()?.let {
+            require(it.research == spec) { "research origin changed" }
+            return@synchronized it to false
+        }
+        val task = Task(UUID.randomUUID().toString(), State.QUEUED,
+            listOf(Step(UUID.randomUUID().toString(), spec.question)), research = spec)
+        initialize(task.id)
+        tasks.add(task)
+        save(tasks)
+        task to true
+    }
+
+    /** Workflow completion is separate from the report's assessed goal quality. */
+    fun completeResearch(id: String, workerId: String, stepId: String,
+                         result: ResearchTaskReport): Boolean = update(id) { task ->
+        val step = task.steps.getOrNull(task.next)
+        val owns = task.state == State.RUNNING && task.lease == workerId && step?.id == stepId && step.state == StepState.RUNNING
+        val validTask = task.research != null && task.report == null && task.steps.size == 1
+        if (!owns || !validTask) task to false
+        else {
+            val completed = checkNotNull(step).copy(state = StepState.COMPLETED, completedAt = nowMillis())
+            task.copy(steps = listOf(completed), next = task.steps.size, lease = null,
+                errorCode = null, state = State.COMPLETED, report = result) to true
+        }
+    } ?: false
+
     fun list(): List<Task> = synchronized(lock) { load() }
     fun get(id: String): Task? = synchronized(lock) { load().firstOrNull { it.id == id } }
     fun resumable(): List<Task> = list().filter {
@@ -92,6 +128,7 @@ class BackgroundTaskStore(
     /** Only verified, explicitly delimited sentence fields are durably persisted. */
     fun complete(id: String, workId: String, stepId: String, result: Verified): Boolean =
         update(id) { task ->
+            if (task.research != null) return@update task to false
             if (task.state != State.RUNNING || task.lease != workId ||
                 task.next !in task.steps.indices || task.steps[task.next].id != stepId ||
                 task.steps[task.next].state != StepState.RUNNING) return@update task to false
@@ -174,7 +211,9 @@ class BackgroundTaskStore(
             }
             Task(obj.getString("id"), State.valueOf(obj.getString("state")), steps,
                 obj.getInt("next"), obj.optString("lease").takeIf { !obj.isNull("lease") },
-                obj.optString("errorCode").takeIf { !obj.isNull("errorCode") })
+                obj.optString("errorCode").takeIf { !obj.isNull("errorCode") },
+                if (obj.isNull("research")) null else ResearchTaskCodec.decode(obj.getJSONObject("research")),
+                if (obj.isNull("report")) null else ResearchTaskCodec.report(obj.getJSONObject("report")))
         }
     }
 
@@ -185,6 +224,8 @@ class BackgroundTaskStore(
             json.put(JSONObject().put("id", task.id).put("state", task.state.name)
                 .put("next", task.next).put("lease", task.lease)
                 .put("errorCode", task.errorCode)
+                .put("research", task.research?.let(ResearchTaskCodec::encode))
+                .put("report", task.report?.let(ResearchTaskCodec::encode))
                 .put("steps", JSONArray().also { rows ->
                     task.steps.forEach { step ->
                         rows.put(JSONObject().put("id", step.id)
@@ -209,6 +250,8 @@ class BackgroundTaskStore(
             }
             Files.move(temp.toPath(), file.toPath(),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            java.nio.channels.FileChannel.open(folder.toPath(), java.nio.file.StandardOpenOption.READ)
+                .use { it.force(true) }
         } finally { temp.delete() }
     }
 }

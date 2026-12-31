@@ -51,6 +51,7 @@ object StoreCatalog {
             "device-bound source consent, periodic token and notification fingerprints; never replay"),
         Entry("predictive-revoked.created", Class.EXCLUDED,
             "device-local durable consent revocation guard; never restored"),
+        Entry("background-research", Class.EXCLUDED, "device-local sealed research dispatch history; never replay after restore"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state (also overnight/ for night tasks)"),
         Entry("overnight_plan.json", Class.EXCLUDED, "night plan and last outcome; restore could replay night work"),
         Entry("commitment_engine.json", Class.EXCLUDED,

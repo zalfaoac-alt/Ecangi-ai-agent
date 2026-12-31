@@ -167,6 +167,7 @@ object ChatTurn {
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
+            researchHandoff = org.ecangi.agent.iaaa.research.ResearchBackgroundHandoff.forTurn(context, prompt, temporary),
             allowModules = !temporary, cognitionCurrent = { cognitionGeneration != null &&
                 runCatching { cognitionPolicy?.generation == cognitionGeneration }.getOrDefault(false) &&
                 org.ecangi.agent.iaaa.governance.StrictLocal.generation == cognitionPrivacy &&

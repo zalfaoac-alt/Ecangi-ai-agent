@@ -8,6 +8,8 @@ import org.json.JSONObject
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
+private const val REASON_LIMIT = 200
+
 /**
  * Eagle's two speeds (owner's request, Dec 11 2026: quick wit for simple things, depth for hard ones).
  * Every request starts fast. The model itself decides when a request deserves depth, by calling [Tool]
@@ -30,7 +32,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         private set
 
     fun escalate(why: String) {
-        if (!routeFailed) { deep = true; reason = why.take(200) }
+        if (!routeFailed) { deep = true; reason = why.take(REASON_LIMIT) }
     }
     internal fun abandonDeep() { routeFailed = true; deep = false }
     internal fun completed(level: String) { achieved = level }
@@ -70,6 +72,22 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
                 "Do not say or imply that deep thinking was completed. Answer the owner normally.")).also { result ->
             for (i in 0 until messages.length()) result.put(messages.get(i))
         }
+    }
+
+    /** The durable research journal restores native route authority as well as the model reply. */
+    internal data class ReplayState(
+        val deep: Boolean, val reason: String, val achieved: String?, val cutReplies: Int,
+        val lastTry: Boolean, val lastCallUsed: Boolean, val routeFailed: Boolean
+    )
+
+    @Synchronized internal fun replayState(saved: ReplayState? = null): ReplayState {
+        if (saved != null) {
+            require(saved.cutReplies >= 0 && saved.reason.length <= REASON_LIMIT)
+            deep = saved.deep; reason = saved.reason; achieved = saved.achieved
+            cutReplies = saved.cutReplies; lastTry = saved.lastTry
+            lastCallUsed = saved.lastCallUsed; routeFailed = saved.routeFailed
+        }
+        return ReplayState(deep, reason, achieved, cutReplies, lastTry, lastCallUsed, routeFailed)
     }
 
     /** Called by the model; it changes nothing outside this request. */

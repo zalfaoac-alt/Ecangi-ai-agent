@@ -15,10 +15,14 @@ class DurableWritesTest {
     /** File to how many such places it holds, and why each is safe. */
     private val known = mapOf(
         // Write a temporary file, force it to the disk, then rename it over the old one.
-        "StorageRecovery.kt" to 2, "CommitGate.kt" to 1, "SourceLedger.kt" to 1, "BackgroundTaskStore.kt" to 1,
+        "StorageRecovery.kt" to 2, "CommitGate.kt" to 1, "SourceLedger.kt" to 1,
         "ModuleStateFile.kt" to 1, "CouncilBrake.kt" to 1, "SealedKeyVault.kt" to 1, "BackupPlaces.kt" to 1,
         "MemoryRestoreVerification.kt" to 1, "MemoryRestoreJournal.kt" to 2, "VaultInstaller.kt" to 1,
         "LostKeyJournal.kt" to 1, "ArchiveFiles.kt" to 1,
+        // BackgroundTaskStore writes the staged file then forces its parent directory after the atomic move.
+        // BackgroundResearchJournal uses SecureJson for payload writes; its only direct open is read-only
+        // parent-directory fsync before the durable operation is acknowledged (journal restart tests).
+        "BackgroundTaskStore.kt" to 2, "BackgroundResearchJournal.kt" to 1,
         // FileChannel included: AuditSpendLedger opens a lock marker and forces the staged part;
         // the remaining two calls force the parent directory without writing payload bytes.
         "AuditSpendLedger.kt" to 2, "LostKeyRecovery.kt" to 1, "TaskDispatchFence.kt" to 1,

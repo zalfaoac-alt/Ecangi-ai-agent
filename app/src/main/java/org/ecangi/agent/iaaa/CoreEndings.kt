@@ -12,9 +12,15 @@ internal object CoreEndings {
                 permissionFor: (String) -> ToolPermission): AgentAnswer {
         val actions = observations.filter { it.actionVerdict != null ||
             ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
-        return if (result.toolResults.any { it.localConnectorSummary != null }) result
+        return if (result.toolResults.any { it.localConnectorSummary != null } || nativeResearchReceipt(actions, result)) result
         else ExecutionOutcomeGuard.apply(result, actions, observations, question, envelopeMode)
     }
+
+    private fun nativeResearchReceipt(actions: List<ToolExecutionRecord>, answer: AgentAnswer): Boolean =
+        actions.singleOrNull()?.let {
+            it.name == "background_research" && it.id.startsWith("native-research:") &&
+                it.actionReportRendered && it in answer.toolResults
+        } == true
 
     /** True when the tool refused for a policy reason (not a failure of the tool itself). */
     fun refused(output: String): Boolean = output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",

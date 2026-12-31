@@ -212,9 +212,17 @@ fun BackgroundTasksPanel(
                     items(completedTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
-                            Text(tr("مكتملة · عدد الخطوات %s", task.steps.size),
-                                style = MaterialTheme.typography.titleSmall)
-                            StepCheckpoints(task)
+                            val report = task.report
+                            if (report == null) {
+                                Text(tr("مكتملة · عدد الخطوات %s", task.steps.size),
+                                    style = MaterialTheme.typography.titleSmall)
+                                StepCheckpoints(task)
+                            } else {
+                                Text(if (report.assessedComplete) tr("تقرير البحث متاح")
+                                    else tr("انتهى البحث بنتيجة جزئية"))
+                                ChatMessageItem(ChatMessage("assistant", report.answer, verification = report.verification),
+                                    showTimestamp = false)
+                            }
                             TextButton(onClick = { deleteTarget = task.id }) { Text(tr("حذف")) }
                         }
                     }

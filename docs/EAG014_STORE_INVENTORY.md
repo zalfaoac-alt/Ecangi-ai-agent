@@ -27,6 +27,7 @@ Base: reviewed head 087b11a2 (unchanged). Source: grep of app/src/main for persi
 |---|---|---|
 | Task execution | execution/tasks.json, execution/goals.json | Restoring it could replay consequential steps (EAG-020) |
 | Background tasks | background_tasks.json | Same replay risk |
+| Research operation history | noBackupFilesDir/background-research/ | Sealed device-local replay journal; never portable |
 | Schedules | schedules.json | Restoring could re-fire alarms or sends |
 | Stop state | eagle_stop prefs and eagle_stop_guard.created (no-backup storage) | Must never be restored as "stop" or "running" |
 | Predictive Intelligence authorization | predictive_authority and predictive-revoked.created (no-backup guard) | Device-local consent, periodic token and notification fingerprints never transfer; owner feedback remains in encrypted explicit memory |

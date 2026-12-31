@@ -145,6 +145,9 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val store = BackgroundTaskStore(applicationContext.filesDir)
         val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
+        if (store.get(taskId)?.research != null)
+            return org.ecangi.agent.iaaa.research.BackgroundResearchAndroidWork.run(
+                applicationContext, store, taskId, lease, expectedStepId)
         return try {
             val outcome = advanceOne(store, taskId, lease, expectedStepId,
                 onStart = { step, total -> notifier.show(taskId, step, total) }) { instruction ->
