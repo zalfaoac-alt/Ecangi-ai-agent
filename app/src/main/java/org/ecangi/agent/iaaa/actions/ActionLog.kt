@@ -6,6 +6,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
@@ -17,7 +18,7 @@ internal class ActionLog(private val file: File, private val writer: Executor = 
 
     fun add(entry: ActionEntry) = writer.execute {
         runCatching { synchronized(lock) { write(bounded(read() + entry)) } }
-            .onFailure { StorageRecovery.report("An action could not be added to the record of actions.") }
+            .onFailure { StorageRecovery.report(tr("تعذّرت إضافة عمل إلى سجل الأعمال.")) }
     }
 
     /** Written at once and read back by the next look: he sees the line change when he takes the action back. */

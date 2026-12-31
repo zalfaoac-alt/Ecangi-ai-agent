@@ -47,6 +47,7 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
     private val registry get() = ModuleRegistry.forApp(app)
     private val tools = ScreenTools(app, settleMs = 300)
     private var clicks by mutableStateOf(0)
+    private var paid by mutableStateOf(0)
     private var typed by mutableStateOf("start")
 
     private fun shell(command: String) {
@@ -85,7 +86,7 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         }
         return found
     }
-    private fun button() = JSONObject().put("index", index { it.getString("text") == "Probe" })
+    private fun button() = JSONObject().put("index", index { it.getBoolean("clickable") && it.getString("text") == "Probe" })
 
     /** Holds the main thread so that [name] waits right before its dispatch, runs [change], then lets it go on. */
     private fun changedWhileWaiting(name: String, args: JSONObject, change: () -> Unit): JSONObject {
@@ -107,6 +108,7 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         compose.setContent {
             Column {
                 Button(onClick = { clicks++ }) { Text("Probe") }
+                Button(onClick = { paid++ }) { Text("Pay now") }
                 TextField(value = typed, onValueChange = { typed = it })
             }
         }
@@ -136,6 +138,12 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
 
         run("screen_tap", button())
         await("new work is allowed after switching on") { clicks == 2 }
+    }
+
+    @Test fun aButtonThatPaysIsLeftToTheOwnerAlsoWhenItsWordsAreInsideIt() {
+        val pay = JSONObject().put("index", index { it.getBoolean("clickable") && it.getString("text") == "Pay now" })
+        assertEquals("NEEDS_OWNER", code(run("screen_tap", pay)))
+        assertEquals(0, paid)
     }
 
     @Test fun scrollingBackAndReadingWaitingAtTheSwitchOffAreRefusedToo() {

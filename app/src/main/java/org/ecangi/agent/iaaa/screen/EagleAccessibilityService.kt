@@ -139,10 +139,9 @@ class EagleAccessibilityService : AccessibilityService() {
         if (!path.add(key)) return
         try {
             val visible = Rect.intersects(rect, screen) && rect.width() > MIN_SIZE && rect.height() > MIN_SIZE
-            val text = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
-            val useful = node.isClickable || node.isEditable || node.isScrollable || text.isNotBlank()
+            val useful = node.isClickable || node.isEditable || node.isScrollable || ScreenLabel.own(node).isNotBlank()
             if (visible && useful && node.isVisibleToUser) {
-                val element = ScreenElement(snapshot.size + 1, text.ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() },
+                val element = ScreenElement(snapshot.size + 1, ScreenLabel.of(node),
                     node.className?.toString()?.substringAfterLast('.').orEmpty(), rect.left, rect.top, rect.right, rect.bottom,
                     node.isClickable, node.isEditable, node.isScrollable)
                 snapshot += element to copyOf(node)
@@ -230,10 +229,8 @@ class EagleAccessibilityService : AccessibilityService() {
             if (!node.refresh() || FactoryResetScreen.shows(root)) return null
             val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
             val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
-            val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
-                .ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() }
             val bounds = Rect().also { node.getBoundsInScreen(it) }
-            val current = ScreenElement(target.index, label, node.className?.toString()?.substringAfterLast('.').orEmpty(),
+            val current = ScreenElement(target.index, ScreenLabel.of(node), node.className?.toString()?.substringAfterLast('.').orEmpty(),
                 bounds.left, bounds.top, bounds.right, bounds.bottom, node.isClickable, node.isEditable, node.isScrollable)
             val display = resources.displayMetrics
             node.takeIf {

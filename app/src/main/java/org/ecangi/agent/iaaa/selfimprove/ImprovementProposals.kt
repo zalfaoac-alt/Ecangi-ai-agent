@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.selfimprove
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.json.JSONObject
 import java.io.File
@@ -102,7 +103,7 @@ object ImprovementProposals {
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
                 throw e   // key unavailable right now
             } catch (_: Exception) {
-                if (!vault.setAsideStored(file)) StorageRecovery.keepOrRefuse(file, "improvement decisions")
+                if (!vault.setAsideStored(file)) StorageRecovery.keepOrRefuse(file, tr("قرارات التحسين"))
                 emptyMap()
             }
         }

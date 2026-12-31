@@ -177,12 +177,12 @@ object ChatHistoryManager {
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
                 val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
                 if (e is KeyRefused || key.lost || key.get() == null) unreadable = true   // key missing right now: keep the file as it is, retry later
-                else if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true   // could not set aside: never overwrite
+                else if (StorageRecovery.moveAside(file, tr("ملف المحادثات")) == null) unreadable = true   // could not set aside: never overwrite
                 else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside = file.name
                 emptyList()
             } catch (e: Exception) {
                 // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
-                if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true
+                if (StorageRecovery.moveAside(file, tr("ملف المحادثات")) == null) unreadable = true
                 emptyList()
             }
         }

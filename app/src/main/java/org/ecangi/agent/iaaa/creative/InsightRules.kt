@@ -7,7 +7,7 @@ data class InsightConfig(
     val samples: Int = 5,
     val tailBelow: Double = 0.10,
     val callTimeoutMs: Long = 25_000L,
-    /** How long a private search waits for the owner's answer; its network time is [callTimeoutMs], counted after it. */
+    /** How long a private search waits for the owner's answer; then [callTimeoutMs] for the network. */
     val approvalWaitMs: Long = 120_000L,
     val hitsPerQuery: Int = 4,
     val pagesPerQuery: Int = 2,

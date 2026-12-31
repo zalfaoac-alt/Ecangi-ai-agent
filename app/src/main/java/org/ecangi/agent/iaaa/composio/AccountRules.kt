@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.composio
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 
 /**
@@ -93,14 +94,15 @@ internal object AccountRules {
                 persistence.keepDiffering()
                 persistence.write(AccountRulesText.encode(good))
             }
-            if (good != joined) StorageRecovery.report("Gmail is linked in two ways, maybe the same mailbox. " +
-                "The limits you set on one now hold for both, until you allow it in the linked accounts screen.")
+            if (good != joined) StorageRecovery.report(tr("بريد Gmail مربوط بطريقتين، وقد يكون " +
+                "الصندوق نفسه. الحدود التي وضعتها لأحدهما تسري الآن على الاثنين، " +
+                "إلى أن تسمح بغير ذلك في شاشة الحسابات المربوطة."))
             if (joined.any { (id, rule) -> readable.any { it[id]?.sameLimits(rule) == false } }) StorageRecovery.report(
-                "Two saved versions of your choices about linked accounts differed. The stricter one is in force.")
+                tr("وُجدت نسختان مختلفتان من اختياراتك للحسابات المربوطة. تسري النسخة الأشد."))
         } else if (kept.any { it != null }) {
             persistence.keepLost(kept.filterNotNull().first())
-            StorageRecovery.report("The choices about linked accounts could not be read. They were kept, and every " +
-                "account stays excluded until you allow it again in the linked accounts screen.")
+            StorageRecovery.report(tr("تعذّرت قراءة اختياراتك للحسابات المربوطة. " +
+                "حُفظت كما هي، ويبقى كل حساب مستثنى إلى أن تسمح به من جديد في شاشة الحسابات المربوطة."))
         }
         val lost = persistence.lost() || good == null && kept.any { it != null }
         unknown = if (lost) CLOSED else Rule()

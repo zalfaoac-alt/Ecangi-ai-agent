@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.cleanv2.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -26,7 +27,7 @@ class MemoryStore(private val file: File) {
         } catch (e: Exception) {
             if (org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file))
                 throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("explicit memory was unreadable and set aside", e)
-            StorageRecovery.keepOrRefuse(file, "The memory file")
+            StorageRecovery.keepOrRefuse(file, tr("ملف الذاكرة"))
             emptyList()
         }
     }

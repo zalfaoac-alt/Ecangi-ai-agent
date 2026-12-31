@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.overnight
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
@@ -67,7 +68,7 @@ class OvernightStore(private val file: File) {
     private fun read(): Snapshot {
         if (!file.exists()) return Snapshot()
         return runCatching { parse(JSONObject(file.readText())) }.getOrElse {
-            StorageRecovery.keepOrRefuse(file, "The overnight plan file")
+            StorageRecovery.keepOrRefuse(file, tr("ملف خطة الليل"))
             Snapshot()
         }
     }

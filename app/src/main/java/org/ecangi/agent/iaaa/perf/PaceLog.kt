@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.perf
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.json.JSONObject
 import java.io.File
@@ -54,7 +55,7 @@ internal class PaceLog(private val file: File, private val build: String = "") {
         runCatching { StorageRecovery.writeAtomically(file, root.toString()) }.isSuccess
 
     private fun read(): JSONObject = if (!file.exists()) JSONObject() else runCatching { JSONObject(file.readText()) }
-        .getOrElse { StorageRecovery.moveAside(file, "The speed record"); JSONObject() }
+        .getOrElse { StorageRecovery.moveAside(file, tr("سجل السرعة")); JSONObject() }
 
     companion object {
         const val DAYS = 30L

@@ -8,7 +8,11 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
  * neither opening the app nor lifting Stop a moment later starts one again. Only his own new request starts work.
  */
 internal object BackgroundTaskStop {
-    const val REFUSED = "Eagle متوقّف (Stop). اكتب «فعّل الخدمة» ثم أنشئ المهمة من جديد."
+    /** Nothing was created: the owner had stopped Eagle. The screen says it in his language. */
+    class Refused : IllegalStateException("Stopped by the owner; no background task was created")
+
+    /** Takes no lock, for the task list: Stop holds its own lock while it writes that list. */
+    fun isOn(): Boolean = ScreenPolicy.stopped.get()
 
     /** The moment work was asked for, or null while Eagle is stopped. */
     fun admission(): Long? = synchronized(ScreenPolicy) { ScreenPolicy.stops.takeUnless { ScreenPolicy.stopped.get() } }

@@ -8,6 +8,15 @@ import org.junit.Test
 import java.nio.file.Files
 
 class StorageRecoveryTest {
+    @Test fun theOwnerIsToldInHisLanguage() {
+        val file = java.io.File.createTempFile("told", ".json").apply { writeText("{") }
+        org.ecangi.agent.cleanv2.speaking("ar") {
+            StorageRecovery.takeNotes()
+            StorageRecovery.moveAside(file, org.ecangi.agent.cleanv2.tr("ملف الذاكرة"), now = 7L)!!.delete()
+            assertTrue(StorageRecovery.takeNotes().single().startsWith("تعذّرت قراءة ملف الذاكرة. حُفظ باسم "))
+        }
+    }
+
     @Test fun damagedFileIsKeptUnderANewNameAndReportedOnce() {
         val dir = Files.createTempDirectory("recovery").toFile()
         val file = java.io.File(dir, "chat_sessions.json").apply { writeText("{broken") }

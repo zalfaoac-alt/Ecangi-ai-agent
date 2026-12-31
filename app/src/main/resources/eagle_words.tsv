@@ -1584,3 +1584,18 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 لم تحدّد ميزانية، فالخدمات المجانية وحدها	no budget set: free services only	aucun budget : services gratuits uniquement
 ميزانية %s غير محددة أو بلغت حدها، ولم تكن خدمة مجانية جاهزة.	No budget is set for %s or it is used up, and no free service was ready.	Aucun budget pour %s, ou il est épuisé, et aucun service gratuit n’était prêt.
 توقف البحث: ميزانية الخدمة المدفوعة غير محددة أو بلغت حدها، ولم تستطع خدمة مجانية إكماله. حدّد الميزانية أو ارفعها أو أضف خدمة مجانية، ثم «استئناف».	The research stopped: the paid service has no budget or it is used up, and no free service could finish it. Set or raise the budget, or add a free service, then “Resume”.	La recherche s’est arrêtée : le service payant n’a pas de budget ou il est épuisé, et aucun service gratuit n’a pu la terminer. Fixez ou augmentez le budget, ou ajoutez un service gratuit, puis « Reprendre ».
+تعذّرت قراءة %s. حُفظ باسم %s وبدأ ملف جديد.	%s could not be read. It was kept as %s and a new one was started.	Lecture impossible : %s. Conservé sous le nom %s ; un nouveau fichier a été créé.
+تعذّرت قراءة %s ولم يمكن وضعه جانباً. لم يُكتب فوقه شيء.	%s could not be read or set aside. Nothing was written over it.	Impossible de lire ou de mettre de côté : %s. Rien n’a été écrasé.
+ملف المهام الخلفية	The background tasks file	Le fichier des tâches en arrière-plan
+ملف الذاكرة	The memory file	Le fichier de la mémoire
+قرارات التحسين	The improvement decisions	Les décisions d’amélioration
+سجل التحسين	The improvement log	Le journal des améliorations
+ملف خطة الليل	The overnight plan file	Le fichier du plan de nuit
+سجل السرعة	The speed record	Le relevé de vitesse
+ملف المحادثات	The chat history file	Le fichier des conversations
+تعذّرت إضافة عمل إلى سجل الأعمال.	An action could not be added to the record of actions.	Une action n’a pas pu être ajoutée au journal des actions.
+بريد Gmail مربوط بطريقتين، وقد يكون الصندوق نفسه. الحدود التي وضعتها لأحدهما تسري الآن على الاثنين، إلى أن تسمح بغير ذلك في شاشة الحسابات المربوطة.	Gmail is linked in two ways, maybe the same mailbox. The limits you set on one now hold for both, until you allow it in the linked accounts screen.	Gmail est relié de deux façons, peut-être la même boîte. Les limites fixées pour l’une valent pour les deux, jusqu’à votre accord dans l’écran des comptes reliés.
+وُجدت نسختان مختلفتان من اختياراتك للحسابات المربوطة. تسري النسخة الأشد.	Two saved versions of your choices about linked accounts differed. The stricter one is in force.	Deux versions de vos choix pour les comptes reliés différaient. La plus stricte s’applique.
+تعذّرت قراءة اختياراتك للحسابات المربوطة. حُفظت كما هي، ويبقى كل حساب مستثنى إلى أن تسمح به من جديد في شاشة الحسابات المربوطة.	Your choices about linked accounts could not be read. They were kept, and every account stays excluded until you allow it again in the linked accounts screen.	Vos choix pour les comptes reliés n’ont pas pu être lus. Ils sont conservés, et chaque compte reste exclu jusqu’à votre nouvel accord dans l’écran des comptes reliés.
+تعذّرت قراءة تذكيراتك ومهامك اليومية. حُفظ الملف التالف وبدأت قائمة جديدة. اضبطها من جديد.	Your reminders and daily tasks could not be read. The damaged file was kept and a new list was started. Please set them again.	Vos rappels et tâches quotidiennes n’ont pas pu être lus. Le fichier abîmé est conservé et une nouvelle liste a été créée. Réglez-les à nouveau.
+إيجل متوقف الآن، فلم تُنشأ المهمة، وما كتبته باقٍ. فعّل الخدمة ثم أعد المحاولة.	Eagle is stopped, so the task was not created. What you typed is kept. Turn the service on, then try again.	Eagle est arrêté : la tâche n’a pas été créée. Votre texte est conservé. Réactivez le service, puis réessayez.

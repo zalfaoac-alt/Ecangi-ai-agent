@@ -24,6 +24,7 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.BackgroundTaskStop
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.researchReviewRequired
 import org.ecangi.agent.iaaa.notice.NoticeOpen
@@ -107,8 +108,7 @@ fun BackgroundTaskInputs(
         if (busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
             catch (e: IllegalArgumentException) { onError(e.message ?: tr("خطة غير صالحة")); return }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            !notificationPrefs.getBoolean("asked", false)) {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationPrefs.getBoolean("asked", false)) {
             notificationPrefs.edit().putBoolean("asked", true).apply()
             if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -120,6 +120,8 @@ fun BackgroundTaskInputs(
                 panelOpen = true
                 refresh()
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (_: BackgroundTaskStop.Refused) {
+                onError(tr("إيجل متوقف الآن، فلم تُنشأ المهمة، وما كتبته باقٍ. فعّل الخدمة ثم أعد المحاولة."))
             } catch (_: Exception) { onError(tr("تعذّر إنشاء المهمة. لم يُحفظ شيء، وما كتبته باقٍ. أعد المحاولة.")) }
         }
     }

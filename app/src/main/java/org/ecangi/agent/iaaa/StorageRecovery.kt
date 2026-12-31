@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import java.io.File
 import java.io.FileOutputStream
@@ -27,13 +28,13 @@ object StorageRecovery {
             throw SecureJson.Damaged("$what could not be read or set aside; nothing was written over it")
     }
 
-    /** Renames the unreadable file to "<name>.damaged-<time>" and records a notice for the owner. */
+    /** Renames the unreadable file to "<name>.damaged-<time>" and tells the owner; [what] names it in his words. */
     fun moveAside(file: File, what: String, now: Long = System.currentTimeMillis()): File? {
         if (!file.exists()) return null
         val target = File(file.parentFile, file.name + ".damaged-" + freeTime(file, ".damaged-", now))
         val moved = rename(file, target)
-        notes += if (moved) "$what could not be read. It was kept as ${target.name} and a fresh one was started."
-            else "$what could not be read and could not be set aside; nothing was overwritten."
+        notes += if (moved) tr("تعذّرت قراءة %s. حُفظ باسم %s وبدأ ملف جديد.", what, target.name)
+            else tr("تعذّرت قراءة %s ولم يمكن وضعه جانباً. لم يُكتب فوقه شيء.", what)
         return if (moved) target else null
     }
 

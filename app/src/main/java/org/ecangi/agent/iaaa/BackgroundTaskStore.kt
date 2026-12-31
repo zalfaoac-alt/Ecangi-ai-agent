@@ -146,8 +146,9 @@ class BackgroundTaskStore(
 
     fun pause(id: String, workId: String, code: String): Boolean = update(id) { task ->
         if (task.state != State.RUNNING || task.lease != workId) return@update task to false
-        task.copy(state = State.PAUSED, lease = null,
-            errorCode = code.take(80)) to true
+        // The owner's Stop is final, also when the task notices it before the list was told.
+        if (code == BackgroundTaskWorker.OWNER_STOPPED || BackgroundTaskStop.isOn()) task.copy(state = State.CANCELLED, lease = null) to true
+        else task.copy(state = State.PAUSED, lease = null, errorCode = code.take(80)) to true
     } ?: false
 
     /** The worker gives its task back: a call was cut, and the same work goes on later from its saved steps. */
@@ -189,10 +190,7 @@ class BackgroundTaskStore(
         ended
     }
 
-    /**
-     * Records the Stop beside the list, for when the list itself cannot be written now (no key, full storage). From
-     * then on every reader sees the waiting and running tasks as cancelled, until a save has made it so.
-     */
+    /** Records the Stop beside a list that cannot be written now; until a save, every reader sees it as obeyed. */
     fun endActive(): Unit = synchronized(lock) {
         pendingStops += stopMark.path
         runCatching { FileOutputStream(stopMark).use { it.write(1); it.fd.sync() } }
@@ -229,7 +227,7 @@ class BackgroundTaskStore(
         return try { parse(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw d }   // key unavailable: kept, never "empty"
         catch (e: Exception) {
             // A damaged tasks file must not crash the tasks panel on every launch.
-            StorageRecovery.keepOrRefuse(file, "The background tasks file")
+            StorageRecovery.keepOrRefuse(file, tr("ملف المهام الخلفية"))
             emptyList()
         }
     }

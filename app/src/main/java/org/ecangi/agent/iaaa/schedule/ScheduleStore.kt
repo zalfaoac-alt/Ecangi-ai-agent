@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -247,8 +248,8 @@ class ScheduleStore(private val file: File) {
         }
         // A list that cannot be read falls back to the version saved just before it; only when both are broken is
         // the owner told, once, that the reminders and daily tasks must be set again.
-        if (existed && !opened) org.ecangi.agent.iaaa.StorageRecovery.report("Your reminders and daily tasks could not " +
-            "be read. The damaged file was kept and a new list was started: please set them again.")
+        if (existed && !opened) org.ecangi.agent.iaaa.StorageRecovery.report(
+            tr("تعذّرت قراءة تذكيراتك ومهامك اليومية. حُفظ الملف التالف وبدأت قائمة جديدة. اضبطها من جديد."))
         return out
     }
 

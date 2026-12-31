@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.selfimprove
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,7 +42,7 @@ class FailureLog(private val file: File) {
             throw e   // key unavailable right now: kept as it is
         } catch (_: Exception) {
             if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file))
-                StorageRecovery.keepOrRefuse(file, "improvement log")
+                StorageRecovery.keepOrRefuse(file, tr("سجل التحسين"))
             emptyList()
         }
     }

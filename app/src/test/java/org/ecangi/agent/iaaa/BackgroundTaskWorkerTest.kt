@@ -68,7 +68,7 @@ class BackgroundTaskWorkerTest {
     }
 
     /** The owner's Stop holds for a task he started in the background too: nothing is asked while it is on. */
-    @Test fun nothingIsAskedWhileTheOwnersStopIsOnAndTheStepWaitsForHim() = runBlocking {
+    @Test fun nothingIsAskedWhileTheOwnersStopIsOnAndTheTaskEndsForGood() = runBlocking {
         val task = store().create(listOf("one", "two"))
         var asked = 0
         ScreenPolicy.stopAll(byOwner = true)
@@ -76,10 +76,11 @@ class BackgroundTaskWorkerTest {
             BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { asked++; proof("never") }
         } finally { ScreenPolicy.resume(byOwner = true) }
         assertEquals("a model was asked although Eagle was stopped", 0, asked)
-        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(task.id)!!.state)
-        assertTrue(store().resume(task.id))
-        assertEquals(BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED,
-            BackgroundTaskWorker.advanceOne(store(), task.id, "w2") { proof("done") })
+        // His decision of 31 Dec 2026: Stop is final. Only a new request of his starts work again.
+        assertEquals(BackgroundTaskStore.State.CANCELLED, store().get(task.id)!!.state)
+        assertFalse(store().resume(task.id))
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED,
+            BackgroundTaskWorker.advanceOne(store(), task.id, "w2") { proof("never") })
     }
 
     @Test fun theOwnersStopEndsTheCallInFlightAndKeepsTheEarlierSteps() = runBlocking {
@@ -98,7 +99,7 @@ class BackgroundTaskWorkerTest {
         } finally { ScreenPolicy.resume(byOwner = true) }
         val left = store().get(task.id)!!
         assertFalse(returned)
-        assertEquals(BackgroundTaskStore.State.PAUSED, left.state)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, left.state)
         assertEquals("first", left.steps.first().answer)
         assertEquals(1, left.next)
     }
