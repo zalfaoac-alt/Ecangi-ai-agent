@@ -102,13 +102,34 @@ class UsageRecoveryDurabilityWitnessTest {
         assertEquals(2L,ledger().day(LocalDate.now())!!.calls)
         assertFalse(period().first.complete);assertEquals(count.calls,period().first.day!!.calls)
     }
-    @Test fun aLostMeterIsToldInPlainWordsAndNothingIsSent() {
-        seed(count);DeviceKey.override={null}
+    /** The counter only informs him: none of these may leave him without an answer, and none may look fully counted. */
+    @Test fun memoryThatTakesNoWritesStillLetsHisQuestionsThrough() {
+        val refusals=listOf<Pair<()->Unit,()->Unit>>(
+            {SecureJson.restoreHeld=true} to {SecureJson.restoreHeld=false},
+            {SecureJson.restoring=true} to {SecureJson.restoring=false},
+            {DeviceKey.override={null}} to {DeviceKey.override={key}},
+            {SecureJson.vaultDamaged=true} to {SecureJson.vaultDamaged=false})
+        refusals.forEachIndexed { i,(begin,end) ->
+            val today=LocalDate.now()
+            seed(count);file.parentFile!!.listFiles()!!.filter{it.name.contains("uncounted")}.forEach{it.delete()}
+            var sent=0
+            begin()
+            try { repeat(2){assertEquals("case $i",200,send(meteredClient{sent++}))} } finally { end() }
+            assertEquals(2,sent)
+            assertFalse("case $i: today cannot look complete",ledger().measuredDay(today).complete)
+            assertTrue(ledger().month(today).partial)
+            assertEquals("one mark a day",1,file.parentFile!!.listFiles()!!.count{it.name.contains("uncounted")})
+        }
+    }
+    @Test fun whenNothingAtAllCanBeWrittenNothingIsSentAndHeIsToldPlainly() {
+        seed(count);SecureJson.restoreHeld=true
+        val dir=file.parentFile!!;val held=File(dir.parentFile,"held-aside")
+        assertTrue(dir.renameTo(held));dir.writeText("obstacle")
         var sent=0
-        val failure=runCatching{send(meteredClient{sent++})}.exceptionOrNull()
+        val failure=try{runCatching{send(meteredClient{sent++})}.exceptionOrNull()}
+            finally{SecureJson.restoreHeld=false;assertTrue(dir.delete());assertTrue(held.renameTo(dir))}
         assertEquals(0,sent)
-        assertTrue(failure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
-        assertEquals(UsageLedger.meterLost(),(failure as org.ecangi.agent.iaaa.ProviderFailure.Unavailable).text)
-        assertFalse("no internal wording",failure.text.contains("ledger"))
+        assertTrue("$failure",failure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
+        assertEquals(org.ecangi.agent.iaaa.UsageUncounted.refused(),(failure as org.ecangi.agent.iaaa.ProviderFailure.Unavailable).text)
     }
 }

@@ -4,7 +4,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
@@ -35,10 +34,6 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     companion object {
         // An older generation may have lost entire days, not merely counters in surviving rows.
         internal const val HISTORY_INCOMPLETE = "_history_incomplete"
-
-        /** Shown to him when nothing can be counted, so nothing is sent. */
-        internal fun meterLost() =
-            tr("لم أرسل السؤال: سجل الاستهلاك على هاتفك لا يُفتح الآن. أعد المحاولة، وإن تكرر ذلك فافتح صفحة الذاكرة واختر الاسترجاع من نسخة أو البدء من جديد.")
 
         fun parseUsage(body: String): Day? = UsageResponseCodec.parseUsage(body)
         fun parseBalance(body: String): String? = UsageResponseCodec.parseBalance(body)
@@ -74,7 +69,8 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     }
 
     /** A single atomic write both settles this exact attempt and preserves all other unresolved attempts. */
-    private fun settle(attempt: Attempt, measured: Day? = null, uncertain: Boolean = false) = synchronized(lock) {
+    private fun settle(attempt: Attempt?, measured: Day? = null, uncertain: Boolean = false) = synchronized(lock) {
+        if (attempt == null) return@synchronized   // marked beside the record
         val all = read(forWrite = true)
         val old = previous(all, attempt.day)
         check(attempt.id in old.pending) { "usage attempt no longer recorded" }
@@ -102,6 +98,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         check(SecureJson.restoreCaller()) { "usage recovery requires owner restore" }
         repairOlderGeneration()
     }
+
     /** The newest copy is damaged and the one before it opens: the counts go on from it, and the history says for good that
      * something is missing. */
     private fun repairOlderGeneration() {
@@ -197,7 +194,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         val prefix = file.name + ".damaged-"
         (vaultLoss != null && vaultLoss >= since) ||
             (parent != null && parent.exists() && files == null) ||
-            files.orEmpty().any { f ->
+            files.orEmpty().any { f -> (UsageUncounted.time(file, f) ?: -1) >= since ||
                 f.name.startsWith(prefix) &&
                     f.name.removePrefix(prefix).takeWhile(Char::isDigit).toLongOrNull()?.let { it >= since } == true
             }
@@ -265,14 +262,18 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val attempt = try { begin() }
-        catch (failure: Exception) {
+        catch (refused: SecureJson.Damaged) {
+            // Memory takes no writes now: the missing count is marked beside it, and he still gets his answer.
+            if (runCatching { UsageUncounted.mark(file) }.isFailure)
+                throw ProviderFailure.Unavailable(UsageUncounted.refused()).apply { initCause(refused) }
+            null
+        } catch (failure: Exception) {
             // Local accounting failure is not a provider outage: no retry or fallback may bypass it.
-            throw ProviderFailure.Unavailable(meterLost()).apply { initCause(failure) }
+            throw ProviderFailure.Unavailable(UsageUncounted.refused()).apply { initCause(failure) }
         }
         val response = try { chain.proceed(chain.request()) }
         catch (failure: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached) {
-            // The downstream SpendInterceptor rejects before transport. Resolve just this attempt as not sent.
-            // If settlement fails, the durable pending record remains conservative; never erase other uncertainty.
+            // Rejected before transport: only this attempt is settled as not sent; a failed settlement stays pending.
             runCatching { settle(attempt) }
             throw failure
         } catch (failure: java.io.IOException) {
@@ -282,8 +283,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         }
         fun count(reply: String?) {
             if (!response.isSuccessful) {
-                // Preserve the existing HTTP refusal accounting rule (no successful call counted).
-                runCatching { settle(attempt) }
+                runCatching { settle(attempt) }   // an HTTP refusal is no counted call
                 return
             }
             val parsed = reply?.let(::parseUsage)
