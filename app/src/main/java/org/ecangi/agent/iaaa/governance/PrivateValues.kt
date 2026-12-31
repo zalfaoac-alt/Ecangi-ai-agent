@@ -28,6 +28,9 @@ internal object PrivateValues {
 
     private val GIVEN = LABELLED + BackupSecretValues.credentialValue
 
+    /** For a public search, which finds named credentials itself ([BackupSecretValues.credentialSpans]). */
+    fun findInSearch(text: String): List<Found> = find(text, LABELLED)
+
     private val GROUPED = Regex("(?<![0-9.])(?:[0-9]{4}[ -][0-9]{4}[ -][0-9]{4}[ -][0-9]{1,4}(?:[ -][0-9]{1,3})?|" +
         "[0-9]{4}[ -][0-9]{6}[ -][0-9]{4,5})(?![0-9])")
     private val LONG = Regex("(?<![0-9.,])[0-9]{13,19}(?![0-9]|[.,][0-9])")
@@ -50,12 +53,14 @@ internal object PrivateValues {
     private val STAMPS = 1_400_000_000_000L..2_200_000_000_000L
 
     /** Not overlapping, from the start of the text to its end. */
-    fun find(text: String): List<Found> {
+    fun find(text: String): List<Found> = find(text, GIVEN)
+
+    private fun find(text: String, labels: List<Regex>): List<Found> {
         val ascii = SecretFilter.asciiDigits(text)
         val all = ArrayList<Found>()
         KEYS.forEach { p -> p.findAll(ascii).forEach { all += Found(it.range, Kind.KEY) } }
         SecretFilter.recoveryCodes(ascii).forEach { all += Found(it, Kind.KEY) }
-        GIVEN.forEach { p -> p.findAll(ascii).mapNotNull { it.groups[1] }.filterNot { Pseudonyms.hasToken(it.value) }
+        labels.forEach { p -> p.findAll(ascii).mapNotNull { it.groups[1] }.filterNot { Pseudonyms.hasToken(it.value) }
             .forEach { all += Found(it.range, Kind.SECRET) } }
         all += accounts(ascii)
         PHONE.findAll(ascii).forEach { all += Found(it.range, Kind.PHONE) }
