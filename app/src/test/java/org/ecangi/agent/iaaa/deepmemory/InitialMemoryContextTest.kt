@@ -56,6 +56,19 @@ class InitialMemoryContextTest {
         }
     }
 
+    /** An unfinished restore is said with the same status as everywhere else, and nothing stored is shown. */
+    @Test fun anUnfinishedRestoreIsSaidWithItsStatusAndShowsNothing() = runBlocking {
+        DeepMemory.enabled = { true }
+        File(phone.filesDir, "memory-restore-progress").writeText("EAGLE-RESTORE-1B " + "0".repeat(64) + " 1")
+        assertTrue(MemoryBackup.restorePending(phone))
+        withContext(MemoryReplayFence(MemorySwitch.permit(phone)) { !MemoryBackup.restorePending(phone) }) {
+            val messages = InitialMemoryContext.gather(phone, memory, question, emptyList(), base()).messages
+            val said = (0 until messages.length()).map { messages.getJSONObject(it).getString("content") }
+            assertTrue("$said", said.any { it.startsWith("MEMORY STATUS: RESTORE_PENDING") })
+            assertFalse("$said", said.any { it.contains(lesson) })
+        }
+    }
+
     @Test fun alreadyOffGatherExcludesTheStoredLessonWithoutErasure() = runBlocking {
         MemorySwitch.set(phone, true)
         val fence = MemoryReplayFence(MemorySwitch.permit(phone))

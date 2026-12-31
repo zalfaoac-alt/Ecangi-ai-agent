@@ -8,7 +8,7 @@ on:
         description: "Android API levels; Eagle installs from 26. The gate is [34,35]."
         default: "[34,35]"
       only:
-        description: "Test classes (full names, comma) for a quick look at one failure. Never an acceptance."
+        description: "Test classes (full names, comma) for a quick look at one failure. Never an acceptance. G02 = the isolated owner journey."
         default: ""
 permissions:
   contents: read
@@ -64,7 +64,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: bash .github/scripts/emulator-run.sh
+          script: bash .github/scripts/${{ inputs.only == 'G02' && 'dot-final-exam-g02.sh' || 'emulator-run.sh' }}
         env:
           EAGLE_TEST_ONLY: ${{ inputs.only }}
       - name: Upload instrumented JUnit XML

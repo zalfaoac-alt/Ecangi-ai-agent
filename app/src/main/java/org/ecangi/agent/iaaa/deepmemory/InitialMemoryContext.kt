@@ -19,7 +19,8 @@ internal object InitialMemoryContext {
         val confirmed = if (fence.initialAllowed()) DeepMemory.confirmed(context, coroutineContext[ChatProject]?.name)
             else emptyList()
         val fallback = when {
-            MemoryBackup.restorePending(context) -> "MEMORY: restoration is pending; stored memory is unavailable."
+            MemoryBackup.restorePending(context) -> MemoryContextComposition.statusOnly(
+                KnowledgeAuthority.Outcome.RESTORE_PENDING, KnowledgeAuthority.Health(restorePending = true))
             else -> MemorySwitch.NOTE
         }
         val mayRead = fence.initialAllowed()

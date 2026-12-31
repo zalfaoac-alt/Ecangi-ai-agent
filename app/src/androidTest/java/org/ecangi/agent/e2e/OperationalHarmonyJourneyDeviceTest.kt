@@ -39,6 +39,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
+import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -284,7 +285,10 @@ class OperationalHarmonyJourneyDeviceTest {
     @Test fun ownerJourneyPreservesProofFromChatThroughLearningCommitmentPredictionAndStop() = runBlocking<Unit> {
         assertTrue("fresh Android emulator only", Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish"))
         val instrumentation = InstrumentationRegistry.getArguments()
-        assertEquals("verified-before-instrumentation", instrumentation.getString("eagleG02Firewall"))
+        val firewall = instrumentation.getString("eagleG02Firewall")
+        // It needs a phone cut off from every network, which only dot-final-exam-g02.sh sets up; that script demands a pass.
+        assumeNotNull(firewall)
+        assertEquals("verified-before-instrumentation", firewall)
         assertEquals(android.os.Process.myUid().toString(), instrumentation.getString("eagleG02TargetUid"))
         assertEquals(InstrumentationRegistry.getInstrumentation().context.applicationInfo.uid.toString(),
             instrumentation.getString("eagleG02TestUid"))
