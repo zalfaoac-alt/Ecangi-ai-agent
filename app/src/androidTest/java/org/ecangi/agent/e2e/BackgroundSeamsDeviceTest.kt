@@ -20,6 +20,7 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,17 +42,17 @@ class BackgroundSeamsDeviceTest : InstrumentationBase() {
         }
     }
 
-    @Test fun hisStopEndsAManualTaskInFlightAndResumeFinishesIt() {
+    @Test fun hisFinalStopEndsAManualTaskInFlightAndANewOneFinishesAfterwards() {
         useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
         val id = controller.create(listOf("SEAM A", "SEAM B")).id
         until("the task never started") { store.get(id)?.state == BackgroundTaskStore.State.RUNNING }
         ScreenPolicy.stopAll(byOwner = true)
-        until("Stop did not reach the task", 20) { store.get(id)?.state == BackgroundTaskStore.State.PAUSED }
-        assertEquals(BackgroundTaskWorker.OWNER_STOPPED, store.get(id)?.errorCode)
+        until("Stop did not reach the task", 20) { store.get(id)?.state == BackgroundTaskStore.State.CANCELLED }
         ScreenPolicy.resume(byOwner = true)
+        assertFalse("a finally stopped task is never resumed", controller.resume(id))
         useFake(FakeModelProvider.Mode.FACT)
-        assertTrue(controller.resume(id))
-        until("the resumed task did not finish") { store.get(id)?.state == BackgroundTaskStore.State.COMPLETED }
+        val next = controller.create(listOf("SEAM C")).id
+        until("the new task did not finish") { store.get(next)?.state == BackgroundTaskStore.State.COMPLETED }
     }
 
     @Test fun aChatDeletedForGoodTakesItsRunningResearchWithIt() = runBlocking {
