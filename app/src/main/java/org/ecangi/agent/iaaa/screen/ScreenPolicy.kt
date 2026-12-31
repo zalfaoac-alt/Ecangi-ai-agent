@@ -108,7 +108,7 @@ object ScreenPolicy {
     private val SENSITIVE = Regex("(?i)\\b(send|pay|buy|purchase|order|checkout|transfer|delete|remove|confirm|" +
         "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer|" +
         // Owner's absolute ban (Dec 13 2026): Eagle never presses a reset, erase or wipe button.
-        "reset|erase|wipe|factory|format|réinitialis\\w*|effacer|clear (?:data|storage)|uninstall|" +
+        "reset|erase|wipe|factory|format (?:data|sd|card|storage|phone|device)|réinitialis\\w*|effacer|clear (?:data|storage)|uninstall|" +
         "withdraw|deposit|donate|place bid|bid now|book now|reserve now|publish|post|submit|" +
         "désinstaller|retirer|retrait|publier|soumettre|réserver)\\b|" +
         "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج|" +
@@ -116,7 +116,7 @@ object ScreenPolicy {
         "محو|امحُ|(?:مسح|امسح) (?:كل |جميع |كافة )?(?:ال)?(?:بيانات|محتوى|ذاكرة|هاتف|جهاز|كل|شي)|" +
         "(?:إعادة|اعادة) (?:ضبط|تعيين|تهيئة)|تهيئة (?:الهاتف|الجهاز|البطاقة)|" +
         "(?:إلغاء|الغاء) (?:ال)?تثبيت|إزالة|ازالة|سحب (?:ال)?(?:مبلغ|رصيد|أموال|اموال|مال)|إيداع|ايداع|تبر[ّ]?ع|" +
-        "احجز الآن|نشر|انشر)|^\\s*سحب\\s*$")
+        "احجز الآن|نشر|انشر)|^\\s*سحب\\s*$|^\\s*(?:format|formater)\\s*$")
 
     /** Banking, payment, password and authenticator apps are never controlled. */
     fun isBlockedPackage(packageName: String): Boolean = BLOCKED_PACKAGE.containsMatchIn(packageName)
