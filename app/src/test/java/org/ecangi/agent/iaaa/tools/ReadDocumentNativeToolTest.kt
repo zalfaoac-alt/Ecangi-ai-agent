@@ -90,6 +90,20 @@ class ReadDocumentNativeToolTest {
         assertTrue(out.getString("truncated").contains("120000"))
     }
 
+    @Test fun aLongTextGoesOnWhereItWasCutAndEndsWithoutAnotherOffset() = runBlocking {
+        File(tempDir, "long.txt").writeText("ا".repeat(99_999) + "😀" + "ب".repeat(20_000))
+        suspend fun read(from: Int) = JSONObject(tool.execute(JSONObject().put("filename", "long.txt").put("offset", from)))
+        val first = read(0)
+        assertEquals("a sign is never cut in two", 99_999, first.getInt("next_offset"))
+        val rest = read(first.getInt("next_offset"))
+        assertEquals("😀" + "ب".repeat(20_000), rest.getString("text"))
+        assertFalse(rest.has("next_offset"))
+        assertTrue("the owner hears that the beginning is not in this part", rest.getString("truncated").contains("99999"))
+        assertEquals("INVALID_WINDOW", read(500_000).getJSONObject("error").getString("code"))
+        assertEquals("INVALID_WINDOW", JSONObject(tool.execute(JSONObject().put("filename", "long.txt").put("start_page", 2)))
+            .getJSONObject("error").getString("code"))
+    }
+
     @Test fun readDocumentRejectsUnsupportedExtension() = runBlocking {
         val f = File(tempDir, "data.xyz")
         f.writeBytes(byteArrayOf(1, 2, 3, 4))

@@ -28,7 +28,10 @@ class PdfFormatAdapter : FileFormatAdapter {
         val scanned: List<Int>,
         val unread: List<Int>,
         val truncated: Boolean,
-        val visionStatus: String?
+        val visionStatus: String?,
+        /** Pages up to here were looked at in this reading; [next] is where the next one goes on, if any. */
+        val examined: Int = minOf(total, MAX_PAGES),
+        val next: Int? = (examined + 1).takeIf { examined < total }
     ) {
         fun coverage(): JSONObject = JSONObject().put("total_pages", total)
             .put("text_pages", JSONArray(local)).put("ocr_pages", JSONArray(scanned))
@@ -36,7 +39,8 @@ class PdfFormatAdapter : FileFormatAdapter {
             .put("text_truncated", truncated)
             .also {
                 if (visionStatus != null) it.put("ocr_status", visionStatus)
-                if (total > MAX_PAGES) it.put("unread_after_page", MAX_PAGES)
+                if (examined < total) it.put("unread_after_page", examined)
+                if (next != null) it.put("next_page", next)
             }
     }
 
@@ -58,7 +62,7 @@ class PdfFormatAdapter : FileFormatAdapter {
         }
     }
 
-    internal suspend fun inspect(file: File, ocr: (suspend (Int, Int) -> String?)?): Reading {
+    internal suspend fun inspect(file: File, ocr: (suspend (Int, Int) -> String?)?, startPage: Int = 1): Reading {
         require(file.isFile) { "file not found: ${file.name}" }
         require(file.length() <= MAX_BYTES) { "file too large (max 20MB): ${file.length()} bytes" }
         val local = mutableListOf<Int>()
@@ -66,13 +70,18 @@ class PdfFormatAdapter : FileFormatAdapter {
         val unread = mutableListOf<Int>()
         val text = StringBuilder()
         var truncated = false
+        var examined = 0
+        var cut: Int? = null
         var attempts = 0
         var visionStatus: String? = null
         val total = PDDocument.load(file).use { document ->
             val count = document.numberOfPages
-            for (index in 0 until minOf(count, MAX_PAGES)) {
+            require(startPage in 1..maxOf(1, count)) { "start_page is outside this file of $count pages" }
+            for (index in startPage - 1 until minOf(count, startPage - 1 + MAX_PAGES)) {
+                if (cut != null) break   // no room left: the pages from here on are not read, and are not said to be
                 currentCoroutineContext().ensureActive()
                 val number = index + 1
+                examined = number
                 val page = PageText()
                 SinglePageText(document.getPage(index)).writeText(document, page)
                 val localText = page.text.toString()
@@ -103,13 +112,14 @@ class PdfFormatAdapter : FileFormatAdapter {
                     val label = if (number in scanned) "Page $number / OCR (unverified)" else "Page $number"
                     val section = "\n[$label]\n$content"
                     val room = TEXT_LIMIT - text.length
-                    if (section.length > room) truncated = true
+                    if (section.length > room) { truncated = true; cut = number }
                     text.append(section.take(room))
                 }
             }
             count
         }
-        return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus)
+        return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus,
+            examined, cut?.takeIf { it > startPage } ?: (examined + 1).takeIf { examined < total })
     }
 
     /**
