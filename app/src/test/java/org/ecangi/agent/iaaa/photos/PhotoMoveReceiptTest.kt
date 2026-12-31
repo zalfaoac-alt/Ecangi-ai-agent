@@ -6,7 +6,7 @@ import org.junit.Test
 
 class PhotoMoveReceiptTest {
     private val destination = "Pictures/Selected/"
-    private val initial = PhotoMoveReceipt.Location("Pictures/Original/", 128)
+    private val initial = PhotoMoveReceipt.Location("Pictures/Original/", 128, 12, 12, "version-a")
     private val result = initial.copy(relativePath = destination)
 
     @Test fun onlyMatchingReadBackAfterARealAcceptedUpdateCountsAsMove() {
@@ -18,6 +18,21 @@ class PhotoMoveReceiptTest {
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
             PhotoMoveReceipt.classify(initial, result.copy(bytes = 130), destination, true))
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, result, destination, false))
+    }
+
+    @Test fun replacementWithTheSameSizeNeverCountsAsMovedOrAlreadyThere() {
+        val original = initial.copy(generationAdded = 12)
+        val replaced = result.copy(generationAdded = 13, generationModified = 13)
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original, result.copy(storeVersion = "version-b"), destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original, replaced, destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
+            PhotoMoveReceipt.classify(original.copy(relativePath = destination), replaced, destination, false))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial.copy(generationAdded = 0), result, destination, true))
+    }
+
+    @Test fun genuineMoveMayAdvanceModificationGenerationButNotIdentity() {
+        assertEquals(PhotoMoveReceipt.Item.MOVED,
+            PhotoMoveReceipt.classify(initial, result.copy(generationModified = 13), destination, true))
     }
 
     @Test fun aReadablePhotoAlreadyInTheAlbumIsNotAMove() {

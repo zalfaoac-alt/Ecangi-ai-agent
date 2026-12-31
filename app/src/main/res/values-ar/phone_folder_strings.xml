@@ -1,0 +1,15 @@
+<resources>
+    <string name="phone_folder_title">البحث في مجلد من الهاتف</string>
+    <string name="phone_folder_privacy">اختر مجلداً محلياً لا يحتوي على ملفات مالية أو بيانات شخصية حسّاسة. البحث للقراءة فقط ويبقى على الهاتف ولا يُضاف إلى المحادثة. يبحث في الأسماء والنصوص البسيطة المقروءة، ولا يفحص الصور أو المسوح الضوئية أو PDF.</string>
+    <string name="phone_folder_choose">اختر مجلداً محلياً</string>
+    <string name="phone_folder_change">اختر مجلداً آخر</string>
+    <string name="phone_folder_query">الاسم أو النص المطلوب</string>
+    <string name="phone_folder_running">جارٍ البحث في المجلد المحدد…</string>
+    <string name="phone_folder_totals">النتائج: %1$d. الملفات المفحوصة: %2$d.</string>
+    <string name="phone_folder_partial">التغطية جزئية: تعذّرت قراءة محتوى %1$d من الملفات غير المطابقة بالاسم، وتعذّرت قراءة %2$d من المجلدات.</string>
+    <string name="phone_folder_next">النتائج التالية</string>
+    <string name="phone_folder_search">ابحث</string>
+    <string name="phone_folder_close">إغلاق</string>
+    <string name="phone_folder_not_local">اختر مجلداً من ذاكرة الجهاز. لا يشمل البحث المجلدات السحابية أو غير المتاحة.</string>
+    <string name="phone_folder_unavailable">المجلد غير متاح. اختره مجدداً لمنح إذن القراءة.</string>
+</resources>
