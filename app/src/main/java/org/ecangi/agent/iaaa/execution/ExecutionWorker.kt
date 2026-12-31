@@ -43,7 +43,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
             // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
             store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
-                store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
+                store.apply(t.id, TaskMachine.Event.CANCEL, ExecutionStore.BLOCKED + " an earlier task of this goal did not complete — a new plan is needed")
                     ?.let { c -> TaskNotices.say(ctx, c) } } }
             goalUpkeep(ctx, store)
             // T7 resources: on low battery (not charging) background steps wait.

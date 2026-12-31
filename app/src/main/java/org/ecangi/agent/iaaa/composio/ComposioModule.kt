@@ -181,7 +181,7 @@ internal class ComposioModule(
             fun text(ar: String, en: String) = if (arabic) ar else latin(ar, en)
             val reason = when {
                 receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
-                    text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.",
+                    text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيجل ثم اطلب الربط مجدداً.",
                          "Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.")
                 code == "LINK_SCOPE_CHANGED" -> text("تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.",
                     "Composio settings changed while preparing the link. Request it again if needed.")

@@ -87,11 +87,11 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
             val result = offMain { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
             restorePending = MemoryBackup.restorePending(context)
             result.onSuccess {
-                if (it == "No memory records to restore.") toast(tr("الملف لا يحتوي على بيانات للاستعادة"))
-                else { toast(tr("تمت الاستعادة (%s)", it)); activity?.recreate() }
+                if (it == MemoryBackup.EMPTY_RESTORE_RESULT) toast(tr("الملف لا يحتوي على بيانات للاستعادة"))
+                else { toast(RestoreWords.done(it)); activity?.recreate() }
             }.onFailure { e ->
-                toast(if (restorePending) tr("الاستعادة غير مكتملة. اختر ملف النسخة نفسه للمتابعة. %s", e.message.orEmpty())
-                    else if (e is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) tr("لم تكتمل الاستعادة: %s", e.message)
+                toast(if (restorePending) tr("الاستعادة غير مكتملة. اختر ملف النسخة نفسه للمتابعة. %s", RestoreWords.failed(e.message))
+                    else if (e is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) tr("لم تكتمل الاستعادة: %s", RestoreWords.failed(e.message))
                     else tr("كلمة السر خاطئة أو الملف غير صالح"))
             }
         }
@@ -195,12 +195,12 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 if (kept.isNotEmpty()) {
                     Text(tr("محفوظ جانباً (%s) — لا يُقرأ كذاكرة إلا إذا دمجته", kept.size))
                     kept.take(20).forEach { item ->
-                        Text("• ${item.name} — ${org.ecangi.agent.iaaa.diag.Stamp.full(item.at)} — ${item.reason}")
+                        Text("• ${item.name} — ${org.ecangi.agent.iaaa.diag.Stamp.full(item.at)} — ${RestoreWords.aside(item.reason)}")
                         Row {
                             TextButton(onClick = { scope.launch {
                                 val r = offMain { runCatching { MemoryBackup.importKept(context, item) } }
-                                r.onSuccess { toast(tr("دُمج في الذاكرة دون استبدال شيء (%s)", it)); refresh() }
-                                    .onFailure { e -> toast(tr("لم يُدمج: %s", e.message.orEmpty())) }
+                                r.onSuccess { toast(tr("دُمج في الذاكرة دون استبدال شيء.")); refresh() }
+                                    .onFailure { toast(tr("لم يُدمج، وبقي محفوظاً جانباً.")) }
                             } }) { Text(tr("دمج")) }
                             TextButton(onClick = { deleting = item }) { Text(tr("حذف نهائي")) }
                         }
@@ -211,7 +211,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                         text = { Text(tr("حذف %s المحفوظ جانباً نهائياً؟ لا يمكن التراجع.", item.name)) },
                         confirmButton = { TextButton(onClick = {
                             runCatching { org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.delete(item) }
-                                .onFailure { e -> toast(tr("لم يُحذف: %s", e.message.orEmpty())) }
+                                .onFailure { toast(tr("لم يُحذف. أعد المحاولة.")) }
                             deleting = null; refresh() }) { Text(tr("حذف")) } },
                         dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("إلغاء")) } })
                 }

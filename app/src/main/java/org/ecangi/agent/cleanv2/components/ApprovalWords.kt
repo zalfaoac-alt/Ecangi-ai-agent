@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.iaaa.Formats
+import org.ecangi.agent.iaaa.overnight.OvernightReauthorization
 import org.ecangi.agent.cleanv2.latin
 import org.ecangi.agent.cleanv2.words
 import org.json.JSONArray
@@ -27,17 +28,19 @@ internal object ApprovalWords {
             return null
         }
         return ordered(data)
-            .joinToString("\n") { entry(name(it, arabic), data.get(it), arabic, "") }
+            .joinToString("\n") { entry(name(it, arabic), seenValue(it, data.get(it)), arabic, "") }
             .ifBlank { words(arabic, "لا تفاصيل إضافية.") }
     }
 
     /** Who and what come first, then the decision, then the rest; the same order every time. */
     private fun ordered(data: JSONObject): List<String> = data.keys().asSequence().toList()
+        // The same amount in the smallest unit of money stands beside it for the program.
+        .filterNot { it.endsWith(SMALLEST_UNIT) && data.has(it.removeSuffix(SMALLEST_UNIT)) }
         .sortedWith(compareBy({ FIRST.indexOf(it).takeIf { at -> at >= 0 } ?: FIRST.size }, { it }))
 
     private fun entry(label: String, value: Any, arabic: Boolean, pad: String): String = when (value) {
         is JSONObject -> "$pad$label:\n" + ordered(value)
-            .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }
+            .joinToString("\n") { entry(name(it, arabic), seenValue(it, value.get(it)), arabic, pad + INDENT) }
         is JSONArray -> "$pad$label:\n" + (0 until value.length())
             .joinToString("\n") { item(value.get(it), arabic, pad + INDENT) }
         else -> "$pad$label: " + plain(value, arabic)
@@ -45,7 +48,7 @@ internal object ApprovalWords {
 
     private fun item(value: Any, arabic: Boolean, pad: String): String = when (value) {
         is JSONObject -> "$pad• " + ordered(value)
-            .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }.trim()
+            .joinToString("\n") { entry(name(it, arabic), seenValue(it, value.get(it)), arabic, pad + INDENT) }.trim()
         is JSONArray -> "$pad• " + (0 until value.length()).joinToString("، ".takeIf { arabic } ?: ", ") {
             plain(value.get(it), arabic)
         }
@@ -78,6 +81,7 @@ internal object ApprovalWords {
         FIELDS[key]?.let { inWords(it, arabic) } ?: key.replace('_', ' ')
 
     private val FIRST = listOf("person", "title", "name", "to", "subject", "date", "when", "action", "text", "body")
+    private const val SMALLEST_UNIT = "_micros"
     private const val DATE_LENGTH = 10
     private const val LONGEST_MOMENT = 19
 
@@ -88,7 +92,9 @@ internal object ApprovalWords {
         "SNOOZE" to ("تأجيل التنبيه" to "snooze"), "ACCEPT_SUGGESTION" to ("قبول الاقتراح" to "accept the suggestion"),
         "REJECT_SUGGESTION" to ("رفض الاقتراح" to "reject the suggestion"), "REOPEN" to ("إعادة فتح" to "reopen"),
         "IMPORTANT" to ("مهم" to "important"), "NOT_IMPORTANT" to ("غير مهم" to "not important"),
-        "WRONG_SIDE" to ("الطرف الآخر هو الملتزم" to "the other side must act")
+        "WRONG_SIDE" to ("الطرف الآخر هو الملتزم" to "the other side must act"),
+        "inbound" to ("رسالة وصلتك" to "received"), "outbound" to ("رسالة منك" to "sent by you"),
+        OvernightReauthorization.NO_BUDGET to ("لم تضع حداً شهرياً" to "you set no monthly limit")
     )
 
     internal val FIELDS = mapOf(
@@ -108,6 +114,16 @@ internal object ApprovalWords {
         "reason" to ("السبب" to "Reason"), "note" to ("ملاحظة" to "Note"), "key" to ("البند" to "Item"),
         "value" to ("القيمة" to "Value"), "lesson" to ("القاعدة" to "Rule"), "scope" to ("يسري على" to "Applies to"),
         "priority" to ("الأولوية" to "Priority"), "budget" to ("الميزانية" to "Budget"), "count" to ("العدد" to "Count"),
-        "label" to ("الوصف" to "Label"), "description" to ("الوصف" to "Description")
+        "label" to ("الوصف" to "Label"), "description" to ("الوصف" to "Description"),
+        "excerpts" to ("الرسائل" to "Messages"), "direction" to ("الاتجاه" to "Direction"),
+        "timestamp" to ("الوقت" to "Time"), "delivery" to ("حالة الإرسال" to "Delivery"),
+        "bodyTruncated" to ("النص مختصر" to "Text shortened"), "partial" to ("جزء من المحادثة فقط" to "Only part of the chat"),
+        "preference" to ("كيف تريد الرد" to "How you want the reply"), "project" to ("المشروع" to "Project"),
+        "entry" to ("ما يُكتب فيه" to "What is written in it"), "provider" to ("الخدمة" to "Service"),
+        "resume_task_id" to ("المهمة التي تُستأنف" to "Task to go on with"),
+        "monthly_budget_usd" to ("حدك الشهري بالدولار" to "Your monthly limit in dollars"),
+        "metered_month_usd_estimate" to ("المصروف هذا الشهر بالدولار، تقديراً" to "Spent this month in dollars, estimated"),
+        "step_number" to ("رقم الخطوة" to "Step number"), "part_number" to ("رقم الجزء" to "Part number"),
+        "total_parts" to ("عدد الأجزاء" to "Number of parts"), "step_text" to ("نص الخطوة" to "Step text")
     )
 }

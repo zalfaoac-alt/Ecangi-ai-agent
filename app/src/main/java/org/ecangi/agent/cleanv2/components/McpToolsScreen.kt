@@ -33,7 +33,11 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    fun reload() { scope.launch { servers = offMain { store.all() }; known = true } }
+    fun reload() { scope.launch {
+        offMain { runCatching { store.all() } }.onSuccess { servers = it }
+            .onFailure { message = tr("تعذّرت قراءة قائمة الخوادم. أعد فتح الصفحة."); failed = true }
+        known = true
+    } }
     fun run(work: () -> McpHub.Outcome) {
         if (busy) return
         busy = true
@@ -68,7 +72,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("القراءة التلقائية"), Modifier.weight(1f))
                         Switch(checked = s.ownerAutoRead, onCheckedChange = { on ->
-                            scope.launch { offMain { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
+                            run { store.update(s.id) { it.copy(ownerAutoRead = on) }; McpHub.Outcome(true, "OK") }
                         }, modifier = Modifier.named(tr("القراءة التلقائية")))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,7 +85,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     McpTestForm(s) { tool, args, expect, match ->
                         run { hub.addFixture(s.id, tool, args, expect, match) }
                     }
-                    hub.unresolved(s.id).forEach { u ->
+                    runCatching { hub.unresolved(s.id) }.getOrDefault(emptyList()).forEach { u ->
                         Text(tr("استدعاء مجهول النتيجة: ") + u.tool)
                         TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { hub.clearUnknown(s.id, u.key) } }) {
                             Text(tr("تحققت بنفسي: اسمح بتكرار هذا الاستدعاء فقط"))
@@ -90,7 +94,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     Row {
                         TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
                             Text(tr("فحص")) }
-                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { offMain { store.remove(s.id) }; reload() } }) {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { store.remove(s.id); McpHub.Outcome(true, "OK") } }) {
                             Text(tr("إزالة")) }
                     }
                 }

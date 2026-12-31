@@ -6,11 +6,11 @@ import org.ecangi.agent.BuildConfig
 /**
  * R7.3: which commits this APK really contains. CI writes `eagle-lineage.txt` into the APK at build time: the Git ref
  * it was built from and the last 500 commit ids of its history (`git rev-list`). A fix is verified only on a build
- * from the approved line (phase8/work) whose history contains every build where the incident was seen — a higher
+ * from an approved line ([APPROVED_REFS]) whose history contains every build where the incident was seen — a higher
  * run number, a downgrade, a side branch or a local build (no lineage) can never verify anything.
  */
 data class BuildLineage(val ref: String, val shas: Set<String>) {
-    val trusted get() = ref == APPROVED_REF
+    val trusted get() = ref in APPROVED_REFS
 
     /** This build descends from every build in [seenOn] ("name@sha#N") and is not one of them. */
     fun descendsFrom(current: String, seenOn: List<String>): Boolean {
@@ -20,7 +20,8 @@ data class BuildLineage(val ref: String, val shas: Set<String>) {
     }
 
     companion object {
-        const val APPROVED_REF = "refs/heads/phase8/work"
+        /** The lines an approved build is made from; phase8/work is where the first ones came from. */
+        val APPROVED_REFS = setOf("refs/heads/main", "refs/heads/eagle-final-premerge", "refs/heads/phase8/work")
         const val ASSET = "eagle-lineage.txt"
 
         // Audit identity requires the exact build-time commit, not a shortened ancestor or a UI label.

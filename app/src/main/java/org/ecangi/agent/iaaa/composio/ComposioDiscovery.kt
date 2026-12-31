@@ -67,6 +67,9 @@ internal object ComposioCalls {
         return try { block() } finally { if (previous == null) current.remove() else current.set(previous) }
     }
 
+    /** [work] for another thread that still belongs to the request of this one, so its Stop reaches it there too. */
+    fun <T> carried(work: () -> T): () -> T = current.get()?.let { calls -> { within(calls, work) } } ?: work
+
     fun opened(connection: Closeable) { current.get()?.opened(connection) }
 
     fun <T> exchange(call: Call, read: (Response) -> T): T {

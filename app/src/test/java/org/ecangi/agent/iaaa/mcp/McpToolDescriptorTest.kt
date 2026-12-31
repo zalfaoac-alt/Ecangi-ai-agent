@@ -44,4 +44,12 @@ class McpToolDescriptorTest {
         assertNotEquals(McpToolDescriptor.canonical(org.json.JSONArray("[1,2]")),
             McpToolDescriptor.canonical(org.json.JSONArray("[2,1]")))
     }
+
+    /** A server that nests its description thousands deep must lose that tool, not end Eagle. */
+    @Test fun aDescriptionNestedWithoutEndIsRefused() {
+        fun nested(levels: Int): JSONObject = (1..levels).fold(JSONObject().put("type", "string")) { inner, _ ->
+            JSONObject().put("type", "object").put("properties", JSONObject().put("a", inner)) }
+        assertNull(McpToolDescriptor.parse("s1", FakeMcpServer.tool("a", schema = nested(5_000))))
+        assertNotNull(McpToolDescriptor.parse("s1", FakeMcpServer.tool("a", schema = nested(8))))
+    }
 }

@@ -37,12 +37,20 @@ internal data class McpToolDescriptor(
             // A schema that is present but not an object is an unknown shape: the tool is not usable, not defaulted.
             val schema = if (json.has("inputSchema")) json.optJSONObject("inputSchema")
                 else JSONObject().put("type", "object")
-            if (!NAME.matches(name) || schema == null) return null
+            if (!NAME.matches(name) || schema == null || tooDeep(schema, MAX_DEPTH)) return null
             return McpToolDescriptor(serverId, name, json.optString("description").take(DESCRIPTION_CHARS), schema,
                 annotations?.takeIf { it.has("readOnlyHint") }?.optBoolean("readOnlyHint"),
                 annotations?.takeIf { it.has("destructiveHint") }?.optBoolean("destructiveHint"))
         }
 
+        /** A server decides how deep its description goes; one no real tool needs would exhaust the stack here. */
+        private fun tooDeep(value: Any?, left: Int): Boolean = when (value) {
+            is JSONObject -> left == 0 || value.keys().asSequence().any { tooDeep(value.opt(it), left - 1) }
+            is JSONArray -> left == 0 || (0 until value.length()).any { tooDeep(value.opt(it), left - 1) }
+            else -> false
+        }
+
+        private const val MAX_DEPTH = 64
         private val NAME = Regex("[A-Za-z0-9_.-]{1,64}")
         private const val DESCRIPTION_CHARS = 2_000
 

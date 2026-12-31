@@ -39,8 +39,8 @@ class QuietHoursTest {
 
     @Test fun theTitleNamesTheChoiceInTheOwnersLanguage() {
         assertEquals("ساعات الهدوء: متوقفة", QuietHours.title("ar", 0))
-        assertEquals("Quiet hours: 22:00–07:00", QuietHours.title("en", 1))
-        assertEquals("Heures calmes: 23:00–06:00", QuietHours.title("fr", 2))
+        assertEquals("Quiet hours: 10:00 PM – 7:00 AM", QuietHours.title("en", 1))
+        assertEquals("Heures calmes: 11:00 PM – 6:00 AM", QuietHours.title("fr", 2))
         assertEquals("Quiet hours: off", QuietHours.title("en", 42))
     }
 

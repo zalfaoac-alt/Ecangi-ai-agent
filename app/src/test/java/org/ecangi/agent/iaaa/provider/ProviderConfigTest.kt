@@ -99,4 +99,12 @@ class ProviderConfigTest {
         assertEquals(4096,saved.contextLimit)
         assertFalse(saved.accepted("key"))
     }
+
+    @Test fun aPriceTypedWithArabicDigitsIsRead() {
+        fun priced(text: String) = BackupModel.of("M", "https://example.com/v1", "m", text, "0")
+        val one = checkNotNull(priced("1.5"))
+        for (typed in listOf("١٫٥", "۱.۵", "1,5", " ١.٥ ")) assertEquals(typed, one, priced(typed))
+        assertEquals(null, priced("abc"))
+        assertEquals(null, priced("-١"))
+    }
 }

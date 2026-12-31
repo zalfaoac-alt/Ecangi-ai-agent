@@ -38,10 +38,8 @@ internal class McpModule(
         McpCardFacts.lookup = { serverId, tool ->
             store.find(serverId)?.let { s -> s.tools.firstOrNull { it.name == tool }?.let { t ->
                 val x = hub.assess(s, t)
-                McpCardFacts.Facts(s.name, s.url, s.source.name,
-                    "colour: ${x.color.name} (${x.reasons.joinToString(", ")})\ncost: ${s.cost.name}",
-                    "server says read-only: ${t.readOnlyHint ?: "nothing"}, " +
-                        "destructive: ${t.destructiveHint ?: "nothing"}", t.contractHash) } }
+                McpCardFacts.Facts(s.name, s.url, McpCardFacts.origin(s.source),
+                    McpCardFacts.verdict(x.reasons, s.cost), McpCardFacts.claims(t.readOnlyHint)) } }
         }
     }
 
@@ -70,7 +68,7 @@ internal class McpModule(
         tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are not added.",
             obj("query")) { a ->
             val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(a.optString("query")).trim().take(QUERY_CHARS)
-            val page = registry.search(query)
+            val page = stoppable { registry.search(query) }
             val found = page.candidates
             found.forEach { c ->
                 runCatching { McpTransport.canonicalUrl(c.url) }.getOrNull()?.let { discovered += it } }
@@ -83,7 +81,7 @@ internal class McpModule(
             val url = a.optString("url")
             val added = hub.add(a.optString("name"), url, originOf(url), McpCost.UNKNOWN)
             if (!added.ok) return@tool McpResults.denied(added.code)
-            val refreshed = hub.refresh(added.text)
+            val refreshed = stoppable { hub.refresh(added.text) }
             // Saved is not the same as checked: a failed check leaves the server in the list, and says so.
             JSONObject().put("success", refreshed.ok).put("saved", true).put("checked", refreshed.ok)
                 .put("server", added.text).put("status", refreshed.code).toString()
@@ -105,15 +103,16 @@ internal class McpModule(
             raw is JSONObject -> raw
             else -> return McpResults.named(McpResults.denied("INVALID_ARGUMENTS", "NOT_SENT_OR_REFUSED"), a)
         }
-        val outcome = try {
-            runInterruptible(Dispatchers.IO) {
-                hub.call(a.optString("server"), a.optString("tool"), args, mode, a.optString("contract"))
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            McpTransport.cancelAll()   // Stop must end the connection, not only the waiting for it
-            throw e
-        }
+        val outcome = stoppable { hub.call(a.optString("server"), a.optString("tool"), args, mode, a.optString("contract")) }
         return McpResults.render(outcome, a, mode)
+    }
+
+    /** Every wait for a server: Stop must end the connection, not only the waiting for it. */
+    private suspend fun <T> stoppable(work: () -> T): T = try {
+        runInterruptible(Dispatchers.IO) { work() }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        McpTransport.cancelAll()
+        throw e
     }
 
     /** Where the address came from: the owner's own words, the registry listing, or only the model. */

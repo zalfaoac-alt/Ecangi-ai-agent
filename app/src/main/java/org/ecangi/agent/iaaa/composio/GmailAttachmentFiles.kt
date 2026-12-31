@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.cleanv2.components.OutputFiles
+import org.ecangi.agent.cleanv2.tr
 import java.io.File
 import java.io.InputStream
 import java.net.URLConnection
@@ -28,6 +30,10 @@ internal class GmailAttachmentFiles(
         val md5 = digest(bytes, "MD5")
         fun preview(): JSONObject = JSONObject().put("source", source).put("filename", name)
             .put("mimetype", mime).put("size", bytes.size).put("sha256", sha256)
+
+        /** The file as he approves it: its name, its size and where it goes. That it stays the same file is Eagle's check. */
+        fun words(direct: Boolean): String = tr("الملف المرفق: %s (%s)", name, OutputFiles.size(bytes.size.toLong())) + "\n" +
+            if (direct) tr("يُرسَل مباشرة عبر Gmail.") else tr("يُرفَع إلى Composio قبل الإرسال.")
     }
 
     fun snapshot(source: String): Snapshot {

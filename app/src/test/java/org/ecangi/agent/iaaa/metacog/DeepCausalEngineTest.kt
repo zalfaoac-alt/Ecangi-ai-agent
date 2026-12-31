@@ -80,4 +80,19 @@ class DeepCausalEngineTest {
         assertEquals(null, ModelCausalReader(source(org.ecangi.agent.iaaa.ModelTurn(exact,
             listOf(org.ecangi.agent.iaaa.NativeToolCall("x", "unexpected", "{}"))))).read("fixture"))
     }
+
+    /** The engine compares with "yes" and "no" only: an answer in the language of the question would be thrown away. */
+    @Test fun theDeepAnswerIsAskedForInEnglishWhateverTheLanguage() = runBlocking {
+        var system = ""
+        val provider = object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
+                toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+                system = messages.getJSONObject(0).getString("content")
+                return org.ecangi.agent.iaaa.ModelTurn("{\"answer\":\"yes\",\"assumptions\":[]}")
+            }
+        }
+        assertEquals("yes", ModelDeepPath(provider, "f").answer("هل يسبب التدخين السرطان؟"))
+        assertTrue(system, system.startsWith(ModelDeepPath.YES_NO) && "exactly the English word yes" in system)
+        assertTrue(system, "language of the question unless told otherwise above" in system)
+    }
 }

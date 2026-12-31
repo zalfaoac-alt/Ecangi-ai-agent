@@ -49,6 +49,9 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     companion object {
         const val MAX_STEPS = 20
+
+        /** How the note of a task begins that ended because an earlier one did not complete. */
+        const val BLOCKED = "blocked:"
         const val MAX_OUTPUT = 2000
         const val MAX_AUDIT = 200
         const val MAX_FINISHED = 30

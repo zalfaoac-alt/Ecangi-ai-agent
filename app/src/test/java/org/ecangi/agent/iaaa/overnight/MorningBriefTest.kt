@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.overnight
 
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.cleanv2.speaking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,10 +35,11 @@ class MorningBriefTest {
         return task
     }
 
-    private fun brief(ids: List<String>, spend: Long?, reason: String = OvernightRunner.ALL_DONE) = MorningBrief.build(
+    private fun brief(ids: List<String>, spend: Long?, reason: String = OvernightRunner.ALL_DONE,
+        language: String = "en") = speaking(language) { MorningBrief.build(
         OvernightStore.Last(ids, reason, millis("2026-12-20T00:00:00Z"), millis("2026-12-20T04:12:00Z"), 3, spend),
         tasks::get, ZoneOffset.UTC,
-    )
+    ) }
 
     @Test fun theBriefSaysWhatEachTaskDidWithItsVerifiedFinding() {
         val done = completed("Find grants for rural agro-food businesses")
@@ -49,12 +51,12 @@ class MorningBriefTest {
         assertTrue("the scope of the figure is stated", text.contains("all Eagle use of DeepSeek during the night"))
         assertTrue(text.contains("web search and other providers not included"))
         assertFalse("never presented as a bill", text.contains("Cost tonight"))
-        assertTrue(text.contains("1. Done: Find grants for rural agro-food businesses. 1 verified findings"))
-        assertTrue(text.contains("1 unsupported dropped"))
+        assertTrue(text.contains("1. Done: Find grants for rural agro-food businesses. Verified findings with sources: 1."))
+        assertTrue(text.contains("Unsupported dropped: 1."))
         assertTrue(text.contains(finding))
         assertTrue(text.contains("2. Stopped: Compare logistics jobs"))
-        assertTrue(text.contains("Step 1 of 2 failed (unverified_claim); not retried"))
-        assertTrue(text.contains("3. Not finished: Read the tender notice. 0 of 2 steps done; continues next night."))
+        assertTrue(text.contains("Step 1 of 2 failed. It was not retried."))
+        assertTrue(text.contains("3. Not finished: Read the tender notice. 0 of 2 steps done; it goes on next night."))
         assertTrue(text.contains("4. Removed"))
     }
 
@@ -66,18 +68,30 @@ class MorningBriefTest {
 
     @Test fun everyReasonHasPlainWords() {
         listOf(OvernightRunner.ALL_DONE, OvernightRunner.NOTHING_RUNNABLE, OvernightPolicy.WINDOW_CLOSED,
-            OvernightPolicy.STEP_LIMIT, OvernightPolicy.BUDGET, OvernightPolicy.STOPPED, OvernightPolicy.MODULE_OFF)
-            .forEach { code -> assertFalse(code, MorningBrief.reasonText(code) == code) }
-        assertEquals("some_new_code", MorningBrief.reasonText("some_new_code"))
+            OvernightPolicy.STEP_LIMIT, OvernightPolicy.BUDGET, OvernightPolicy.STOPPED, OvernightPolicy.MODULE_OFF,
+            OvernightPolicy.BATTERY_LOW, OvernightPolicy.BEFORE_WINDOW, OvernightPolicy.PEAK_PRICE)
+            .map { code -> MorningBrief.reasonText(code) }.also { assertEquals(it.size, it.toSet().size) }
+            .forEach { said -> assertFalse(said, said == MorningBrief.reasonText("some_new_code") || "_" in said) }
+        assertFalse("a code is never shown", "some_new_code" in MorningBrief.reasonText("some_new_code"))
         assertTrue(brief(emptyList(), 0L, OvernightPolicy.WINDOW_CLOSED).contains("closed at 7:00 AM"))
     }
 
     @Test fun theBriefNamesTheMindThatWorked() {
         val last = OvernightStore.Last(emptyList(), OvernightPolicy.BUDGET, 0, 0, 0, 10_000,
             "backup:a.example/m#12345678")
-        val text = MorningBrief.build(last, { null }, java.time.ZoneOffset.UTC)
+        val text = speaking("en") { MorningBrief.build(last, { null }, java.time.ZoneOffset.UTC) }
         assertTrue(text, text.contains("Estimated a.example/m cost: $0.01 (estimate from token counts at the prices"))
-        assertTrue(text, text.contains("your a.example/m budget was reached."))
+        assertTrue(text, text.contains("Your a.example/m budget was reached."))
         assertFalse(text, text.contains("DeepSeek"))
+    }
+
+    /** He reads the brief in the morning in his language: nothing of it is in English when Eagle speaks Arabic. */
+    @Test fun theWholeBriefIsInHisLanguage() {
+        val done = completed("ابحث عن منح")
+        val stopped = paused("قارن الوظائف")
+        val text = brief(listOf(done.id, stopped.id, "gone"), 40_000L, OvernightPolicy.BATTERY_LOW, "ar").replace(finding, "")
+        assertTrue(text, "كانت البطارية منخفضة" in text && "اكتملت: ابحث عن منح" in text && "12:00 AM" in text)
+        assertEquals(text, emptyList<String>(), Regex("[A-Za-z]{3,}").findAll(text).map { it.value }.filter { it != "DeepSeek" }.toList())
+        assertTrue("Raison de l’arrêt" in brief(listOf(done.id), 1L, language = "fr"))
     }
 }

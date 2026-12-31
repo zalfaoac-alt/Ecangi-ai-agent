@@ -155,8 +155,10 @@ data class BackupModel(
                 base, id, prices)
         }
 
+        /** He may type the price with the digits of his Arabic keyboard. */
         private fun price(text: String): Double? =
-            text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+            org.ecangi.agent.iaaa.cite.WesternDigits.of(text).trim().replace(',', '.').replace('\u066b', '.')
+                .toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
 
         internal fun fromJson(text: String): BackupModel? = runCatching {
             val o = JSONObject(text)

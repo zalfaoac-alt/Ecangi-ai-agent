@@ -112,15 +112,10 @@ internal fun ComposioConnectCard(
 /** What the action touches and exactly what it will do: a plain sentence where Eagle knows the tool. */
 @Composable
 private fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
-    val plain = ApprovalPhrases.sentence(request.tool, request.preview, arabic)
-        ?: ApprovalWords.lines(request.preview, arabic)?.takeIf { request.target == request.tool }
-    val pad = Modifier.padding(vertical = 6.dp)
-    if (plain != null) Text(plain, style = MaterialTheme.typography.titleSmall, modifier = pad)
-    else {
-        if (request.target.isNotBlank())
-            Text(request.target, style = MaterialTheme.typography.titleSmall, modifier = pad)
-        if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
-    }
+    val text = ApprovalText.of(request, arabic)
+    if (text.head.isNotBlank())
+        Text(text.head, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp))
+    if (text.body.isNotBlank()) Text(text.body, style = MaterialTheme.typography.bodySmall)
 }
 
 /** Pure: a name the owner understands for an account row; a missing or "null" label never shows. */

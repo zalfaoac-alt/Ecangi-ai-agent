@@ -26,9 +26,9 @@
     <string name="live_workspace_web_retrieved">استُخرج نص الصفحة. هذا لا يثبت صحة ما ورد فيها.</string>
     <string name="live_workspace_web_indexed">أعاد فهرس البحث نصًا من الصفحة. هذا لا يثبت صحة ما ورد فيها.</string>
     <string name="live_workspace_web_partial">استُخرج جزء فقط من نص الصفحة.</string>
-    <string name="live_workspace_bytes">%1$d بايت</string>
-    <string name="live_workspace_characters">%1$d حرفًا نصيًا</string>
-    <string name="live_workspace_http">HTTP %1$d</string>
+    <string name="live_workspace_bytes">%1$s بايت</string>
+    <string name="live_workspace_characters">%1$s حرفًا نصيًا</string>
+    <string name="live_workspace_http">HTTP %1$s</string>
     <string name="live_workspace_reason_approval">استخدم نافذة الموافقة المخصّصة لهذا الإجراء.</string>
     <string name="live_workspace_reason_preview_too_large">لم يُنفَّذ الإجراء لأن المعاينة الكاملة للموافقة تتجاوز حدّ العرض. اطلب محتوى أقصر أو نطاقًا أضيق.</string>
     <string name="live_workspace_reason_no_approval">لم يُنفّذ الإجراء لأن الموافقة لم تُمنح.</string>
@@ -44,6 +44,6 @@
     <string name="live_workspace_reason_unknown">تحقّق من النتيجة الفعلية قبل إعادة المحاولة.</string>
     <string name="live_workspace_photos_move">نقل الصور</string>
     <string name="live_workspace_photo_destination">أُعيد التحقق من موضع الصور في الوجهة، لا من النسخ أو الحذف.</string>
-    <string name="live_workspace_photo_counts">نُقلت: %1$d · موجودة أصلًا: %2$d · غير مؤكدة: %3$d</string>
+    <string name="live_workspace_photo_counts">نُقلت: %1$s · موجودة أصلًا: %2$s · غير مؤكدة: %3$s</string>
     <string name="live_workspace_hide">إخفاء</string>
 </resources>

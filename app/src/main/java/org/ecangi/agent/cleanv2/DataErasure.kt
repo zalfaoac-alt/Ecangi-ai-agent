@@ -56,6 +56,7 @@ internal object DataErasure {
     private suspend fun chats(context: Context) {
         val binned = ChatHistoryManager.loadSessions(context).mapNotNull { if (it.trashed) it else ChatHistoryManager.setTrashed(context, it, true) }
         ChatDeletion.forGood(context, binned)
+        check(ChatDrafts(context).clear()) { "unsent words are still on the phone" }
     }
 
     private fun facts(context: Context) = DeepMemory.facts(context).run {

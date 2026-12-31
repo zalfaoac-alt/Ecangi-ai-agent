@@ -2,7 +2,7 @@
 <resources>
     <string name="label_general_answer">Réponse générale — non vérifiée par des sources</string>
     <string name="label_not_verified">Non vérifié</string>
-    <string name="source_coverage">%1$d affirmations factuelles sur %2$d appuyées par des sources</string>
+    <string name="source_coverage">%1$s affirmations factuelles sur %2$s appuyées par des sources</string>
     <string name="label_verification_unavailable">Détails de vérification indisponibles — considérez cette réponse comme non vérifiée</string>
     <string name="table_scroll_hint">Faites glisser le tableau sur le côté pour voir toutes les colonnes</string>
     <string name="label_derived">d\'après les sources ci-dessus</string>
@@ -22,8 +22,8 @@
     <string name="transfer_restored">Restauration vérifiée.</string>
     <string name="transfer_passphrase_failed">La phrase secrète est peut-être incorrecte ou le fichier chiffré a été altéré. Vérifiez-la et essayez le fichier original.</string>
     <string name="transfer_file_invalid">Ce fichier est endommagé ou ne correspond pas à un export chiffré Eagle compatible.</string>
-    <string name="transfer_size_exceeded">L’export fait %1$,d octets. La limite est de 32 Mio (33 554 432 octets). Aucune donnée de transfert n’a été écrite.</string>
-    <string name="transfer_size_read_limit">Les données font au moins %1$,d octets, au-delà de la limite sûre de 32 Mio pour le transfert chiffré.</string>
+    <string name="transfer_size_exceeded">L’export fait %1$s octets. La limite est de 32 Mio (33 554 432 octets). Aucune donnée de transfert n’a été écrite.</string>
+    <string name="transfer_size_read_limit">Les données font au moins %1$s octets, au-delà de la limite sûre de 32 Mio pour le transfert chiffré.</string>
     <string name="transfer_restore_pending">Une restauration est inachevée. Ouvrez le même fichier de sauvegarde pour la reprendre avant un autre transfert.</string>
     <string name="transfer_memory_unreadable">Eagle n’a pas pu lire toutes les données de mémoire nécessaires à cette opération.</string>
     <string name="transfer_file_unreadable">Impossible de lire le fichier. Vérifiez sa disponibilité ou sélectionnez-le de nouveau.</string>
@@ -42,8 +42,8 @@
     <string name="promises_scan">Analyser les e-mails</string>
     <string name="promises_scan_older">Analyser les e-mails plus anciens</string>
     <string name="promises_scan_scope">Chaque analyse vérifie jusqu’à 20 messages envoyés et 20 messages reçus, y compris les messages archivés.</string>
-    <string name="promises_scan_done">Analyse de ce lot terminée. Nouvelles suggestions : %1$d.</string>
-    <string name="promises_scan_partial">Analyse partielle : certains messages ou résultats restent à vérifier. Nouvelles suggestions : %1$d.</string>
+    <string name="promises_scan_done">Analyse de ce lot terminée. Nouvelles suggestions : %1$s.</string>
+    <string name="promises_scan_partial">Analyse partielle : certains messages ou résultats restent à vérifier. Nouvelles suggestions : %1$s.</string>
     <string name="promises_scan_failed">Impossible de terminer l’analyse de Gmail.</string>
     <string name="promises_scan_stopped">Analyse de Gmail arrêtée.</string>
     <string name="promises_module_unavailable">Module requis indisponible. Vérifiez les modules dans les réglages d’Eagle.</string>
@@ -193,10 +193,10 @@
     <string name="dynamic_provider_enable">Réactiver la configuration</string>
     <string name="dynamic_provider_disable">Désactiver le fournisseur</string>
     <string name="dynamic_provider_remove_confirm">Supprimer ce fournisseur et sa clé enregistrée ?</string>
-    <string name="dynamic_provider_health">Latence observée : %1$s ms · échecs : %2$d</string>
+    <string name="dynamic_provider_health">Latence observée : %1$s ms · échecs : %2$s</string>
     <string name="dynamic_provider_retry_at">Prochain contrôle admissible : %1$s (Beyrouth)</string>
     <string name="dynamic_provider_suspended">Suspendu ; modifier et qualifier à nouveau</string>
     <string name="dynamic_provider_spend">Dépenses enregistrées aujourd’hui : %1$s · ce mois : %2$s</string>
     <string name="dynamic_provider_spend_unknown">Le coût de certaines requêtes reste non vérifié ; le total peut être incomplet.</string>
-    <string name="dynamic_provider_quota">Requêtes gratuites déclarées : %1$d/%2$d (vérifié %3$s)</string>
+    <string name="dynamic_provider_quota">Requêtes gratuites déclarées : %1$s/%2$s (vérifié %3$s)</string>
 </resources>

@@ -80,6 +80,7 @@ object ActionGate {
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */
     fun categoryOf(tool: String): Category? = CATEGORY[tool]
+    fun knows(tool: String): Boolean = tool in CATEGORY
     internal val tools: Set<String> get() = CATEGORY.keys
 
     /** Pure: may this tool call run now? */

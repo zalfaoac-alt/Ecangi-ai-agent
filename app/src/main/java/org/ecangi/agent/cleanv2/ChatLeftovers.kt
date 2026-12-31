@@ -125,7 +125,7 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
             val chats = ChatHistoryManager.loadSessions(context)
             if (ChatHistoryManager.unreadable) return@synchronized
             rests.startAgain({ prefs(context).edit().putString(ASIDE, it).commit() }) { sweep(context, chats) }
-            rests.settle(chats.mapTo(HashSet()) { it.id }) { forget(context, it) }
+            rests.settle(chats.mapTo(HashSet()) { it.id }) { forget(context, it) && ChatDrafts(context).keep(it.chat, "") }
         }
     }
 }

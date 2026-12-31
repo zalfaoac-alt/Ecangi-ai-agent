@@ -32,8 +32,9 @@ private object DockStyle {
     const val CORNER = 16
     const val ELEVATION = 8
     const val ANSWER_MAX = 160
-    const val BUTTON = 40
-    const val GAP = 6
+    /** What a finger finds, and how much of it the drawn circle leaves free on each side. */
+    const val BUTTON = 48
+    const val INSET = 4
     const val SMALL_TEXT = 12f
     const val TEXT = 15f
     const val BUTTON_TEXT = 14f
@@ -65,8 +66,12 @@ internal fun buildDockViews(context: Context, lang: String, actions: DockActions
         addView(dockRound(context, "🎤", DockStyle.GRAY) { actions.mic() }.also {
             it.contentDescription = VoiceText.text(VoiceText.Key.MIC, lang)
         })
-        addView(dockRound(context, "➤", DockStyle.BLUE) { actions.send() })
-        addView(dockRound(context, "■", DockStyle.RED) { actions.stop() })
+        addView(dockRound(context, "➤", DockStyle.BLUE) { actions.send() }.also {
+            it.contentDescription = EagleDockText.text(EagleDockText.Key.SEND_DESC, lang)
+        })
+        addView(dockRound(context, "■", DockStyle.RED) { actions.stop() }.also {
+            it.contentDescription = EagleDockText.text(EagleDockText.Key.STOP_DESC, lang)
+        })
         addView(dockRound(context, "✕", DockStyle.GRAY) { actions.close() }.also {
             it.contentDescription = EagleDockText.text(EagleDockText.Key.CLOSE_DESC, lang)
         })
@@ -127,7 +132,8 @@ private fun dockRound(context: Context, symbol: String, color: String, onClick: 
     TextView(context).apply {
     text = symbol; textSize = DockStyle.SYMBOL_TEXT; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
     val size = px(context, DockStyle.BUTTON)
-    layoutParams = LinearLayout.LayoutParams(size, size).also { it.marginStart = px(context, DockStyle.GAP) }
-    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(color)) }
+    layoutParams = LinearLayout.LayoutParams(size, size)
+    val circle = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(color)) }
+    background = android.graphics.drawable.InsetDrawable(circle, px(context, DockStyle.INSET))
     setOnClickListener { onClick() }
 }

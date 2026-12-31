@@ -44,7 +44,7 @@
     <string name="independence_discover">Découvrir les modèles (connexion en lecture seule)</string>
     <string name="independence_catalog_ready">Liste reçue ; inférence et capacités non encore vérifiées.</string>
     <string name="independence_catalog_failed">Catalogue indisponible. Saisissez manuellement un identifiant connu.</string>
-    <string name="independence_choose">Choisir le modèle (%1$d sur %2$d ; saisir pour filtrer)</string>
+    <string name="independence_choose">Choisir le modèle (%1$s sur %2$s ; saisir pour filtrer)</string>
     <string name="independence_model_metadata">Contexte déclaré : %1$s · outils : %2$s · entrée/sortie USD par million : %3$s / %4$s (? = inconnu)</string>
     <string name="independence_saved_model">Configuration enregistrée : %1$s · %2$s · %3$s</string>
     <string name="independence_primary_dynamic">choisi par tâche</string>

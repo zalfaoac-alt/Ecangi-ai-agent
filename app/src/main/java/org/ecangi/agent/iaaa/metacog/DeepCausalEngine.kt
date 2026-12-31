@@ -121,8 +121,14 @@ internal class ModelCausalReader(private val provider: LLMProvider, private val 
 internal class ModelDeepPath(private val provider: LLMProvider, private val family: String,
                              private val context: ReasonContext = ReasonContext.EMPTY) : DeepPath {
     override suspend fun answer(question: String): String? = ModelPaths.parse(
-        provider.ask(messages("Reason carefully, then answer yes/no. " + ModelPaths.FORM, question, context),
+        provider.ask(messages(YES_NO + ModelPaths.FORM, question, context),
             JSONArray(), "none").completedPathText(), family)?.answer
+
+    internal companion object {
+        /** The comparison with the calculated answer reads English only, also when he asked in Arabic or French. */
+        const val YES_NO = "Reason carefully, then answer yes or no. Whatever the language of the question, the answer " +
+            "field below must be exactly the English word yes or the English word no. "
+    }
 }
 
 private fun messages(instruction: String, question: String, context: ReasonContext): JSONArray =

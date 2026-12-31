@@ -84,7 +84,7 @@ class ChatTurnTest {
     @Test fun legacyArrayKeepsExistingPath() {
         val r = reply("[{broken-json]")
         assertNull(r.cited)
-        assertTrue(r.message.content.contains("json_parse_failed"))
+        assertTrue(r.message.content.contains("cannot be read") && !r.message.content.contains("json"))
     }
 
     @Test fun oldFormatCheckedAnswerCanNeverReappearWithoutItsLabels() {
@@ -99,7 +99,7 @@ class ChatTurnTest {
     @Test fun truncationMarkerKeepsExistingRejection() {
         val r = reply(AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
         assertNull(r.cited)
-        assertTrue(r.message.content.contains("response_truncated"))
+        assertTrue(r.message.content.contains("cut short") && !r.message.content.contains("_"))
     }
 
     @Test fun brokenEnvelopePreservesRawAndShowsUnverified() {

@@ -79,7 +79,7 @@ object ImprovementProposals {
         appendLine("Suggested change: ${p.suggestion}")
         appendLine("Risk: ${p.risk}")
         if (p.touchesSafety) appendLine("WARNING: touches approval or Stop rules; needs a dedicated review.")
-        append("Rules: work on phase8/work only; tests only grow; CI and the exam decide; promotion only with the owner's approval.")
+        append("Rules: work on a new branch from the approved version only; tests only grow; CI and the exam decide; promotion only with the owner's approval.")
     }
 
     /** The owner's decisions, kept on the phone. */

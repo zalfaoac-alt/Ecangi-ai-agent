@@ -55,6 +55,13 @@ internal class ChatDrafts(
         return true
     }
 
+    /** Everything he typed and did not send, in every chat; false when it could not be taken off the phone. */
+    fun clear(): Boolean = synchronized(sharedLock) {
+        pending.clear()
+        runCatching { load() }   // prepares the phone's key; what cannot be read is cleared all the same
+        runCatching { save("{}") }.isSuccess && recover()
+    }
+
     fun of(chat: String): String = synchronized(sharedLock) {
         recover()
         drafts[chat].orEmpty()

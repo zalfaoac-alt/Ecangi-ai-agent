@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.whatsapp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.cleanv2.SessionToolApproval
+import org.ecangi.agent.cleanv2.components.ownerWords
 import org.ecangi.agent.iaaa.FileWriteProof
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeToolCall
@@ -34,7 +35,7 @@ internal object WhatsAppActions {
                 val account = arguments.optString("businessNumberId").takeIf(String::isNotBlank)
                 val destination = listOfNotNull(target, origin, account, "+${arguments.getString("recipient")}")
                 PendingPreview(destination.joinToString(" / "), arguments.getString("text"))
-            } else PendingPreview(target, arguments.toString(2))
+            } else PendingPreview(target, ownerWords(arguments))
         }
     }
 

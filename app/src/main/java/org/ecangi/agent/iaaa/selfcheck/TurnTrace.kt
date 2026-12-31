@@ -113,7 +113,7 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         internal const val OTEL_GENAI_REVISION = "203e363943bd35b0f1d32cc9ba8bc17bb64b181d"
         internal fun reportVersion(raw: String): String =
             raw.takeIf { VERSION.matches(it) || EAGLE_VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
-        internal fun reportTool(raw: String): String = raw.takeIf(TOOLS::contains) ?: "UNKNOWN_TOOL"
+        internal fun reportTool(raw: String): String = raw.takeIf { it in TOOLS || org.ecangi.agent.iaaa.governance.ActionGate.knows(it) } ?: "UNKNOWN_TOOL"
         internal fun reportError(raw: String): String? = if (raw.isEmpty()) null else raw.takeIf(ERRORS::contains) ?: "UNKNOWN_ERROR"
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")

@@ -273,7 +273,7 @@ object ChatTurn {
             is ChatAnswerAssembler.Outcome.Legacy -> {
                 val examined = sourceFlow.verifyClaims(outcome.raw, sources, ensureRunning)
                 // Legacy lines live only in screen memory; the marker shows "verification details unavailable" after a rebuild.
-                Reply(ChatMessage("assistant", examined.displayText,
+                Reply(ChatMessage("assistant", if (examined.lines != null) examined.displayText else ChatInternalText.notShown(examined.displayText, ToolLimitEnding.languageOf(question)),
                     verification = if (examined.lines != null) LEGACY_VERIFICATION else null), examined.lines, null)
             }
             is ChatAnswerAssembler.Outcome.Verified ->

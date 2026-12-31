@@ -547,7 +547,7 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 نسخة (CC)	Copy (CC)	Copie (CC)
 نسخة مخفية (BCC)	Hidden copy (BCC)	Copie cachée (CCI)
 المحادثة	Conversation	Conversation
-لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.	Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.	Composio n'a pas confirmé une session sûre. Vérifiez si Eagle a une mise à jour avant de redemander la connexion.
+لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيجل ثم اطلب الربط مجدداً.	Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.	Composio n'a pas confirmé une session sûre. Vérifiez si Eagle a une mise à jour avant de redemander la connexion.
 تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.	Composio settings changed while preparing the link. Request it again if needed.	Les réglages Composio ont changé pendant la préparation du lien. Redemandez-le si besoin.
 راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.	Check your Composio key in Settings; authentication failed.	Vérifiez la clé Composio dans les réglages ; elle n'a pas été acceptée.
 تعذّر الاتصال بخدمة Composio. تحقّق من الإنترنت ثم اطلب الربط مجدداً.	Could not reach Composio. Check your internet connection before asking to connect again.	Composio est injoignable. Vérifiez votre connexion avant de redemander.
@@ -569,7 +569,7 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 تعذّر حفظ تفعيل الخدمة. الخدمة لا تزال متوقفة؛ حاول مجدداً.	Turning the service on could not be saved. It is still stopped; try again.	L'activation n'a pas pu être enregistrée. Le service reste arrêté ; réessayez.
 ✅ الخدمة شغّالة أصلاً.	✅ The service is already on.	✅ Le service est déjà activé.
 تعذّر الرد (%s)	Could not answer (%s)	Réponse impossible (%s)
-تعذّر تنفيذ المهمة: 	Could not run the task: 	Tâche impossible : 
+تعذّر تنفيذ المهمة.	Could not run the task.	Tâche impossible à exécuter.
 لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.	The task did not run today because Eagle is stopped. To resume, write “enable the service” to it or long-press ▶.	La tâche n'a pas été exécutée aujourd'hui, car Eagle est arrêté. Pour reprendre, écrivez-lui « réactive le service » ou appuyez longuement sur ▶.
 متأخر	late	en retard
 اليوم	today	aujourd'hui
@@ -590,7 +590,7 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 (تمّ جزئياً فقط: %s)	(only partly done: %s)	(fait en partie seulement : %s)
 (انقطع أثناء التنفيذ: تحقّق إن حصل)	(cut off while running: check whether it happened)	(interrompu en cours : vérifiez si cela a eu lieu)
 مصدر هذه الكلمات غير معروف هنا	Where these words came from is unknown here	L'origine de ces mots est inconnue ici
-كتبه نموذج إيغل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.	Written by Eagle's model, not by you. This compares words only; it is not a privacy check.	Écrit par le modèle d'Eagle, pas par vous. Simple comparaison de mots, pas un contrôle de confidentialité.
+كتبه نموذج إيجل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.	Written by Eagle's model, not by you. This compares words only; it is not a privacy check.	Écrit par le modèle d'Eagle, pas par vous. Simple comparaison de mots, pas un contrôle de confidentialité.
 كل الكلمات الطويلة من رسائلك.	Every longer word is in your own messages.	Tous les mots longs viennent de vos messages.
 كلمات ليست من رسائلك (%s): %s	Words not from your messages (%s): %s	Mots absents de vos messages (%s) : %s
 أداة تفشل باستمرار: %s	A tool that keeps failing: %s	Un outil qui échoue sans cesse : %s
@@ -892,7 +892,7 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 لا توجد نتائج محفوظة.	No saved results.	Aucun résultat enregistré.
 تعذّر فتحه الآن	It cannot be opened now	Impossible de l’ouvrir pour le moment
 هذا التذكير لم يعد موجوداً.	This reminder no longer exists.	Ce rappel n’existe plus.
-رادار إيغل	Eagle radar	Radar Eagle
+رادار إيجل	Eagle radar	Radar Eagle
 فرص جديدة للمراجعة	New opportunities to review	Nouvelles opportunités à examiner
 يستخدم إحدى أدواته…	Using one of its tools…	Utilise un de ses outils…
 يبحث في الإنترنت…	Searching the web…	Recherche sur Internet…
@@ -1424,3 +1424,143 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 انتهى البحث بنتيجة جزئية	Research ended with partial results	Recherche terminée avec des résultats partiels
 توقفت لأن Eagle موقوف. شغّل الخدمة ثم اضغط «استئناف».	Stopped because Eagle is stopped. Turn the service on, then press “Resume”.	Arrêtée car Eagle est arrêté. Activez le service, puis appuyez sur « Reprendre ».
 لم أرسل السؤال: سجل الاستهلاك على هاتفك لا يُفتح الآن. أعد المحاولة، وإن تكرر ذلك فافتح صفحة الذاكرة واختر الاسترجاع من نسخة أو البدء من جديد.	I did not send the question: the usage record on your phone cannot be opened now. Try again; if it happens again, open the memory page and choose to restore from a backup or start afresh.	Je n’ai pas envoyé la question : le relevé d’utilisation de votre téléphone ne s’ouvre pas. Réessayez ; si cela se répète, ouvrez la page Mémoire et choisissez de restaurer une copie ou de recommencer.
+بقي %s حرف	%s more characters	encore %s caractères
+ما يُرسَل:	What is sent:	Ce qui est envoyé :
+المدخلات غير صالحة: لن يُرسل شيء.	The input is not valid: nothing will be sent.	Les données ne sont pas valides : rien ne sera envoyé.
+لا شيء بهذا الاسم في الذاكرة، فلن يُحذف شيء.	Nothing with this name in memory, so nothing will be deleted.	Rien à ce nom dans la mémoire : rien ne sera supprimé.
+العدد: %s	Count: %s	Nombre : %s
+الخادم %s ليس في قائمة إيجل.	The server %s is not in Eagle's list.	Le serveur %s n’est pas dans la liste d’Eagle.
+الأداة: %s	Tool: %s	Outil : %s
+الخادم: %s	Server: %s	Serveur : %s
+عنوانه: %s	Its address: %s	Son adresse : %s
+أنت أضفت هذا العنوان.	You added this address.	Vous avez ajouté cette adresse.
+العنوان من قائمة إيجل.	The address is from Eagle's list.	L’adresse vient de la liste d’Eagle.
+العنوان من السجل العام للخوادم.	The address is from the public registry of servers.	L’adresse vient du registre public des serveurs.
+العنوان اقترحه النموذج.	The model suggested this address.	Le modèle a proposé cette adresse.
+يقول الخادم إنها تقرأ فقط ولا تغيّر شيئاً.	The server says it only reads and changes nothing.	Le serveur dit qu’il lit seulement et ne change rien.
+يقول الخادم إنها قد تغيّر شيئاً.	The server says it may change something.	Le serveur dit qu’il peut changer quelque chose.
+لا يقول الخادم إن كانت تغيّر شيئاً.	The server does not say whether it changes anything.	Le serveur ne dit pas s’il change quelque chose.
+استعمالها مجاني.	Using it is free.	Son usage est gratuit.
+كلفتها غير معروفة.	What it costs is not known.	Son coût est inconnu.
+قد تكلّفك مالاً.	It may cost you money.	Il peut vous coûter de l’argent.
+يطلب الخادم بطاقة دفع.	The server asks for a payment card.	Le serveur demande une carte de paiement.
+لم يثبت أنها تقرأ فقط.	It is not proved that it only reads.	Il n’est pas prouvé qu’il lit seulement.
+تقرأ معلومات مالية.	It reads financial information.	Il lit des informations financières.
+لم تؤكّد أنت أن الخادم مجاني.	You have not confirmed that the server is free.	Vous n’avez pas confirmé que le serveur est gratuit.
+لم تنجح بعد في اختبار جوابه معروف.	It has not yet passed a test whose answer is known.	Il n’a pas encore réussi un test dont la réponse est connue.
+تغيّرت الأداة منذ آخر اختبار.	The tool changed since its last test.	L’outil a changé depuis son dernier test.
+مضى على آخر اختبار أكثر من أسبوع.	Its last test is more than a week old.	Son dernier test date de plus d’une semaine.
+تاريخ آخر اختبار غير صحيح.	The date of its last test is not right.	La date de son dernier test n’est pas correcte.
+فشل آخر فحص للخادم.	The last check of the server failed.	La dernière vérification du serveur a échoué.
+لم تسمح للخادم بالقراءة من دون سؤالك.	You have not allowed the server to read without asking you.	Vous n’avez pas autorisé le serveur à lire sans vous demander.
+صاحب الخادم غير معروف لإيجل.	Eagle does not know who runs the server.	Eagle ne sait pas qui gère le serveur.
+تحتاج إلى موافقتك في كل مرة.	It needs your approval each time.	Il faut votre accord à chaque fois.
+وُوفِق عليها بطلبك.	You approved it.	Vous l’avez approuvée.
+رُفضت بطلبك.	You refused it.	Vous l’avez refusée.
+توقفت مؤقتاً بطلبك.	You paused it.	Vous l’avez mise en pause.
+استؤنفت بطلبك.	You resumed it.	Vous l’avez reprise.
+أُلغيت بطلبك.	You cancelled it.	Vous l’avez annulée.
+أُلغيت لأن مهمة قبلها لم تكتمل.	Cancelled because a task before it was not completed.	Annulée car une tâche précédente n’a pas été terminée.
+عاد ما كانت تنتظره.	What it was waiting for is back.	Ce qu’elle attendait est revenu.
+الملف المرفق: %s (%s)	Attached file: %s (%s)	Fichier joint : %s (%s)
+يُرسَل مباشرة عبر Gmail.	It is sent directly through Gmail.	Il est envoyé directement par Gmail.
+يُرفَع إلى Composio قبل الإرسال.	It is uploaded to Composio before it is sent.	Il est déposé chez Composio avant l’envoi.
+يُحفظ ملفاً جديداً في التنزيلات، ولا يحل محل ملف عندك.	It is saved as a new file in Downloads and never replaces a file of yours.	Il est enregistré comme nouveau fichier dans Téléchargements et ne remplace aucun de vos fichiers.
+الرسائل	Messages	Messages
+الاتجاه	Direction	Sens
+حالة الإرسال	Delivery	Envoi
+النص مختصر	Text shortened	Texte raccourci
+جزء من المحادثة فقط	Only part of the chat	Une partie de la discussion seulement
+كيف تريد الرد	How you want the reply	Style de réponse voulu
+المشروع	Project	Projet
+ما يُكتب فيه	What is written in it	Ce qui y est écrit
+الخدمة	Service	Service
+المهمة التي تُستأنف	Task to go on with	Tâche à reprendre
+حدك الشهري بالدولار	Your monthly limit in dollars	Votre limite mensuelle en dollars
+المصروف هذا الشهر بالدولار، تقديراً	Spent this month in dollars, estimated	Dépensé ce mois-ci en dollars, estimation
+رقم الخطوة	Step number	Numéro de l’étape
+رقم الجزء	Part number	Numéro de la partie
+عدد الأجزاء	Number of parts	Nombre de parties
+نص الخطوة	Step text	Texte de l’étape
+رسالة وصلتك	received	reçu
+رسالة منك	sent by you	envoyé par vous
+لم تضع حداً شهرياً	you set no monthly limit	vous n’avez fixé aucune limite mensuelle
+أوقف Eagle الآن	Stop Eagle now	Arrêter Eagle maintenant
+افتح لوحة Eagle أو أغلقها	Open or close Eagle's panel	Ouvrir ou fermer le panneau d’Eagle
+تقدير من عدد الكلمات بأسعار DeepSeek المنشورة	estimate from token counts at DeepSeek's published prices	estimation d’après le nombre de tokens aux prix publiés de DeepSeek
+تقدير من عدد الكلمات بالأسعار التي أدخلتها	estimate from token counts at the prices you entered	estimation d’après le nombre de tokens aux prix que vous avez saisis
+يشمل كل استعمال إيجل لخدمة %s أثناء الليل، ولا يشمل بحث الويب والخدمات الأخرى	It covers all Eagle use of %s during the night; web search and other providers not included	Elle couvre tout usage de %s par Eagle pendant la nuit, sans la recherche web ni les autres services
+غير معروفة (لا تتوفر بيانات الكلفة)	unknown (no cost data)	inconnu (pas de données de coût)
+ما فعله إيجل في الليل: من %s إلى %s	What Eagle did in the night: %s to %s	Ce qu’Eagle a fait la nuit : de %s à %s
+سبب التوقف: %s	Why it ended: %s	Raison de l’arrêt : %s
+الخطوات المنفّذة: %s. كلفة %s: %s	Steps run: %s. Estimated %s cost: %s	Étapes exécutées : %s. Coût estimé de %s : %s
+لم يبقَ عمل ممكن هذه الليلة.	No more work it could do tonight.	Plus rien à faire cette nuit.
+تعذّر بدء العمل الباقي.	The remaining work could not be started.	Le travail restant n’a pas pu commencer.
+انتهى وقت عمل الليل عند %s.	The night hours closed at %s.	Les heures de nuit se sont terminées à %s.
+بلغ حد الأمان، وهو %s خطوة في الليلة.	It reached the safety limit of %s steps a night.	Limite de sécurité atteinte : %s étapes par nuit.
+بلغت ميزانية %s حدها.	Your %s budget was reached.	Votre budget %s est atteint.
+أنت ضغطت «إيقاف».	You pressed Stop.	Vous avez appuyé sur Arrêter.
+أُطفئ عمل الليل.	Overnight work was switched off.	Le travail de nuit a été désactivé.
+كانت البطارية منخفضة.	The battery was low.	La batterie était faible.
+لم يحن وقت عمل الليل بعد.	The night hours had not begun yet.	Les heures de nuit n’avaient pas commencé.
+كان ينتظر وقت السعر الأرخص.	It was waiting for the cheaper hours.	Il attendait les heures moins chères.
+توقف لسبب لم يُعرف.	It stopped for a reason that is not known.	Il s’est arrêté pour une raison inconnue.
+حُذفت المهمة، فلا تفاصيل عنها.	Removed: the task is no longer saved.	Supprimée : la tâche n’est plus enregistrée.
+نتائج مثبتة بمصدر: %s.	Verified findings with sources: %s.	Résultats vérifiés avec sources : %s.
+اكتملت: %s.	Done: %s.	Terminée : %s.
+حُذف ما لا يدعمه مصدر: %s.	Unsupported dropped: %s.	Non étayés, écartés : %s.
+توقفت: %s.	Stopped: %s.	Arrêtée : %s.
+لم تنجح الخطوة %s من %s.	Step %s of %s failed.	L’étape %s sur %s a échoué.
+تحتاج إلى موافقتك من جديد.	It needs your approval again.	Il faut de nouveau votre accord.
+لم تُعَد المحاولة.	It was not retried.	Pas de nouvel essai.
+أُلغيت: %s.	Cancelled: %s.	Annulée : %s.
+لم تكتمل: %s.	Not finished: %s.	Pas terminée : %s.
+أُنجز %s من %s، ويُكمَل الليلة القادمة.	%s of %s steps done; it goes on next night.	%s étapes sur %s faites ; suite la nuit prochaine.
+تمت الاستعادة، وتأكد إيجل من النتيجة.	Restored, and Eagle checked the result.	Restauration terminée ; Eagle a vérifié le résultat.
+المعلومات: %s، المحادثات: %s، المشاريع: %s.	Facts: %s, conversations: %s, projects: %s.	Informations : %s, discussions : %s, projets : %s.
+جزء من ذاكرتك على الهاتف لا يُفتح الآن، فبقي كما هو. حين يُفتح اختر ملف النسخة نفسه من جديد.	A part of your memory on this phone does not open now, so it was left as it is. Once it opens, choose the same backup file again.	Une partie de votre mémoire sur ce téléphone ne s’ouvre pas pour l’instant ; elle est restée telle quelle. Quand elle s’ouvrira, choisissez de nouveau le même fichier.
+ما ليس في هذه النسخة بقي على هاتفك كما كان.	What is not in this backup stayed on your phone as it was.	Ce qui n’est pas dans cette sauvegarde est resté tel quel sur votre téléphone.
+لا يمكن استعمال هذه النسخة: كلمة السر خاطئة، أو الملف تالف أو ناقص.	This backup cannot be used: the password is wrong, or the file is damaged or incomplete.	Cette sauvegarde est inutilisable : mot de passe erroné, ou fichier abîmé ou incomplet.
+ضاع مفتاح الذاكرة على هذا الهاتف. ابدأ بالاسترجاع من صفحة حماية الذاكرة أولاً.	The memory key of this phone was lost. Start with the recovery on the memory protection page.	La clé de la mémoire de ce téléphone est perdue. Commencez par la récupération sur la page de protection.
+مفتاح الذاكرة لا يُفتح الآن. افتح قفل الهاتف ثم أعد المحاولة.	The memory key does not open now. Unlock the phone and try again.	La clé de la mémoire ne s’ouvre pas. Déverrouillez le téléphone et réessayez.
+لم يُحذف شيء مما عندك ولم يتكرر.	Nothing you have was removed or duplicated.	Rien de ce que vous avez n’a été supprimé ni dupliqué.
+لم يطابق ما كُتب ما في النسخة، فلم تُحسب الاستعادة تامة.	What was written does not match the backup, so the restore does not count as complete.	Ce qui a été écrit ne correspond pas à la sauvegarde : la restauration n’est pas comptée comme terminée.
+لم تُحسب الاستعادة تامة.	The restore does not count as complete.	La restauration n’est pas comptée comme terminée.
+نسخة قديمة تختلف عن الذاكرة الحالية	an old copy that differs from the memory in use	ancienne copie différente de la mémoire actuelle
+لم يمكن فتحه	it could not be opened	impossible à ouvrir
+دُمج في الذاكرة دون استبدال شيء.	Merged into the memory; nothing was replaced.	Fusionné dans la mémoire, sans rien remplacer.
+لم يُدمج، وبقي محفوظاً جانباً.	Not merged; it is still kept aside.	Non fusionné ; il reste conservé à part.
+لم يُحذف. أعد المحاولة.	Not deleted. Try again.	Non supprimé. Réessayez.
+السؤال فارغ	the question is empty	la question est vide
+السؤال أطول من المسموح	the question is too long	la question est trop longue
+بلغت الأسئلة حدّها لهذه الساعة	the questions reached their limit for this hour	la limite de questions pour cette heure est atteinte
+أُوقف إيجل	Eagle was stopped	Eagle a été arrêté
+تعذّر حفظ عدد الأسئلة على الهاتف	the number of questions could not be saved on the phone	le nombre de questions n’a pas pu être enregistré
+بلغت الميزانية التي حددتها	your budget was reached	votre budget est atteint
+لا مفتاح له في الإعدادات	it has no key in Settings	aucune clé dans les Réglages
+تعذّر الاتصال به	it could not be reached	injoignable
+لم يجب في الوقت المسموح	it did not answer in time	pas de réponse à temps
+جاء جوابه فارغاً	its answer was empty	réponse vide
+رصيده انتهى	its credit has run out	son crédit est épuisé
+رفض المفتاح	it refused the key	clé refusée
+بلغ حد الاستعمال، حاول لاحقاً	it reached its usage limit, try later	limite d’utilisation atteinte, réessayez plus tard
+خدمته لا تعمل الآن	its service is not working now	son service ne fonctionne pas pour l’instant
+سبب غير معروف	unknown reason	raison inconnue
+أجاب نموذج واحد فقط، فلا مقارنة	only one model answered, so there is nothing to compare	un seul modèle a répondu, rien à comparer
+لم يجب أحد	none answered	aucune réponse
+الأرقام مختلفة	the numbers differ	les chiffres diffèrent
+وحدات القياس مختلفة	the units differ	les unités diffèrent
+لم أجد فرقاً في الأرقام	no difference found in the numbers	aucune différence trouvée dans les chiffres
+لم أجد فرقاً في الأرقام، لكن بعض الأجوبة مقتطع	no difference found in the numbers, but some answers were cut	aucune différence trouvée dans les chiffres, mais des réponses sont coupées
+رقم تُقرأ فاصلته بمعنيين	a number whose separator can be read in two ways	un nombre dont le séparateur se lit de deux façons
+ما زاد على 40 رقماً	the numbers after the first 40	les nombres au-delà des 40 premiers
+الجزء المقتطع من الأجوبة	the part of the answers that was cut	la partie coupée des réponses
+الأرقام المكتوبة بالكلمات والكسور والتواريخ	numbers written in words, fractions and dates	nombres en lettres, fractions et dates
+رقم ذُكر في جواب دون وحدته	a number given without its unit in one answer	un nombre donné sans son unité dans une réponse
+لم يُضف الخادم: %s	The server was not added: %s	Le serveur n’a pas été ajouté : %s
+أُضيف الخادم وفُحص.	The server was added and checked.	Le serveur a été ajouté et vérifié.
+أُضيف الخادم، ولم ينجح فحصه: %s	The server was added, but its check did not succeed: %s	Le serveur a été ajouté, mais sa vérification a échoué : %s
+لم يُرسل أو رُفض: %s	Not sent, or refused: %s	Non envoyé ou refusé : %s
+تعذّرت قراءة قائمة الخوادم. أعد فتح الصفحة.	The list of servers could not be read. Open the page again.	La liste des serveurs n’a pas pu être lue. Rouvrez la page.
+تعذّر إنشاء المهمة. لم يُحفظ شيء، وما كتبته باقٍ. أعد المحاولة.	The task could not be created. Nothing was saved, and what you wrote is still there. Try again.	La tâche n’a pas pu être créée. Rien n’a été enregistré et votre texte est resté. Réessayez.
+تعذّر تنفيذ الطلب. راجع حالة المهمة ثم أعد المحاولة.	The request could not be carried out. Look at the task’s state, then try again.	La demande n’a pas pu être exécutée. Vérifiez l’état de la tâche, puis réessayez.

@@ -115,4 +115,13 @@ class ChatDraftsTest {
         assertEquals("second draft", recovered.of("old-b"))
         assertEquals("new draft", recovered.of("new-c"))
     }
+
+    /** "Delete all chats" left what he had typed and not sent on the phone. */
+    @Test fun clearingLeavesNoUnsentWordInAnyChat() {
+        val screen = open().apply { keep("a", "secret plan"); keep("never-sent", "other") }
+        assertTrue(open().clear())
+        assertFalse(disk.orEmpty().contains("secret"))
+        assertEquals("", screen.of("a"))
+        assertFalse(ChatDrafts({ disk }, { error("full") }).clear())
+    }
 }

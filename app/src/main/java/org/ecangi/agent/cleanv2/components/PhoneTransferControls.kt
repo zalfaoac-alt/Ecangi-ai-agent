@@ -125,7 +125,7 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
             if (!restore) OutlinedTextField(repeat, { repeat = it }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.transfer_repeat)) })
             if (status == R.string.transfer_size_exceeded || status == R.string.transfer_size_read_limit) {
-                Text(stringResource(status, reportedBytes))
+                Text(stringResource(status, String.format(java.util.Locale.ROOT, "%,d", reportedBytes)))
             } else if (status != 0) Text(stringResource(status))
             if (transferShowsChecklist(status)) {
                 Text(stringResource(R.string.transfer_excluded_title))

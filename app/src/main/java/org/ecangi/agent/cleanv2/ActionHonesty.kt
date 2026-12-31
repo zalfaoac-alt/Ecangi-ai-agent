@@ -219,7 +219,7 @@ object ActionHonesty {
             .filterNot { it.opt("toolkit") == "gmail" }
         if (reads.isNotEmpty()) {
             val payloads = reads.mapNotNull { receipt -> receipt.optJSONObject("data")?.let { data ->
-                if (reads.size == 1) data.toString() else receipt.optString("toolkit") + ":\n" + data
+                (if (reads.size == 1) "" else receipt.optString("toolkit") + ":\n") + org.ecangi.agent.cleanv2.components.ownerWords(data)
             } }
             val display = (listOf(reply.message.content) + payloads).joinToString("\n")
             return reply.copy(message = reply.message.copy(content = display, verification = null,

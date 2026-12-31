@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.selfcheck
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -43,5 +44,10 @@ class TurnTraceTest {
         assertFalse(row.getBoolean("incident"))
         assertFalse(row.toString().contains("private"))
         assertEquals("normal", row.getString("purpose"))
+    }
+
+    @Test fun everyToolEagleHasIsNamedInTheReportAndNothingElseIs() {
+        org.ecangi.agent.iaaa.governance.ActionGate.tools.forEach { assertEquals(it, TurnTrace.reportTool(it)) }
+        assertEquals("UNKNOWN_TOOL", TurnTrace.reportTool("someone@example.com"))
     }
 }

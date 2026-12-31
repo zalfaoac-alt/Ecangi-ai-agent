@@ -8,7 +8,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.rememberMainScope
@@ -43,14 +42,15 @@ fun MissedRemindersDialog() {
     val scope = rememberMainScope()
     var entries by remember { mutableStateOf(emptyList<ScheduleStore.Entry>()) }
     var hidden by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entries = offMain { ScheduledWorker.missed(context) } }
+    LaunchedEffect(Unit) { entries = offMain { runCatching { ScheduledWorker.missed(context) }.getOrDefault(emptyList()) } }
     if (entries.isEmpty() || hidden) return
     AlertDialog(onDismissRequest = { hidden = true },   // kept: shown again next time
         title = { Text(tr("تذكيرات فاتتك")) },
         text = { Text(missedText(entries), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = {
             val seen = entries; entries = emptyList()
-            scope.launch(Dispatchers.IO) { ScheduledWorker.acknowledge(context, seen) }
+            // Not saved, it would only come back next time: shown again now, so that he is not told it is done.
+            scope.launch { if (offMain { runCatching { ScheduledWorker.acknowledge(context, seen) } }.isFailure) entries = seen }
         }) { Text(tr("اطّلعت عليها")) } },
         dismissButton = { TextButton(onClick = { hidden = true }) { Text(tr("لاحقاً")) } })
 }

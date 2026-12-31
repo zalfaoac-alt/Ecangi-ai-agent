@@ -41,4 +41,26 @@ class SituationTest {
         assertTrue(up.map { it.title } == listOf("Evening walk", "Meeting with Sami"))
         assertTrue(Situation.compose(now, up, emptyList()).contains("Meeting with Sami tomorrow 09:00"))
     }
+
+    /** Beirut is two or three hours ahead of UTC: a day-long event used to be told with a clock time, and a running one as tomorrow. */
+    @Test fun whatIsGoingOnAndWhatLastsAllDayIsSaidRightly() {
+        val zone = java.time.ZoneId.of("Asia/Beirut")
+        val at = java.time.ZonedDateTime.of(2026, 12, 11, 10, 0, 0, 0, zone)
+        fun ms(z: java.time.ZonedDateTime) = z.toInstant().toEpochMilli()
+        fun day(d: Int) = java.time.LocalDate.of(2026, 12, d).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val course = Situation.Event("Course", ms(at.minusHours(1)), "", ms(at.plusHours(1)))
+        val trip = Situation.Event("Trip", ms(at.minusDays(2)), "", ms(at.plusDays(1)))
+        val feast = Situation.Event("Feast", day(11), "", day(12), allDay = true)
+        val fair = Situation.Event("Fair", day(12), "", day(13), allDay = true)
+        val over = Situation.Event("Over", day(10), "", day(11), allDay = true)
+        val meeting = Situation.Event("Meeting", ms(at.plusHours(3)), "", ms(at.plusHours(4)))
+        fun note(vararg e: Situation.Event) = Situation.compose(at, Situation.next(e.toList(), at), emptyList())
+        assertTrue(note(course), "Course now, since 09:00" in note(course))
+        assertTrue(note(trip), "Trip now, since 2026-12-09" in note(trip))
+        assertTrue(note(feast), "Feast today, all day" in note(feast))
+        assertTrue(note(fair), "Fair tomorrow, all day" in note(fair))
+        assertFalse("yesterday's day is over", "Over" in note(over, meeting))
+        val full = note(feast, fair, feast.copy(title = "Third"), meeting)
+        assertTrue("day-long events never hide the meeting: $full", "Meeting today 13:00" in full)
+    }
 }

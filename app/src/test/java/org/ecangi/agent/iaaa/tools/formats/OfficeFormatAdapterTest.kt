@@ -78,4 +78,10 @@ class OfficeFormatAdapterTest {
         assertEquals(listOf("Item"), OfficeFormatAdapter.sheetRows(
             "<row><c t=\"inlineStr\"><is><t>Item</t></is></c></row><row><c><v>1", emptyList()))
     }
+
+    /** Word and Excel write signs as numbers too; an escaped sign is read once, never twice. */
+    @Test fun signsWrittenAsNumbersAreRead() {
+        assertEquals("L’été «é» 😀", OfficeFormatAdapter.unescape("L&#8217;&#xE9;t&#233; «&#233;» &#x1F600;"))
+        assertEquals("&lt;b> &nope; &#0;", OfficeFormatAdapter.unescape("&amp;lt;b&gt; &nope; &#0;"))
+    }
 }

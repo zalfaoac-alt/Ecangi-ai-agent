@@ -36,7 +36,7 @@ class ScheduledWorkerTest {
             lastRun = "2026-12-10T23:09", lastResult = "POST_NOTIFICATIONS_DENIED",
             missed = true, lastStatus = "not_shown")
         val line = ScheduledWorker.missedLine(e)
-        assertTrue(line.contains("23:09"))
+        assertTrue(line.contains("10/12/2026, 11:09 PM"))
         assertTrue(line.contains("POST_NOTIFICATIONS_DENIED"))
         assertTrue(ScheduledWorker.missedLine(e.copy(lastResult = "REMINDER_CHANNEL_DISABLED")).contains(
             "REMINDER_CHANNEL_DISABLED"))

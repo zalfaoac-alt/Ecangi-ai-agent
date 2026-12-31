@@ -52,6 +52,20 @@ class PictureDetailsTest {
         assertArrayEquals(plain, sent)
     }
 
+    /** Phones hang a short video or a second photo, with its own place and time, behind the picture. */
+    @Test fun aJpegLosesWhateverHangsBehindIt() {
+        val hidden = raw("MotionPhoto") + jpeg(part(0xE1, exif(1))) + raw("Beirut")
+        assertArrayEquals(jpg, PictureDetails.without(jpg + hidden))
+        assertArrayEquals(jpg, PictureDetails.without(jpeg(part(0xE1, exif(1))) + hidden))
+        fun marks(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+        // A filled zero, a restart mark and a second pass belong to the picture; only the last mark is its end.
+        val passes = marks(0xFF, 0xD8) + part(0xDA, raw("a")) + marks(1, 0xFF, 0, 0xFF, 0xD3, 2, 0xFF) +
+            part(0xDA, marks(0xFF, 0xD9)) + marks(3, 0xFF, 0xD9)
+        assertArrayEquals(passes, PictureDetails.without(passes + raw("tail")))
+        val cut = jpeg(part(0xE1, exif(1))).let { it.copyOf(it.size - 2) }
+        assertArrayEquals("cut short: the details still go", jpg.copyOf(jpg.size - 2), PictureDetails.without(cut))
+    }
+
     @Test fun aWebpLosesItsDetailsAndItsSizeIsRight() {
         fun part(kind: String, body: ByteArray) = raw(kind) + size(body.size, 4).reversedArray() + body +
             ByteArray(body.size % 2)

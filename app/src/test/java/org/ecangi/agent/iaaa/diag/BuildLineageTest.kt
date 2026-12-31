@@ -27,4 +27,10 @@ class BuildLineageTest {
         assertFalse(line.descendsFrom("v@cccccccccccc#9", listOf("old-build-without-sha"))) // origin unknown
         assertNull(BuildLineage.parse("no lineage here"))
     }
+
+    @Test fun aBuildOfTheLinesUsedTodayIsTrusted() {
+        assertTrue(BuildLineage.parse("ref=refs/heads/main\naaaaaaaaaaaa\n")!!.trusted)
+        assertTrue(BuildLineage.parse("ref=refs/heads/eagle-final-premerge\naaaaaaaaaaaa\n")!!.trusted)
+        assertFalse(BuildLineage.parse("ref=refs/heads/eagle-one-candidate\naaaaaaaaaaaa\n")!!.trusted)
+    }
 }

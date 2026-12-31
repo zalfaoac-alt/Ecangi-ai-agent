@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.mcp
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
@@ -130,5 +132,18 @@ class McpModuleTest {
         val r = run("mcp_act", JSONObject().put("server", id).put("tool", "write").put("contract",
             "wrong").put("arguments", JSONObject()))
         assertEquals("CONTRACT_CHANGED", r.getString("error_code"))
+    }
+
+    /** The search waits on a thread of its own, so his Stop is heard while the registry is still silent. */
+    @Test fun stopEndsTheSearchForServersAtOnce() = runBlocking {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val silent = McpModule(hub, store, McpRegistrySource({ entered.countDown(); Thread.sleep(20_000); "{}" }))
+        val tool = silent.tools.single { it.definition.name == "mcp_discover" }
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            tool.execute(JSONObject().put("query", "weather")) }
+        assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val from = System.nanoTime()
+        job.cancelAndJoin()
+        assertTrue((System.nanoTime() - from) / 1_000_000 < 5_000)
     }
 }

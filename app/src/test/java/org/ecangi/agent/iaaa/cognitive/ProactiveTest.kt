@@ -25,7 +25,7 @@ class ProactiveTest {
             action("Later", "2026-12-20"),
                 action("Tomorrow item", "2026-12-13")), emptyList(), 0)
         val lines = org.ecangi.agent.cleanv2.speaking("ar") { Proactive.brief(reminders, listOf(project), today) }
-        assertEquals(listOf("⏰ 10:00 — Meeting with Sami", "⏰ 07:30 — Walk"), lines.filter { it.startsWith("⏰") })
+        assertEquals(listOf("⏰ 7:30 AM — Walk", "⏰ 10:00 AM — Meeting with Sami"), lines.filter { it.startsWith("⏰") })
         assertTrue(lines.contains("📌 Eagle: Phone test (اليوم)"))
         assertTrue(lines.contains("📌 Eagle: Backup check (متأخر)"))
         assertTrue(lines.contains("📌 Eagle: Tomorrow item (غداً)"))

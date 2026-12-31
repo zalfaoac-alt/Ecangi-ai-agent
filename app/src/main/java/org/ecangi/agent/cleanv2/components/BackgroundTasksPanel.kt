@@ -119,7 +119,8 @@ fun BackgroundTaskInputs(
                 onInputChange("")
                 panelOpen = true
                 refresh()
-            } catch (e: Exception) { onError(tr("تعذّر إنشاء المهمة: %s", e.message ?: e.javaClass.simpleName)) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (_: Exception) { onError(tr("تعذّر إنشاء المهمة. لم يُحفظ شيء، وما كتبته باقٍ. أعد المحاولة.")) }
         }
     }
     Column {

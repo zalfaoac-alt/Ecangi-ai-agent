@@ -83,13 +83,13 @@ object ChatErrorText {
 
     private fun compatibleErrorText(e: Throwable, pick: (String, String, String) -> String): String? = when {
             e is org.ecangi.agent.iaaa.provider.CompatibleRefusal -> pick(
-                "رفض مزوّد النموذج الطلب أو الرد. هذا رفض من المزوّد وليس قيداً من إيغل.",
+                "رفض مزوّد النموذج الطلب أو الرد. هذا رفض من المزوّد وليس قيداً من إيجل.",
                 "The selected model provider refused the request or response. This is not an Eagle restriction.",
                 "Le fournisseur du modèle a refusé la demande ou la réponse. Ce n’est pas une restriction d’Eagle.")
             e is org.ecangi.agent.iaaa.provider.CompatibleHttpError -> pick(
-                "أبلغ مزوّد النموذج عن خطأ HTTP ${e.code} (${e.kind.name}). تحقق من إعدادات المزوّد.",
-                "The selected model provider reported HTTP ${e.code} (${e.kind.name}). Check provider settings.",
-                "Le fournisseur du modèle a signalé une erreur HTTP ${e.code} (${e.kind.name}). Vérifiez ses réglages.")
+                "أبلغ مزوّد النموذج عن خطأ HTTP ${e.code}. تحقق من إعدادات المزوّد.",
+                "The selected model provider reported HTTP ${e.code}. Check provider settings.",
+                "Le fournisseur du modèle a signalé une erreur HTTP ${e.code}. Vérifiez ses réglages.")
         else -> null
     }
 

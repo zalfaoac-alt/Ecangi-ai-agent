@@ -2,7 +2,7 @@
 <resources>
     <string name="label_general_answer">إجابة عامة — لم يُتحقق منها من مصادر</string>
     <string name="label_not_verified">غير موثّق</string>
-    <string name="source_coverage">%1$d من %2$d عبارات واقعية مستندة إلى مصادر</string>
+    <string name="source_coverage">%1$s من %2$s عبارات واقعية مستندة إلى مصادر</string>
     <string name="label_verification_unavailable">تفاصيل التحقق غير متاحة — اعتبر هذا الجواب غير موثّق</string>
     <string name="table_scroll_hint">اسحب الجدول جانباً لرؤية كل الأعمدة</string>
     <string name="label_derived">مستخلص من المصادر أعلاه</string>
@@ -22,8 +22,8 @@
     <string name="transfer_restored">تمّت الاستعادة والتحقق منها.</string>
     <string name="transfer_passphrase_failed">قد تكون كلمة السر خاطئة أو الملف المشفّر متغيّراً. تحقّق من كلمة السر وجرّب الملف الأصلي.</string>
     <string name="transfer_file_invalid">هذا الملف تالف أو ليس ملف نقل مشفّراً يدعمه إيجل.</string>
-    <string name="transfer_size_exceeded">حجم التصدير %1$,d بايت. الحد 32 ميبيبايت (33,554,432 بايت). لم تُكتب أي بيانات نقل.</string>
-    <string name="transfer_size_read_limit">الحجم لا يقلّ عن %1$,d بايت، ويتجاوز الحد الآمن لنقل ملف مشفّر بسعة 32 ميبيبايت.</string>
+    <string name="transfer_size_exceeded">حجم التصدير %1$s بايت. الحد 32 ميبيبايت (33,554,432 بايت). لم تُكتب أي بيانات نقل.</string>
+    <string name="transfer_size_read_limit">الحجم لا يقلّ عن %1$s بايت، ويتجاوز الحد الآمن لنقل ملف مشفّر بسعة 32 ميبيبايت.</string>
     <string name="transfer_restore_pending">هناك استعادة غير مكتملة. افتح ملف النسخة نفسه لاستئنافها قبل إعادة النقل.</string>
     <string name="transfer_memory_unreadable">تعذّرت قراءة كل بيانات الذاكرة اللازمة لهذه العملية.</string>
     <string name="transfer_file_unreadable">لم تُتح قراءة الملف. تحقّق من توفره أو اختره مجدداً.</string>
@@ -42,8 +42,8 @@
     <string name="promises_scan">افحص البريد</string>
     <string name="promises_scan_older">افحص البريد الأقدم</string>
     <string name="promises_scan_scope">يفحص كل ضغط حتى 20 رسالة مُرسلة و20 رسالة واردة، بما فيها الواردة المؤرشفة.</string>
-    <string name="promises_scan_done">اكتمل فحص هذه الدفعة. الاقتراحات الجديدة: %1$d.</string>
-    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل أو تحتاج بعض النتائج إلى مراجعة. الاقتراحات الجديدة: %1$d.</string>
+    <string name="promises_scan_done">اكتمل فحص هذه الدفعة. الاقتراحات الجديدة: %1$s.</string>
+    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل أو تحتاج بعض النتائج إلى مراجعة. الاقتراحات الجديدة: %1$s.</string>
     <string name="promises_scan_failed">تعذّر إكمال فحص Gmail.</string>
     <string name="promises_scan_stopped">توقّف فحص Gmail.</string>
     <string name="promises_module_unavailable">الوحدة المطلوبة غير متاحة. راجع الوحدات في إعدادات إيجل.</string>
@@ -193,10 +193,10 @@
     <string name="dynamic_provider_enable">إعادة تفعيل الإعدادات</string>
     <string name="dynamic_provider_disable">تعطيل المزود</string>
     <string name="dynamic_provider_remove_confirm">حذف هذا المزود ومفتاحه المحفوظ؟</string>
-    <string name="dynamic_provider_health">زمن الاستجابة المرصود: %1$s مللي ثانية · الإخفاقات: %2$d</string>
+    <string name="dynamic_provider_health">زمن الاستجابة المرصود: %1$s مللي ثانية · الإخفاقات: %2$s</string>
     <string name="dynamic_provider_retry_at">المراجعة التالية: %1$s (بيروت)</string>
     <string name="dynamic_provider_suspended">معلّق؛ أعد ضبط الإعدادات وتأهيلها</string>
     <string name="dynamic_provider_spend">الإنفاق المسجل اليوم: %1$s · هذا الشهر: %2$s</string>
     <string name="dynamic_provider_spend_unknown">تكلفة بعض الطلبات غير مؤكدة؛ قد لا يشمل الرقم كامل الإنفاق.</string>
-    <string name="dynamic_provider_quota">الحصة المجانية المبلّغ عنها: %1$d/%2$d (آخر تحقق %3$s)</string>
+    <string name="dynamic_provider_quota">الحصة المجانية المبلّغ عنها: %1$s/%2$s (آخر تحقق %3$s)</string>
 </resources>

@@ -9,6 +9,8 @@ import java.io.ByteArrayOutputStream
  */
 internal object PictureDetails {
     private const val START_OF_SCAN = 0xDA
+    private const val END_OF_PICTURE = 0xD9
+    private val RESTARTS = 0xD0..0xD7
     private const val APP1 = 0xE1
     private const val COLOUR = 0xE2
     private const val ADOBE = 0xEE
@@ -49,8 +51,24 @@ internal object PictureDetails {
             at = end
             kind = kindAt(bytes, at)
         }
-        out.write(bytes, at, bytes.size - at)
+        // A picture that was cut short has no end mark: all of it stays, and its details are gone all the same.
+        out.write(bytes, at, runCatching { pictureEnd(bytes, at) }.getOrDefault(bytes.size) - at)
         return out.toByteArray()
+    }
+
+    /**
+     * Where the picture that begins at [scan] ends. Phones hang a video, a second photo or notes behind it; none of that
+     * is what he sees. In the drawn data a mark counts only when it is not a filled zero or a restart mark.
+     */
+    private fun pictureEnd(bytes: ByteArray, scan: Int): Int {
+        var at = scan
+        while (true) {
+            val kind = kindAt(bytes, at)
+            if (kind == END_OF_PICTURE) return at + 2
+            at = if (kind == MARK) at + 1 else at + 2 + bytes.big(at + 2, 2)
+            if (kind != START_OF_SCAN) continue
+            while (bytes.at(at) != MARK || bytes.at(at + 1).let { it == 0 || it in RESTARTS }) at++
+        }
     }
 
     private fun kindAt(bytes: ByteArray, at: Int): Int {

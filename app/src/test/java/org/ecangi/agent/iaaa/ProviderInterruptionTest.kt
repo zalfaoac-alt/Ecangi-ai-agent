@@ -120,6 +120,13 @@ class ProviderInterruptionTest {
             assertTrue(generateSequence<Throwable>(e) { it.cause }.any { it is OutOfMemoryError }) }
     }
 
+    @Test fun `a reply nested too deep to read is a failed reply and not an endless wait`() = runBlocking {
+        server.enqueue(whole("x"))
+        val asked = okhttp3.Request.Builder().url(server.url("/")).build()
+        try { kotlinx.coroutines.withTimeout(5_000) { client.awaitCancellable(asked) { throw StackOverflowError() } }; fail() }
+        catch (_: IOException) { }
+    }
+
     private suspend fun live(stream: ReplyStream): ModelTurn = kotlinx.coroutines.withContext(stream) {
         ModelTransportRetry.complete(provider(), JSONArray(), JSONArray(), "none", listOf(1, 1, 1))
     }

@@ -32,7 +32,7 @@ internal object RadarNotification {
                 manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE)) {
             AlertDelivery.BLOCKED
         } else {
-            val said = Notices.post(context, Notice(NoticeKind.RADAR, KEY, radarText(ar, "رادار إيغل", "Radar Eagle"),
+            val said = Notices.post(context, Notice(NoticeKind.RADAR, KEY, radarText(ar, "رادار إيجل", "Radar Eagle"),
                 radarText(ar, "فرص جديدة للمراجعة", "Nouvelles opportunités à examiner"), NoticePlace.RADAR, id = ID))
             if (said.delivered) AlertDelivery.POSTED else AlertDelivery.BLOCKED
         }

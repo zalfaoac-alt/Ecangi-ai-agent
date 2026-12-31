@@ -2,7 +2,7 @@
 <resources>
     <string name="photo_workspace_title">Espace photos</string>
     <string name="photo_workspace_read_only">Aperçu uniquement. Eagle ne copie, ne déplace ni n’envoie ces photos.</string>
-    <string name="photo_workspace_limit">Sélectionnez jusqu’à %1$d photos.</string>
+    <string name="photo_workspace_limit">Sélectionnez jusqu’à %1$s photos.</string>
     <string name="photo_workspace_choose">Choisir des photos</string>
     <string name="photo_workspace_waiting">En attente du sélecteur de photos Android.</string>
     <string name="photo_workspace_cancelled">Aucune photo sélectionnée.</string>
@@ -10,7 +10,7 @@
     <string name="photo_workspace_picker_unavailable">Impossible d’ouvrir le sélecteur de photos Android.</string>
     <string name="photo_workspace_clear">Effacer les aperçus</string>
     <string name="photo_workspace_close">Fermer</string>
-    <string name="photo_workspace_selected_image">Photo sélectionnée %1$d</string>
+    <string name="photo_workspace_selected_image">Photo sélectionnée %1$s</string>
     <string name="photo_workspace_loading">Chargement de l’aperçu</string>
     <string name="photo_workspace_not_supported">Aperçu indisponible sur cette version d’Android</string>
     <string name="photo_workspace_access_unavailable">Accès à la photo indisponible</string>

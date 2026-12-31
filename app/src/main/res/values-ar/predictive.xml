@@ -13,7 +13,7 @@
   <string name="predictive_as_of">مراجعة محلية في %1$s</string>
   <string name="predictive_empty">لا توجد نقاط قريبة مدعومة بأدلة في السجلات المحلية المختارة.</string>
   <string name="predictive_date">التاريخ المسجل (بيروت): %1$s</string>
-  <string name="predictive_rank">الملاءمة الأساسية للأولوية: %1$d/100 (ليست احتمالاً)</string>
+  <string name="predictive_rank">الملاءمة الأساسية للأولوية: %1$s/100 (ليست احتمالاً)</string>
   <string name="predictive_overdue">انقضى موعد مسجل؛ تحقق من التنفيذ.</string>
   <string name="predictive_due">استعد لالتزام مسجل.</string>
   <string name="predictive_follow">راجع التزاماً مسجلاً من طرف آخر إذا لزم.</string>
@@ -34,7 +34,7 @@
   <string name="predictive_dismiss">تجاهل</string>
   <string name="predictive_close">إغلاق</string>
   <string name="predictive_open">فتح المراجعة الاستباقية</string>
-  <string name="predictive_more_overdue">عدد البنود المتأخرة الإضافية غير المعروضة منفردة: %1$d</string>
-  <string name="predictive_more_upcoming">عدد البنود المقبلة الإضافية غير المعروضة منفردة: %1$d</string>
+  <string name="predictive_more_overdue">عدد البنود المتأخرة الإضافية غير المعروضة منفردة: %1$s</string>
+  <string name="predictive_more_upcoming">عدد البنود المقبلة الإضافية غير المعروضة منفردة: %1$s</string>
   <string name="predictive_evidence_changed">تغيّرت الأدلة المحلية مجدداً أثناء المراجعة. مُسحت النتائج القديمة؛ أعد المراجعة عندما تكون جاهزاً.</string>
 </resources>

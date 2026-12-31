@@ -11,7 +11,7 @@ class MissedRemindersDialogTest {
             lastRun = "2026-11-28T09:00", missed = true),
             ScheduleStore.Entry("b", true, "07:00", "الطقس", lastRun = "2026-11-28T07:00", lastResult = "مشمس",
             missed = true)))
-        assertTrue(t.contains("2026-11-28 09:00 — موعد الطبيب")); assertTrue(t.contains("الطقس:\nمشمس"))
+        assertTrue(t.contains("28/11/2026, 9:00 AM — موعد الطبيب")); assertTrue(t.contains("الطقس:\nمشمس"))
     }
 
     @Test fun aPhoneThatWasOffIsNotCalledABlockedNoticeAndNoCodeIsShown() = speaking("ar") {

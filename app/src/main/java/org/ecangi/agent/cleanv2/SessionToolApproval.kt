@@ -10,6 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.cleanv2.components.ownerWords
 import org.ecangi.agent.iaaa.apps.ApprovalPreview
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.council.CouncilModule
@@ -47,7 +48,7 @@ open class SessionToolApproval(
 
         fun clip(text: String): String =
             if (text.length <= PREVIEW_LIMIT) text
-            else text.take(PREVIEW_LIMIT) + "\n… (" + (text.length - PREVIEW_LIMIT) + " more characters)"
+            else text.take(PREVIEW_LIMIT) + "\n… (" + tr("بقي %s حرف", text.length - PREVIEW_LIMIT) + ")"
 
         /** Pure: what the dialog shows for a call; forgetText is the looked-up list for "forget". */
         fun describe(call: NativeToolCall, arguments: JSONObject, forgetText: String = "", preview: ApprovalPreview? = null): PendingToolApproval =
@@ -68,23 +69,19 @@ open class SessionToolApproval(
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / Exa / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
-                // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact
-                // question).
-                "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name,
-                    arguments.optString("server") + " / " + arguments.optString("tool"),
-                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"),
-                        arguments.optString("tool")) +
-                        "contract sent: " + arguments.optString("contract") + "\n" +
-                        (arguments.opt("arguments")?.toString().orEmpty().let {
-                            (arguments.opt("arguments") as? JSONObject)?.toString(2) ?:
-                                "arguments (not an object, refused): $it" }))
+                // What leaves the phone, shown whole: the exact server, tool and input. That the tool is still the one he
+                // knows is checked by the program, so its fingerprint is no line for him to read.
+                "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name, "",
+                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"), arguments.optString("tool")) +
+                        ((arguments.opt("arguments") as? JSONObject)?.let { tr("ما يُرسَل:") + "\n" + ownerWords(it) }
+                            ?: tr("المدخلات غير صالحة: لن يُرسل شيء.")))
                 "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query")).trim().take(80))
                 "tool_find" -> PendingToolApproval(call.id, call.name, "Composio + registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.orchestra.ToolRequest.outgoing(arguments))
                 "council_ask" -> PendingToolApproval(call.id, call.name, "DeepSeek + Gemini",
-                    CouncilModule.cleaned(arguments) ?: "(invalid input: nothing will be sent)")
+                    CouncilModule.cleaned(arguments) ?: tr("المدخلات غير صالحة: لن يُرسل شيء."))
                 "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
                 "controlled_improvement" -> PendingToolApproval(call.id, call.name, "", "")
@@ -189,6 +186,6 @@ internal suspend fun forgetPreview(memory: org.ecangi.agent.iaaa.SovereignMemory
     val matches = memory.recallAll().filter {
         if (id.isNotBlank()) it.id == id else key.isNotBlank() && it.key == key
     }
-    return if (matches.isEmpty()) "No matching entry; nothing will be deleted."
-    else matches.joinToString("\n") { "• " + it.key + ": " + it.value } + "\n(" + matches.size + " entries)"
+    return if (matches.isEmpty()) tr("لا شيء بهذا الاسم في الذاكرة، فلن يُحذف شيء.")
+    else matches.joinToString("\n") { "• " + it.key + ": " + it.value } + "\n(" + tr("العدد: %s", matches.size) + ")"
 }

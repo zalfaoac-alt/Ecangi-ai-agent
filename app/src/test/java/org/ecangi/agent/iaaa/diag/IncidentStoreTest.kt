@@ -13,7 +13,7 @@ class IncidentStoreTest {
     @get:Rule val tmp = TemporaryFolder()
     private var clock = 1_000L
     /** R7.3: builds of the approved line, each containing the ones before it. */
-    private val L = BuildLineage(BuildLineage.APPROVED_REF, setOf("aaaaaaa", "bbbbbbb", "ccccccc"))
+    private val L = BuildLineage(BuildLineage.APPROVED_REFS.first(), setOf("aaaaaaa", "bbbbbbb", "ccccccc"))
     private fun store() = IncidentStore(File(tmp.root, "i.json")) { clock }
     private fun inc(rule: String, sev: Severity = Severity.P2, component: String = "execution", code: String = "") =
         Incident(Incident.fingerprint(component, rule, code = code), component, rule, sev, "t $rule")

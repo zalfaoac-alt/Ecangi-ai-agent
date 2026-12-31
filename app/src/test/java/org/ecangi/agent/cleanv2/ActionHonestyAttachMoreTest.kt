@@ -21,10 +21,10 @@ class ActionHonestyAttachMoreTest {
         assertSame(original, ActionHonesty.attach(original, emptyList(), "Hello"))
     }
 
-    @Test fun aReadFromAnotherAppShowsItsDataBelowTheSourceLine() {
-        val data = receipt("slack", "SLACK_LIST").put("data", JSONObject().put("a", 1))
+    @Test fun aReadFromAnotherAppShowsItsDataBelowTheSourceLine() = english {
+        val data = receipt("slack", "SLACK_LIST").put("data", JSONObject().put("title", "Plan").put("user_name", "Ana"))
         val out = ActionHonesty.attach(reply("model text"), listOf(composio(data)), "List them")
-        assertEquals("From slack\n{\"a\":1}", out.message.content)
+        assertEquals("From slack\nTitle: Plan\nuser name: Ana", out.message.content)
         assertNull(out.message.verification)
         assertNull(out.message.unverifiedLabel)
         assertNull(out.cited)

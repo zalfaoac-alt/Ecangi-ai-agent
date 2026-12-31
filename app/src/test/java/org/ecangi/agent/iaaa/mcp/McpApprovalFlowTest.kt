@@ -61,7 +61,7 @@ class McpApprovalFlowTest {
             assertTrue(fake.methods.isEmpty())
     }
 
-    @Test fun anActionShowsServerToolContractAndInputBeforeItRuns() {
+    @Test fun anActionShowsServerToolAndInputBeforeItRuns() {
         module.tools.first { it.definition.name == "mcp_add_server" }.let { t ->
             runBlocking { t.execute(JSONObject().put("name", "Docs").put("url", "https://tools.example.com/mcp")) } }
         val id = store.all().single().id; val contract = store.find(id)!!.tools.single().contractHash
@@ -69,8 +69,9 @@ class McpApprovalFlowTest {
             JSONObject().put("text", "hello"))
         val (shown, answer) = drive(SessionToolApproval(), module.tools, module.toolPermissions,
             NativeToolCall("2", "mcp_act", args.toString()), true)
-        assertTrue(shown.target, shown.target.contains(id) && shown.target.contains("write"))
-        assertTrue(shown.preview, shown.preview.contains("hello") && shown.preview.contains(contract.take(16)))
+        assertTrue(shown.preview, listOf("Docs", "https://tools.example.com/mcp", "write", "hello").all { it in shown.preview })
+        // The fingerprint is compared by the program (McpHub refuses another one); it is no text for him.
+        assertFalse(shown.preview, contract.take(16) in shown.preview)
         assertTrue(answer.toolResults.single().success); assertEquals(1, fake.methods.count { it == "tools/call" })
     }
 

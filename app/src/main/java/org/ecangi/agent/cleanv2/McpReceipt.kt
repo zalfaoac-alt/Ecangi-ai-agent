@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.mcp.McpLabels
 import org.json.JSONObject
 
 /**
@@ -32,13 +33,18 @@ internal object McpReceipt {
         return lines.joinToString("\n")
     }
 
-    private fun addStatus(json: JSONObject): String = tr("حُفظ: %s، فُحص: %s (%s)",
-        json.optBoolean("saved"), json.optBoolean("checked"), json.optString("status"))
+    private fun addStatus(json: JSONObject): String = when {
+        !json.optBoolean("saved") -> tr("لم يُضف الخادم: %s", why(json.optString("error_code")))
+        json.optBoolean("checked") -> tr("أُضيف الخادم وفُحص.")
+        else -> tr("أُضيف الخادم، ولم ينجح فحصه: %s", why(json.optString("status")))
+    }
+
+    private fun why(code: String): String = McpLabels.error(code.ifBlank { null }, java.util.Locale.getDefault().language).orEmpty()
 
     private fun statusLine(status: String, code: String) = when (status) {
         "SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED" -> tr("أُرسل وردّ الخادم؛ لا يستطيع إيجل التحقق من الأثر.")
         "SERVER_REPORTED_ERROR" -> tr("أُرسل وأبلغ الخادم عن خطأ.")
         "OUTCOME_UNKNOWN" -> tr("النتيجة مجهولة: قد يكون نُفّذ وقد لا يكون. لن يُكرَّر؛ تحقّق من الطرف الآخر.")
-        else -> tr("لم يُرسل أو رُفض (%s).", code)
+        else -> tr("لم يُرسل أو رُفض: %s", why(code))
     }
 }

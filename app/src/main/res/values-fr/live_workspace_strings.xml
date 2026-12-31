@@ -26,9 +26,9 @@
     <string name="live_workspace_web_retrieved">Le texte de la page a été récupéré sans vérifier ses affirmations.</string>
     <string name="live_workspace_web_indexed">L’index de recherche a fourni du texte de la page. Ses affirmations ne sont pas vérifiées.</string>
     <string name="live_workspace_web_partial">Seule une partie du texte de la page a été récupérée.</string>
-    <string name="live_workspace_bytes">%1$d octets</string>
-    <string name="live_workspace_characters">%1$d caractères de texte</string>
-    <string name="live_workspace_http">HTTP %1$d</string>
+    <string name="live_workspace_bytes">%1$s octets</string>
+    <string name="live_workspace_characters">%1$s caractères de texte</string>
+    <string name="live_workspace_http">HTTP %1$s</string>
     <string name="live_workspace_reason_approval">Utilisez la fenêtre de confirmation de cette action.</string>
     <string name="live_workspace_reason_preview_too_large">L’action n’a pas été exécutée : l’aperçu complet est trop volumineux. Demandez un contenu plus court ou un périmètre plus restreint.</string>
     <string name="live_workspace_reason_no_approval">L’action n’a pas été exécutée faute d’accord.</string>
@@ -44,6 +44,6 @@
     <string name="live_workspace_reason_unknown">Vérifiez le résultat réel avant de réessayer.</string>
     <string name="live_workspace_photos_move">Déplacer des photos</string>
     <string name="live_workspace_photo_destination">Emplacement de destination contrôlé, sans copie ni suppression.</string>
-    <string name="live_workspace_photo_counts">Déplacées : %1$d · Déjà présentes : %2$d · Non confirmées : %3$d</string>
+    <string name="live_workspace_photo_counts">Déplacées : %1$s · Déjà présentes : %2$s · Non confirmées : %3$s</string>
     <string name="live_workspace_hide">Masquer</string>
 </resources>

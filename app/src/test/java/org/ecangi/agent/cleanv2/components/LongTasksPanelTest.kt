@@ -29,7 +29,7 @@ class LongTasksPanelTest {
         assertTrue(allowed("save_to_file").contains("موافقة واحدة لكل الخطوات"))
         assertTrue(allowed("dial").contains("لهذه العملية فقط"))
         assertTrue(allowed("find_contact").contains("وجودك"))
-        assertTrue(allowed("dial").contains("التفاصيل كاملة: {}"))     // he sees all of what will actually run
+        assertTrue(allowed("dial").contains("لا تفاصيل إضافية"))     // he sees all of what will actually run
     }
     @Test fun theCompactStatusUsesOnlyDurableStateAndNeverCountsDuplicates() {
         fun task(id: String, state: State) = ExecutionStore.Task(id, "g", "o", state, emptyList())

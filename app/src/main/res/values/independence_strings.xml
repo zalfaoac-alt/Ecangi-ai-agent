@@ -44,7 +44,7 @@
     <string name="independence_discover">Discover models (read-only connection check)</string>
     <string name="independence_catalog_ready">Model list received; inference and capabilities are not yet verified.</string>
     <string name="independence_catalog_failed">Catalog unavailable. You may enter a known model ID manually.</string>
-    <string name="independence_choose">Choose model (%1$d of %2$d; type to filter)</string>
+    <string name="independence_choose">Choose model (%1$s of %2$s; type to filter)</string>
     <string name="independence_model_metadata">Reported context: %1$s · tools: %2$s · input/output USD per million: %3$s / %4$s (? = unknown)</string>
     <string name="independence_saved_model">Saved configuration: %1$s · %2$s · %3$s</string>
     <string name="independence_primary_dynamic">selected per task</string>

@@ -112,7 +112,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun remind(context: Context, e: ScheduleStore.Entry, path: String = "direct", receivedAt: String = "") =
             ReminderDelivery.remind(context, e, path, receivedAt)
         /** Pure: the line he reads for a reminder that could not be shown. */
-        fun missedLine(e: ScheduleStore.Entry) = "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text +
+        fun missedLine(e: ScheduleStore.Entry) = "⏰ " + (org.ecangi.agent.cleanv2.components.ApprovalWords.moment(e.lastRun) ?: e.lastRun) + " — " + e.text +
             (if (e.lastResult.isNotBlank()) ":\n" + e.lastResult.take(if (e.daily) DAILY_MISSED_LIMIT else REMINDER_MISSED_LIMIT) else "")
         /**
          * Reminders that could not be shown (notifications off or blocked). They stay until he says he has seen them
@@ -279,7 +279,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (cancelled: CancellationException) {
                 trace(e.id, "worker_cancelled", cancelled.javaClass.simpleName)
                 return Result.success()  // the owner pressed Stop: no false error notice
-            } catch (t: Throwable) { failed = true; tr("تعذّر تنفيذ المهمة: ") + t.javaClass.simpleName }
+            } catch (t: Throwable) { failed = true; trace(e.id, "worker_failed", t.javaClass.simpleName); tr("تعذّر تنفيذ المهمة.") }
             if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
             DailyWork.publish(s, e) {

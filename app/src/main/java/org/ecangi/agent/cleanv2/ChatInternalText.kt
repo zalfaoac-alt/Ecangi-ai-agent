@@ -47,6 +47,25 @@ internal object ChatInternalText {
         }
     }
 
+    /** An answer that was held back: he reads why, not the check's code. */
+    fun notShown(reason: String, language: String): String = when {
+        "response_truncated" in reason -> when (language) {
+            "ar" -> "وصل الرد مقطوعاً قبل نهايته، فلم أعرضه. أعد السؤال أو اطلب جواباً أقصر."
+            "fr" -> "La réponse est arrivée incomplète, je ne l’ai pas affichée. Reposez la question ou demandez plus court."
+            else -> "The reply arrived cut short, so I did not show it. Ask again, or ask for a shorter answer."
+        }
+        "json_parse_failed" in reason -> when (language) {
+            "ar" -> "وصل الرد بشكل لا يُقرأ، فلم أعرضه. أعد السؤال."
+            "fr" -> "La réponse est arrivée illisible, je ne l’ai pas affichée. Reposez la question."
+            else -> "The reply arrived in a form that cannot be read, so I did not show it. Ask again."
+        }
+        else -> when (language) {
+            "ar" -> "لم أجد في المصادر التي قرأتها ما يثبت الجواب، فلم أعرضه. أعد السؤال أو حدّد مصدراً."
+            "fr" -> "Les sources lues ne prouvent pas la réponse, je ne l’ai pas affichée. Reposez la question ou indiquez une source."
+            else -> "The sources I read do not prove the answer, so I did not show it. Ask again or name a source."
+        }
+    }
+
     private fun changed(text: String) =
         text.startsWith("Provider changed") || text.startsWith("The main mind was changed")
 }

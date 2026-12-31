@@ -19,4 +19,10 @@ class CommitmentAndroidPortsTest {
             assertFalse(CommitmentAndroidPorts.refused(it))
         }
     }
+
+    /** A DeepSeek budget that is used up stopped the follow-up of someone whose own model does the work. */
+    @Test fun theBudgetAskedAboutIsTheOneOfTheModelThatWorks() {
+        assertEquals("backup", CommitmentAndroidPorts.account(ownModel = true))
+        assertEquals("deepseek", CommitmentAndroidPorts.account(ownModel = false))
+    }
 }

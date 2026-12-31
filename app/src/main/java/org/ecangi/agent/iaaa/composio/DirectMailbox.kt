@@ -45,7 +45,7 @@ internal object Detached {
 
     fun <T> run(work: (Gate) -> T): T {
         val gate = Gate()
-        val task = java.util.concurrent.FutureTask { work(gate) }
+        val task = java.util.concurrent.FutureTask(ComposioCalls.carried { work(gate) })
         Thread(task, "eagle-mail").apply { isDaemon = true }.start()
         return try { task.get() } catch (e: java.util.concurrent.ExecutionException) {
             throw e.cause ?: e

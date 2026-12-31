@@ -152,4 +152,11 @@ class ScreenPolicyTest {
         }
     }
 
+    @Test fun phoneWalletsWhoseNamesEndInPayAreBlockedAndHarmlessNamesAreNot() {
+        listOf("com.samsung.android.spay", "com.samsung.android.samsungpay.gear", "com.eg.android.AlipayGphone",
+            "com.google.android.apps.nbu.paisa.user", "com.kakaopay.app", "jp.ne.paypay.android.app", "com.apps.gpay")
+            .forEach { assertTrue(it, ScreenPolicy.isBlockedPackage(it)) }
+        listOf("com.samsung.android.app.display", "com.google.android.play.games", "com.example.replay",
+            "com.android.vending", "com.spotify.music").forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
+    }
 }

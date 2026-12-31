@@ -24,6 +24,9 @@ class GmailAttachmentFilesTest {
             assertEquals("approved", snapshot.bytes.toString(Charsets.UTF_8))
             assertEquals(64, snapshot.sha256.length)
             assertFalse(snapshot.preview().toString().contains("approved"))
+            val shown = org.ecangi.agent.cleanv2.speaking("ar") { snapshot.words(direct = true) }
+            assertEquals("الملف المرفق: note.txt (8 B)\nيُرسَل مباشرة عبر Gmail.", shown)
+            assertFalse(org.ecangi.agent.cleanv2.speaking("en") { snapshot.words(direct = false) } .contains(snapshot.sha256))
             assertThrows(GmailAttachmentFailure::class.java) { files.snapshot("../note.txt") }
         } finally { dir.deleteRecursively() }
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.deepmemory.FolderGrants
 import org.ecangi.agent.iaaa.promises.CommitmentAlerts
 import org.ecangi.agent.iaaa.promises.CommitmentPace
 import org.ecangi.agent.iaaa.promises.CommitmentRuntime
@@ -93,7 +94,8 @@ private fun sourceChoices(now: CommitmentSettings, wording: CommitmentWording, e
 /** Android's own folder picker. Eagle gets read access to that folder only, and it ends when he removes it here. */
 @Composable
 private fun folders(title: Int, add: Int, chosen: Set<String>, change: ((Set<String>) -> Set<String>) -> Unit) {
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -105,7 +107,7 @@ private fun folders(title: Int, add: Int, chosen: Set<String>, change: ((Set<Str
     chosen.forEach { folder ->
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(folderName(folder), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { change { it - folder } }) { Text(stringResource(R.string.commit_folder_remove)) }
+            TextButton(onClick = { change { it - folder }; FolderGrants.giveBack(context, listOf(folder)) }) { Text(stringResource(R.string.commit_folder_remove)) }
         }
     }
     TextButton(onClick = { picker.launch(null) }) { Text(stringResource(add)) }
@@ -123,7 +125,7 @@ private fun timing(now: CommitmentSettings, wording: CommitmentWording, edit: Ed
         edit { it.copy(alerts = after(CommitmentPace.entries, it.alerts)) }
     }
     choice(R.string.commit_brief_daily, now.briefing, "commit-brief") { on -> edit { it.copy(briefing = on) } }
-    if (now.briefing) step(R.string.commit_brief_hour, "%02d:00".format(now.briefingHour), "commit-brief-hour") {
+    if (now.briefing) step(R.string.commit_brief_hour, org.ecangi.agent.iaaa.QuietHours.hour(now.briefingHour), "commit-brief-hour") {
         edit { it.copy(briefingHour = after(CommitmentSettings.BRIEFING_HOURS.toList(), it.briefingHour)) }
     }
     step(R.string.commit_days_before, now.daysBefore.toString(), "commit-days") {

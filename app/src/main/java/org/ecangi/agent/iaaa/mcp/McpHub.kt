@@ -87,7 +87,7 @@ internal class McpHub(
         val wanted = expect.trim()
         val echoed = listOf(args.toString(), record.name, record.description)
             .any { it.contains(wanted, ignoreCase = true) }
-        val badSize = wanted.length !in MIN_EXPECT..MAX_EXPECT || server.fixtures.size >= MAX_FIXTURES
+        val badSize = wanted.length !in MIN_EXPECT..MAX_EXPECT || server.fixtures.count { it.tool != tool } >= MAX_FIXTURES
         if (badSize || echoed || McpSchema.violation(record.schema, args) != null) return Outcome(false,
             "FIXTURE_INVALID")
         store.update(id) { s ->

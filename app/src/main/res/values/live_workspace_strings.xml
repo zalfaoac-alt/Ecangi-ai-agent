@@ -26,9 +26,9 @@
     <string name="live_workspace_web_retrieved">Page text was retrieved. This does not verify its claims.</string>
     <string name="live_workspace_web_indexed">Search index supplied page text. This does not verify its claims.</string>
     <string name="live_workspace_web_partial">Only part of the page text was retrieved.</string>
-    <string name="live_workspace_bytes">%1$d bytes</string>
-    <string name="live_workspace_characters">%1$d text characters</string>
-    <string name="live_workspace_http">HTTP %1$d</string>
+    <string name="live_workspace_bytes">%1$s bytes</string>
+    <string name="live_workspace_characters">%1$s text characters</string>
+    <string name="live_workspace_http">HTTP %1$s</string>
     <string name="live_workspace_reason_approval">Use the separate approval prompt for this action.</string>
     <string name="live_workspace_reason_preview_too_large">No action was taken: the complete approval preview is too large. Request shorter content or a narrower scope.</string>
     <string name="live_workspace_reason_no_approval">The action did not run because approval was not granted.</string>
@@ -44,6 +44,6 @@
     <string name="live_workspace_reason_unknown">Check the actual result before trying again.</string>
     <string name="live_workspace_photos_move">Move photos</string>
     <string name="live_workspace_photo_destination">Verified destination location, not a copy or deletion.</string>
-    <string name="live_workspace_photo_counts">Moved: %1$d · Already there: %2$d · Unconfirmed: %3$d</string>
+    <string name="live_workspace_photo_counts">Moved: %1$s · Already there: %2$s · Unconfirmed: %3$s</string>
     <string name="live_workspace_hide">Hide</string>
 </resources>

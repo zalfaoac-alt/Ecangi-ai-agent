@@ -27,13 +27,13 @@ class McpReceiptTest {
     @Test fun aRefusalIsReportedAsNotSent() {
         val out = McpReceipt.render(rec("mcp_act", JSONObject().put("native_status",
             "NOT_SENT_OR_REFUSED").put("error_code", "STOPPED"), false))!!
-        assertTrue(out.contains("Not sent") && out.contains("STOPPED"))
+        assertTrue(out.contains("Not sent") && !out.contains("STOPPED") && out.contains("nothing was sent"))
     }
 
     @Test fun addingAServerReportsSavedAndCheckedSeparately() {
         val out = McpReceipt.render(rec("mcp_add_server", JSONObject().put("saved", true).put("checked",
             false).put("status", "NETWORK")))!!
-        assertTrue(out.contains("Saved: true, checked: false"))
+        assertTrue(out.contains("added") && out.contains("could not reach the server") && !out.contains("true"))
     }
 
     @Test fun anUnparseableOutputIsNotARecord() = assertNull(McpReceipt.render(ToolExecutionRecord("1", "mcp_act",

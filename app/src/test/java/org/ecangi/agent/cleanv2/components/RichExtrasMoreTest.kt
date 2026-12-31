@@ -127,4 +127,13 @@ class RichExtrasMoreTest {
         assertEquals(0, RichExtras.levelOf(paragraph, 0))
         assertEquals("", RichExtras.markerOf(ordered, 0, listOf(MarkdownLite.Check(true))))
     }
+
+    /** Half an address opens another page or none: a bracket of its own stays, the sentence's signs do not. */
+    @Test fun anAddressKeepsItsOwnBracketsAndLosesTheArabicSigns() {
+        fun link(text: String) = RichExtras.rawLinks(LaidText(text, emptyList())).single().second
+        assertEquals("https://a.example/Eagle_(bird)", link("انظر https://a.example/Eagle_(bird)."))
+        assertEquals("https://a.example/Eagle_(bird)", link("(https://a.example/Eagle_(bird))"))
+        assertEquals("https://a.example/x", link("هل قرأت https://a.example/x؟"))
+        assertEquals("https://a.example/x", link("https://a.example/x، ثم"))
+    }
 }

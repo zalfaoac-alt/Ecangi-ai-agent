@@ -19,10 +19,12 @@ import android.widget.TextView
  */
 class EagleOverlay(private val context: Context) {
     companion object {
-        const val STOP_LABEL = "■ STOP Eagle"
+        val STOP_LABEL: String get() = tr("أوقف Eagle الآن")
+        val CHAT_LABEL: String get() = tr("افتح لوحة Eagle أو أغلقها")
         val STOPPED_LABEL: String get() = tr("Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»")
         private const val CHAT_COLOR = "#1565C0"
-        private const val CHAT_DP = 44
+        /** The smallest size a finger finds without looking. */
+        private const val BUTTON_DP = 48
         private const val CHAT_GAP_DP = 6
         private const val CHAT_TEXT = 18f
         private const val CHAT_ALPHA = 0.85f
@@ -46,15 +48,12 @@ class EagleOverlay(private val context: Context) {
         // STOP acts the instant the finger touches it, never on release; a second tap cannot undo it.
         stopButton = TextView(context).apply {
             text = "■"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            layoutParams = LinearLayout.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP))
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
             alpha = 0.85f
-            setOnClickListener {
-                if (ScreenPolicy.stopped.get()) {
-                    if (!ScreenPolicy.ownerStopDurable.value) ScreenPolicy.stopAll(byOwner = true)
-                    onStopChanged(true)
-                }
-            }
+            // A finger stops at the first touch, below; a screen reader or a switch presses without touching.
+            setOnClickListener { OverlayStop.pressed(); onStopChanged(true) }
+            setOnLongClickListener { OverlayStop.held(); true }
         }
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; addView(chatButton()); addView(stopButton)
@@ -65,7 +64,7 @@ class EagleOverlay(private val context: Context) {
         val move = { runCatching { windows.updateViewLayout(layout, params) }; Unit }
         stopButton.setOnTouchListener(DragToMove(params, move,
             onDown = { if (ScreenPolicy.stopped.get()) false else { ScreenPolicy.stopAll(byOwner = true); true } },
-            onLongPress = { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume(byOwner = true) }))
+            onLongPress = OverlayStop::held))
         val notice = TextView(context).apply {
             background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }
             setTextColor(Color.WHITE); textSize = 13f; maxLines = 8
@@ -91,8 +90,8 @@ class EagleOverlay(private val context: Context) {
 
     /** Opens or closes the bottom panel (the owner's own design) over whatever app is open. */
     private fun chatButton() = TextView(context).apply {
-        text = "💬"; textSize = CHAT_TEXT; gravity = Gravity.CENTER; alpha = CHAT_ALPHA
-        layoutParams = LinearLayout.LayoutParams(dp(CHAT_DP), dp(CHAT_DP)).also { it.bottomMargin = dp(CHAT_GAP_DP) }
+        text = "💬"; contentDescription = CHAT_LABEL; textSize = CHAT_TEXT; gravity = Gravity.CENTER; alpha = CHAT_ALPHA
+        layoutParams = LinearLayout.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)).also { it.bottomMargin = dp(CHAT_GAP_DP) }
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(CHAT_COLOR)) }
         setOnClickListener { EagleAccessibilityService.instance?.toggleDock() }
     }

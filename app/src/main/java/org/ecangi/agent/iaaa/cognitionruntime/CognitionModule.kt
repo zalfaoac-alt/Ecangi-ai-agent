@@ -50,6 +50,7 @@ internal class CognitionModule(
     override val tools = listOf(
         tool(REASON, "Use separate lines of reasoning on the owner's current question only. Call once for an explicit " +
             "request for advanced verification or multi-path/causal analysis, not ordinary conversation. " +
+            "Kind CAUSAL is only for a causal question that yes or no answers; a question that asks why or how is OPEN. " +
             "Additional provider paths require the owner's light approval. No external search; do not treat agreement as proof.",
             """{"type":"object","properties":{"kind":{"type":"string","enum":["CALCULATION","LOGIC","CAUSAL","COMPARISON","FACT","OPEN"]},"stakes":{"type":"string","enum":["LOW","NORMAL","HIGH"]}},"required":["kind","stakes"],"additionalProperties":false}""",
             execution::reason),

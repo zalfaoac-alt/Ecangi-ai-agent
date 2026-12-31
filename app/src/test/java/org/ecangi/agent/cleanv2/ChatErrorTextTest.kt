@@ -61,7 +61,7 @@ class ChatErrorTextTest {
         val ar=ChatErrorText.forError(refusal,"مرحبا")
         val fr=ChatErrorText.forError(refusal,"bonjour, analyse l'image")
         assertTrue(en.contains("provider refused") && en.contains("not an Eagle restriction"))
-        assertTrue(ar.contains("المزوّد") && ar.contains("ليس قيداً من إيغل"))
+        assertTrue(ar.contains("المزوّد") && ar.contains("ليس قيداً من إيجل"))
         assertTrue(fr.contains("fournisseur") && fr.contains("pas une restriction"))
         assertFalse(en.contains("DeepSeek"))
     }

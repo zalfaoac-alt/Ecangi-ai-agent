@@ -65,11 +65,25 @@ internal object RichExtras {
     /** Plain web addresses inside text, without trailing punctuation, unless already part of a link run. */
     fun rawLinks(laid: LaidText): List<Pair<IntRange, String>> =
         RAW_URL.findAll(laid.text).map { m ->
-            val url = m.value.trimEnd('.', ',', ';', ':', ')', '!', '?')
+            val url = closed(m.value)
             (m.range.first until m.range.first + url.length) to url
         }.filter { (range, _) ->
             laid.runs.none { it.kind == RunKind.LINK && it.start <= range.first && range.last < it.end }
         }.toList()
+
+    /** The sentence's own signs are not part of the address, also the Arabic ones; a bracket the address opened is. */
+    private fun closed(found: String): String {
+        var url = found
+        while (url.isNotEmpty()) {
+            val last = url.last()
+            val opened = last == ')' && url.count { it == '(' } >= url.count { it == ')' }
+            if (last !in ENDING || opened) break
+            url = url.dropLast(1)
+        }
+        return url
+    }
+
+    private const val ENDING = ".,;:)!?،؛؟»…"
 
     /** Makes plain web addresses tappable. */
     fun autolink(builder: AnnotatedString.Builder, laid: LaidText, color: Color) {

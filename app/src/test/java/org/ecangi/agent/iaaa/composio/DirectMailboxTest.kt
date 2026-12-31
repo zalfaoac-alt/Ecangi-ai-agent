@@ -73,4 +73,14 @@ class DirectMailboxTest {
         assertFalse(Detached.Gate().apply { stop() }.startSending())
         assertTrue(Detached.Gate().startSending())
     }
+
+    /** The mail thread is another thread: without the request that opened it, Stop would leave its connection open. */
+    @Test fun stopClosesTheConnectionThatTheMailThreadOpened() {
+        val calls = ComposioDiscovery { true }
+        val closed = CountDownLatch(1)
+        ComposioCalls.within(calls) { Detached.run { ComposioCalls.opened { closed.countDown() } } }
+        assertEquals(1, closed.count)
+        calls.cancel()
+        assertTrue("the connection is still open after Stop", closed.await(5, TimeUnit.SECONDS))
+    }
 }

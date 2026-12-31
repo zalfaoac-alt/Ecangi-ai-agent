@@ -21,10 +21,18 @@ object PersonalData {
     fun localTime(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(epochMs).atZone(zone).toLocalDateTime().toString().take(16)
 
-    fun events(rows: List<Triple<String, Long, Long>>, locations: List<String>, zone: ZoneId = ZoneId.systemDefault()): JSONArray =
+    private fun day(epochMs: Long): String =
+        Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()
+
+    fun events(rows: List<Triple<String, Long, Long>>, locations: List<String>, zone: ZoneId = ZoneId.systemDefault(),
+               allDay: Set<Int> = emptySet()): JSONArray =
         JSONArray().apply {
             rows.take(MAX_ROWS).forEachIndexed { i, (title, start, end) ->
-                put(JSONObject().put("title", title).put("start", localTime(start, zone)).put("end", localTime(end, zone))
+                val event = JSONObject().put("title", title)
+                // The calendar keeps a day-long event from midnight to midnight in UTC: it has days, and no hour.
+                if (i in allDay) event.put("all_day", true).put("start", day(start)).put("end", day(end - 1))
+                else event.put("start", localTime(start, zone)).put("end", localTime(end, zone))
+                put(event
                     .put("location", locations.getOrNull(i).orEmpty()))
             }
         }

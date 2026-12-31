@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.ApprovalWords
 import org.ecangi.agent.cleanv2.components.announced
 import org.ecangi.agent.cleanv2.components.WhyNot
 import org.ecangi.agent.cleanv2.components.named
@@ -124,6 +125,9 @@ internal fun radarScreen(onClose: () -> Unit) {
 
 }
 
+/** A moment as he reads every other one in Eagle, on his own clock. */
+internal fun radarMoment(at: Instant): String = org.ecangi.agent.iaaa.diag.Stamp.full(at.toEpochMilli())
+
 @Composable
 private fun radarSourceLabels(state: RadarState, ar: Boolean) {
     RadarSources.policies(state.config?.approved == true).forEach { source ->
@@ -152,7 +156,7 @@ internal fun radarScanLabel(state: RadarState, ar: Boolean): String {
     val failed = if (state.unavailable.isEmpty()) "" else
         radarText(ar, " · تعذّر الوصول إلى مصدر أو التحقق من بعض السجلات",
             " · Source inaccessible ou notices non vérifiables")
-    return status + more + failed + (state.lastScanAt?.let { "\n$it" } ?: "") + "\n" + deliveryLabel(state, ar)
+    return status + more + failed + (state.lastScanAt?.let { "\n" + radarMoment(it) } ?: "") + "\n" + deliveryLabel(state, ar)
 }
 
 @Composable
@@ -173,10 +177,10 @@ private fun radarRecordRow(ranked: RankedOpportunity, profile: ConfirmedProfile?
     } else radarText(ar, "غير مؤكدة", "Non confirmée")
     Text("$kind · $verified")
     n.location?.let { Text(it) }
-    Text((radarText(ar, "الموعد: ", "Échéance : ")) + (n.deadline?.toString() ?: radarText(ar, "غير معلوم",
+    Text((radarText(ar, "الموعد: ", "Échéance : ")) + (n.deadline?.let { runCatching { radarMoment(Instant.parse(it.toString())) }.getOrNull() ?: ApprovalWords.moment(it.toString()) ?: it.toString() } ?: radarText(ar, "غير معلوم",
         "Inconnue")))
     Text((radarText(ar, "التعويض: ", "Rémunération : ")) + (n.compensation ?: radarText(ar, "غير معلن", "Non publiée")))
-    record.lastVerified?.let { Text((radarText(ar, "آخر تحقق: ", "Dernière vérification : ")) + it) }
+    record.lastVerified?.let { Text((radarText(ar, "آخر تحقق: ", "Dernière vérification : ")) + radarMoment(it)) }
     val opening = when (record.opening(Instant.now())) {
         Opening.OPEN -> radarText(ar, "الموعد لم ينقضِ عند آخر تحقق", "Échéance non dépassée lors de la vérification")
         Opening.EXPIRED -> radarText(ar, "منتهية", "Expirée")

@@ -201,6 +201,16 @@ class McpHubTest {
         assertTrue(h.addFixture(id, "lookup", """{"q":"capital of France"}""", "Paris").ok)
     }
 
+    /** With the list full, correcting the test of a tool that already has one was refused. */
+    @Test fun aTestCanBeCorrectedWhenTheListIsFull() {
+        val names = (1..21).map { "t$it" }
+        val h = hub(fake(*names.map { FakeMcpServer.tool(it, true) }.toTypedArray())); val id = added(h); h.refresh(id)
+        fun put(tool: String) = h.addFixture(id, tool, """{"q":"capital of France"}""", "Paris")
+        names.take(20).forEach { assertTrue(it, put(it).ok) }
+        assertFalse(put("t21").ok)
+        assertTrue(put("t1").ok)
+    }
+
     @Test fun onlyAReadOnlyToolCanHaveATest() {
         val h = hub(fake(FakeMcpServer.tool("write"))); val id = added(h); h.refresh(id)
         assertEquals("NOT_READ_ONLY", h.addFixture(id, "write", "{}", "something").code)

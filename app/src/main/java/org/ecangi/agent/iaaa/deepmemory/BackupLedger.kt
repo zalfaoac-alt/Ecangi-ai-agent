@@ -52,7 +52,9 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
             checkNotNull(app).contentResolver.takePersistableUriPermission(it,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
+        val before = uris(t).map(Uri::toString)
         choose(t, uris)
+        app?.let { FolderGrants.giveBack(it, before) }
     }
 
     fun status(t: BackupTarget): TargetStatus {

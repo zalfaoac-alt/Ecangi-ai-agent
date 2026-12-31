@@ -117,7 +117,7 @@ internal class OvernightReauthorization(
     } == true
 
     companion object {
-        private const val NO_BUDGET = "none set (no owner-defined monthly cap; usage is metered)"
+        const val NO_BUDGET = "none set (no owner-defined monthly cap; usage is metered)"
         private const val PREVIEW_LIMIT = 18_000
         private const val PART_CHARS = 2000
 

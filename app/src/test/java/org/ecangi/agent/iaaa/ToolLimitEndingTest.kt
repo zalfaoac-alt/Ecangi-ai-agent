@@ -31,4 +31,17 @@ class ToolLimitEndingTest {
     @Test fun emptyEvidenceUnchanged() {
         assertEquals("Partial research only (limit). The following are unverified source extracts, not a final answer. No usable research results were retrieved. Please retry with a narrower query.", ToolLimitEnding.partialAnswer(emptyList(), 1, "limit", emptyMap(), "en").text)
     }
+
+    @Test fun theWholeEndingIsInTheLanguageOfTheQuestion() {
+        val records = listOf(ToolExecutionRecord("1", "read_web_page", true,
+            """{"url":"https://example.org/a","title":"عنوان","text":"نص"}"""))
+        val rights = mapOf("read_web_page" to ToolPermission.READ_ONLY)
+        val arabic = ToolLimitEnding.partialAnswer(records, 1, "الحد", rights, "ar").text
+        org.junit.Assert.assertTrue(arabic, "المصدر: https://example.org/a" in arabic && "مقتطف" in arabic)
+        org.junit.Assert.assertFalse(arabic, "Source" in arabic || "Page" in arabic || "Extract" in arabic)
+        val none = ToolLimitEnding.partialAnswer(emptyList(), 1, "Research reached its tool-round limit", rights, "ar").text
+        org.junit.Assert.assertTrue(none, "بلغ البحث حده" in none && "Research" !in none)
+        org.junit.Assert.assertFalse(none, "No usable" in none)
+        org.junit.Assert.assertTrue("Aucun résultat" in ToolLimitEnding.partialAnswer(emptyList(), 1, "x", rights, "fr").text)
+    }
 }

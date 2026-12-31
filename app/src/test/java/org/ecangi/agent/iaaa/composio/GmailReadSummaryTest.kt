@@ -181,4 +181,14 @@ class GmailReadSummaryTest {
         assertFalse(GmailReadSummary.localText(rows(3, true), "ما آخر ثلاث رسائل؟", zone).contains("حدّد البحث"))
         assertFalse(GmailReadSummary.localText(rows(10, false), "ما رسائلي؟", zone).contains("حدّد البحث"))
     }
+
+    @Test fun aCommaInsideAQuotedNameIsOnePerson() {
+        fun to(raw: String) = GmailReadSummary.compactMessage(org.json.JSONObject().put("to", raw)).getJSONObject("to")
+        val two = to("\"Doe, John\" <a@b.example>, Ana <c@d.example>")
+        assertEquals(2, two.getInt("count"))
+        assertEquals("Doe, John", two.getJSONArray("names").getString(0))
+        assertEquals("Ana", two.getJSONArray("names").getString(1))
+        assertEquals("an odd quote never joins people", 2, to("Al\" <a@b.example>, Ana <c@d.example>").getInt("count"))
+        assertEquals(0, to("").getInt("count"))
+    }
 }

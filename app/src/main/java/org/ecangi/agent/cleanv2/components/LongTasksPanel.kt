@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
-import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.execution.ExecutionTools
@@ -33,9 +32,21 @@ import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** What the owner may press for a task in each state (pure, tested). */
-enum class LongTaskAction(val label: String) {
-    APPROVE(tr("موافقة وتنفيذ")), DENY(tr("رفض")), PAUSE(tr("إيقاف مؤقت")), RESUME(tr("استئناف")), CANCEL(tr("إلغاء")), DELETE(tr("حذف")),
-    HAPPENED(tr("حصلت فعلاً، أكمل")), NOT_HAPPENED(tr("لم تحصل، أعِدها")), CONFIRM(tr("النتيجة صحيحة، تابع"))
+enum class LongTaskAction {
+    APPROVE, DENY, PAUSE, RESUME, CANCEL, DELETE, HAPPENED, NOT_HAPPENED, CONFIRM;
+
+    /** Asked for each time, so that it follows the language he chooses while Eagle runs. */
+    val label: String get() = when (this) {
+        APPROVE -> tr("موافقة وتنفيذ")
+        DENY -> tr("رفض")
+        PAUSE -> tr("إيقاف مؤقت")
+        RESUME -> tr("استئناف")
+        CANCEL -> tr("إلغاء")
+        DELETE -> tr("حذف")
+        HAPPENED -> tr("حصلت فعلاً، أكمل")
+        NOT_HAPPENED -> tr("لم تحصل، أعِدها")
+        CONFIRM -> tr("النتيجة صحيحة، تابع")
+    }
 }
 
 /** [unproven] = a finished task without independent proof that he has not confirmed (tasks after it wait — T7-002). */
@@ -59,32 +70,6 @@ fun longTaskStateLabel(state: State): String = when (state) {
 /** Pure: the task he tapped in a notice, or those of its goal, before the others. */
 internal fun focused(tasks: List<ExecutionStore.Task>, focus: String): List<ExecutionStore.Task> =
     if (focus.isEmpty()) tasks else tasks.sortedByDescending { it.id == focus || it.goalId == focus }
-
-fun priorityMark(p: Int) = when (p) { TaskOrder.HIGH -> tr(" ⬆ عاجلة"); TaskOrder.LOW -> tr(" ⬇ غير عاجلة"); else -> "" }
-
-fun goalLabel(s: org.ecangi.agent.iaaa.execution.GoalStore.Status) = when (s) {
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.ACTIVE -> tr("جارٍ"); org.ecangi.agent.iaaa.execution.GoalStore.Status.DONE -> tr("تحقّق")
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.OVERDUE -> tr("فات موعده"); org.ecangi.agent.iaaa.execution.GoalStore.Status.STOPPED -> tr("توقّف")
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW -> tr("انتهت الخطة — هل تحقّق الهدف؟")
-}
-
-/** The step he is asked about, with what approving it allows (from ExecutionPolicy, never from the model). */
-fun approvalLine(task: ExecutionStore.Task): String {
-    val s = task.current ?: return ""
-    val what = when (ExecutionPolicy.levelOf(s.tool)) {
-        ExecutionPolicy.Level.REVERSIBLE -> tr("موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة")
-        ExecutionPolicy.Level.PER_OPERATION -> tr("موافقة لهذه العملية فقط")
-        else -> tr("يحتاج وجودك على الهاتف")
-    }
-    // A grouped approval must show the actual arguments of every remaining reversible operation it covers.
-    val covered = if (ExecutionPolicy.levelOf(s.tool) == ExecutionPolicy.Level.REVERSIBLE)
-        task.steps.withIndex().filter { it.index >= task.next &&
-            ExecutionPolicy.levelOf(it.value.tool) == ExecutionPolicy.Level.REVERSIBLE }
-    else listOf(IndexedValue(task.next, s))
-    return covered.joinToString("\n") { (index, step) ->
-        tr("الخطوة %s: %s (%s) — %s\nالتفاصيل كاملة: %s", index + 1, step.title, step.tool, what, step.args)
-    }
-}
 
 internal data class LongTaskStatus(
     val approvals: Int = 0, val active: Int = 0, val results: Int = 0, val uncertain: Int = 0
@@ -245,7 +230,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
             note
         } }
         outcome.onSuccess { note -> if (note != null) problem = note }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = tr("تعذّر تنفيذ الطلب: %s", it.message ?: it.javaClass.simpleName) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = tr("تعذّر تنفيذ الطلب. راجع حالة المهمة ثم أعد المحاولة.") }
         refresh(); busy = false
     }
 
@@ -272,7 +257,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                         TaskBlocker.of(t)?.let { Text(it.words(), Modifier.announced().testTag("eagle-long-task-blocker")) }
                         if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
                         if (t.state == State.OUTCOME_UNKNOWN) t.current?.let { step ->
-                            Text(tr("%s (%s)\nالتفاصيل: %s", step.title, step.tool, step.args))
+                            Text(tr("%s (%s)\nالتفاصيل: %s", step.title, stepAction(step), stepDetails(step)))
                         }
                         Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                         val returned = t.steps.filter { it.output.isNotBlank() }
@@ -288,7 +273,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                                     modifier = Modifier.testTag("eagle-long-task-receipt"))
                             }
                         }
-                        t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text(tr("آخر حدث: %s", it), style = MaterialTheme.typography.bodySmall) }
+                        t.audit.lastOrNull()?.let(::lastEvent)?.let { Text(tr("آخر حدث: %s", it), style = MaterialTheme.typography.bodySmall) }
                         Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, readIssue to tr("تعذّرت قراءة المهام المحفوظة، فلا يتغيّر شيء منها الآن."))), onClick = { act(t, a) }) { Text(a.label) } } }
                     }
                 }

@@ -33,21 +33,22 @@ internal object CouncilReceipt {
         for (i in 0 until members.length()) lines += member(members.getJSONObject(i))
         lines += tr("المحاولات والتكلفة: لم يعلنها المزوّدون")
         lines += tr("المقارنة: %s (الكلمات المشتركة %s%)",
-            json.optString("verdict"), json.optInt("shared_words_percent"))
+            CouncilWords.verdict(json.optString("verdict")), json.optInt("shared_words_percent"))
         val only = json.optJSONObject("numbers_only_in")
-        only?.keys()?.forEach { lines += tr("أرقام وردت في %s فقط: %s", it, only.optJSONArray(it)) }
-        json.optJSONArray("comparison_limits")?.takeIf { it.length() > 0 }?.let { lines += tr("لم يُقارَن: %s", it) }
+        only?.keys()?.forEach { lines += tr("أرقام وردت في %s فقط: %s", it, only.optJSONArray(it)?.join(" · ")?.replace("\"", "")) }
+        json.optJSONArray("comparison_limits")?.let { all -> (0 until all.length()).mapNotNull { CouncilWords.limit(all.optString(it)) } }
+            ?.takeIf { it.isNotEmpty() }?.let { lines += tr("لم يُقارَن: %s", it.joinToString("; ")) }
         lines += tr("الاتفاق ليس دليلاً على الصحة")
         return lines.joinToString("\n")
     }
 
     private fun refused(code: String) =
-        tr("مجلس النماذج: لم يُرسل شيء (%s)", code)
+        tr("مجلس النماذج: لم يُرسل شيء (%s)", CouncilWords.why(code))
 
     private fun member(m: JSONObject): String {
         val name = m.optString("name")
         val shown = m.optString("untrusted_answer").length
-        if (!m.has("untrusted_answer")) return tr("• %s: فشل (%s)", name, m.optString("error_code"))
+        if (!m.has("untrusted_answer")) return tr("• %s: فشل (%s)", name, CouncilWords.why(m.optString("error_code")))
         val cut = buildList {
             if (m.optBoolean("truncated")) add(tr("اقتُطع إلى %s من %s حرف", shown, m.optInt("full_length")))
             if (m.optBoolean("provider_cut")) add(tr("توقّف النموذج نفسه عند حده الأقصى"))

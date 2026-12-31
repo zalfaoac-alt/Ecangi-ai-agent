@@ -29,7 +29,7 @@ internal object OutboundProvenance {
         if (owner == null) return tr("مصدر هذه الكلمات غير معروف هنا")
         val own = ActionPolicy.distinctWords(owner.text + " " + owner.earlier)
         val foreign = ActionPolicy.distinctWords(text).filter { it !in own }.sorted()
-        val head = tr("كتبه نموذج إيغل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.")
+        val head = tr("كتبه نموذج إيجل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.")
         return if (foreign.isEmpty()) head + "\n" + tr("كل الكلمات الطويلة من رسائلك.")
         else head + "\n" + tr("كلمات ليست من رسائلك (%s): %s", foreign.size,
             foreign.take(MAX_SHOWN).joinToString(", ") + if (foreign.size > MAX_SHOWN) ", …" else "")

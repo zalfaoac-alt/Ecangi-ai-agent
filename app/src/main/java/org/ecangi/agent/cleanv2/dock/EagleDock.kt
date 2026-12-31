@@ -103,14 +103,15 @@ class EagleDock(private val context: Context) {
 
     private fun onApproval(request: PendingToolApproval?) {
         val v = views ?: return
+        val line = request?.takeIf { it.connector == null }?.let { EagleDockText.approvalLine(it, lang) }
         when {
             request == null -> v.approvalBox.visibility = View.GONE
-            request.connector != null -> {
+            line == null -> {
                 approvals.decide(request.id, false)
                 showAnswer(EagleDockText.text(EagleDockText.Key.FULL_SCREEN, lang))
             }
             else -> {
-                v.approvalText.text = EagleDockText.approvalLine(request, lang)
+                v.approvalText.text = line
                 v.approvalBox.visibility = View.VISIBLE
             }
         }

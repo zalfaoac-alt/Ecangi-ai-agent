@@ -31,8 +31,17 @@ class OfficeFormatAdapter : FileFormatAdapter {
         private val REL_ID = Regex("\\sId=\"([^\"]*)\"")
         private val REL_TARGET = Regex("\\sTarget=\"([^\"]*)\"")
 
-        fun unescape(s: String): String = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-            .replace("&apos;", "'").replace("&amp;", "&")
+        fun unescape(s: String): String = if ('&' !in s) s else ENTITY.replace(s) { m ->
+            val name = m.groupValues[1]
+            when {
+                name[0] != '#' -> NAMED.getValue(name)
+                else -> (if (name[1] == 'x') name.drop(2).toIntOrNull(16) else name.drop(1).toIntOrNull())
+                    ?.takeIf { Character.isValidCodePoint(it) && it > 0 }?.let { String(Character.toChars(it)) } ?: m.value
+            }
+        }
+
+        private val ENTITY = Regex("&(lt|gt|quot|apos|amp|#[0-9]{1,7}|#x[0-9A-Fa-f]{1,6});")
+        private val NAMED = mapOf("lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "amp" to "&")
 
         /** Linear scan: every piece between [open…] and [close], in order (no regex over the whole part). */
         fun pieces(xml: String, open: String, close: String): List<String> {

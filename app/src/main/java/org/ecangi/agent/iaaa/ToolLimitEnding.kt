@@ -21,6 +21,22 @@ object ToolLimitEnding {
         else -> "Partial research only (%s). The following are unverified source extracts, not a final answer."
     }
 
+    /** One word of the answer in the language of the question: Arabic, French, English. */
+    private fun said(lang: String, words: Triple<String, String, String>) = when (lang) {
+        "ar" -> words.first
+        "fr" -> words.second
+        else -> words.third
+    }
+    /** How the two reasons begin that Eagle itself gives for an ending like this one. */
+    private const val LIMIT = "Research reached its"
+    private val LIMIT_WORDS = Triple("بلغ البحث حده", "la recherche a atteint sa limite", "the research reached its limit")
+    private val PAGE = Triple("الصفحة", "Page", "Page")
+    private val SOURCE = Triple("المصدر", "Source", "Source")
+    private val EXTRACT = Triple("مقتطف (غير متحقق منه)", "Extrait (non vérifié)", "Extract (unverified)")
+    private val NOTHING = Triple("لم يصل أي نتيجة مفيدة. أعد السؤال بعبارة أضيق.",
+        "Aucun résultat utilisable. Réessayez avec une question plus précise.",
+        "No usable research results were retrieved. Please retry with a narrower query.")
+
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     fun partialAnswer(
         observations: List<ToolExecutionRecord>,
@@ -53,16 +69,16 @@ object ToolLimitEnding {
                             val title = value.optString("title").take(180)
                             val excerpt = value.optString("text").take(600)
                             if (!url.startsWith("https://") || excerpt.isBlank()) null
-                            else "Page: " + title + "\nSource: " + url.take(500) +
-                                "\nExtract (unverified): " + excerpt
+                            else said(lang, PAGE) + ": " + title + "\n" + said(lang, SOURCE) + ": " + url.take(500) +
+                                "\n" + said(lang, EXTRACT) + ": " + excerpt
                         }
                         else -> null
                     }
                 } catch (_: Exception) { null }
                 safe
             }
-        val note = fallbackHeader(lang).replace("%s", reason)
-        val body = if (evidence.isEmpty()) "$note No usable research results were retrieved. Please retry with a narrower query."
+        val note = fallbackHeader(lang).replace("%s", if (reason.startsWith(LIMIT)) said(lang, LIMIT_WORDS) else reason)
+        val body = if (evidence.isEmpty()) "$note " + said(lang, NOTHING)
                    else "$note\n\n" + evidence.joinToString("\n\n")
         return AgentAnswer(body, observations.toList(), rounds)
     }

@@ -35,15 +35,16 @@ class PersonalTools(private val context: Context) {
             val (start, end) = PersonalData.range(from, a.optInt("days", 7))
             val uri: Uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
                 ContentUris.appendId(it, start); ContentUris.appendId(it, end) }.build()
-            val rows = ArrayList<Triple<String, Long, Long>>(); val places = ArrayList<String>()
+            val rows = ArrayList<Triple<String, Long, Long>>(); val places = ArrayList<String>(); val allDay = HashSet<Int>()
             context.contentResolver.query(uri, arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN,
-                CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION), null, null,
+                CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.ALL_DAY), null, null,
                 CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
                 while (c.moveToNext() && rows.size < PersonalData.MAX_ROWS) {
+                    if (c.getInt(4) == 1) allDay += rows.size
                     rows += Triple(c.getString(0).orEmpty(), c.getLong(1), c.getLong(2)); places += c.getString(3).orEmpty()
                 }
             }
-            JSONObject().put("events", PersonalData.events(rows, places)).toString()
+            JSONObject().put("events", PersonalData.events(rows, places, allDay = allDay)).toString()
         },
         tool("find_contact", "Find a contact's phone numbers by name (part of the name is enough).",
             """{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}""") { a ->

@@ -21,23 +21,23 @@ class CouncilReceiptTest {
         val text = CouncilReceipt.block(listOf(record(answered)))
         assertTrue(text, text.contains("About 384400 km") && text.contains("About 400000 km"))
         assertTrue(text, text.contains("cut to 15 of 9000") && text.contains("stopped at its output limit"))
-        assertTrue(text, text.contains("Numbers only in DeepSeek") && text.contains("AMBIGUOUS_SEPARATOR"))
+        assertTrue(text, text.contains("Numbers only in DeepSeek") && text.contains("read in two ways") && !Regex("[A-Z]+_[A-Z]+").containsMatchIn(text))
         assertTrue(text, text.contains("not proof"))
     }
 
-    @Test fun aFailedMemberIsShownAsFailedWithItsCode() {
+    @Test fun aFailedMemberIsShownAsFailedWithItsReason() {
         val json = """{"success":true,"verdict":"SINGLE_ANSWER","shared_words_percent":0,
             "members":[{"name":"A","untrusted_answer":"fine","truncated":false,"full_length":4},
             {"name":"B","error_code":"HTTP_402"}]}"""
         val text = CouncilReceipt.block(listOf(record(json)))
-        assertTrue(text, text.contains("B: failed (HTTP_402)"))
+        assertTrue(text, text.contains("B: failed (its credit has run out)"))
         val arabic = speaking("ar") { CouncilReceipt.block(listOf(record(json))) }
-        assertTrue(arabic, arabic.contains("B: فشل (HTTP_402)") && !arabic.contains("failed"))
+        assertTrue(arabic, arabic.contains("B: فشل (رصيده انتهى)") && !arabic.contains("failed"))
     }
 
     @Test fun aRefusalBeforeAnythingWasSentSaysNothingWasSent() {
         val text = CouncilReceipt.block(listOf(record("""{"success":false,"error_code":"TOO_MANY_CALLS"}""", false)))
-        assertTrue(text, text.contains("nothing was sent") && text.contains("TOO_MANY_CALLS"))
+        assertTrue(text, text.contains("nothing was sent") && text.contains("limit for this hour"))
     }
 
     @Test fun anOwnerRefusalAndOtherToolsProduceNoBlock() {

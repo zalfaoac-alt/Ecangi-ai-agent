@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.personal.PersonalModule
+import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.tools.formats.OfficeFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter
@@ -27,7 +28,7 @@ internal class CommitmentAndroidPorts(
     override fun now(): Long = System.currentTimeMillis()
 
     private val blocked: SourceOutcome? get() =
-        refusal(StrictLocal.on(), SpendMeter.Store(context).status(SpendMeter.DEEPSEEK).reached)
+        refusal(StrictLocal.on(), SpendMeter.Store(context).status(account(BackupMind.main(context) != null)).reached)
 
     override suspend fun mail(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Mail {
         // Asked by the scan before each request, each question to the model and as it publishes.
@@ -85,6 +86,9 @@ internal class CommitmentAndroidPorts(
 
     internal companion object {
         private val refusal = Regex("HTTP (400|413|422)")
+
+        /** The budget of the model that will be asked: his own chosen one has its own. */
+        fun account(ownModel: Boolean): String = if (ownModel) SpendMeter.BACKUP else SpendMeter.DEEPSEEK
 
         /** The provider works but will not take this one text; asking again and again would block the others. */
         fun refused(message: String): Boolean = refusal.containsMatchIn(message)

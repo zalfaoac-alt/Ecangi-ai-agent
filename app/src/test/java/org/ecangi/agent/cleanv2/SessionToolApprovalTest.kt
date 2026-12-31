@@ -68,8 +68,8 @@ class SessionToolApprovalTest {
 
     @Test fun longContentIsShownInFullUpToTheLimitWithACount() {
         val text = "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 7)
-        val d = SessionToolApproval.describe(call("save_to_file"),
-            JSONObject().put("filename", "x.txt").put("content", text))
+        val d = speaking("en") { SessionToolApproval.describe(call("save_to_file"),
+            JSONObject().put("filename", "x.txt").put("content", text)) }
         assertTrue(d.preview.endsWith("(7 more characters)"))
         assertEquals("x.txt", d.target)
     }

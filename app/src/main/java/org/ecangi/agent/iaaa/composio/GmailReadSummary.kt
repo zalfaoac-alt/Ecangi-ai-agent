@@ -131,12 +131,7 @@ internal object GmailReadSummary {
     private fun hasAttachment(row: JSONObject): Boolean =
         (row.optJSONArray("attachmentList")?.length() ?: 0) > 0 || GmailAttachmentProjection.metadata(row).length() > 0
 
-    /** Names only (addresses are stripped like the sender's); the count tells how many people received it. */
-    private fun people(raw: String?): JSONObject {
-        val entries = raw.orEmpty().split(',').filter { it.isNotBlank() }.take(MAX_PEOPLE)
-        return JSONObject().put("names", JSONArray(entries.map { clean(it.substringBefore('<').trim().trim('"'), PERSON_NAME_CHARS) }
-            .filter { it.isNotEmpty() })).put("count", entries.size)
-    }
+    private fun people(raw: String?): JSONObject = GmailPeople.of(raw) { clean(it, PERSON_NAME_CHARS) }
 
     private fun threadId(row: JSONObject): String? =
         ((row.opt("threadId") as? String) ?: (row.opt("thread_id") as? String))
@@ -292,7 +287,6 @@ internal object GmailReadSummary {
 }
 
 private const val MAX_ADDRESS_CHARS = 320
-private const val MAX_PEOPLE = 20
 private const val PERSON_NAME_CHARS = 80
 private const val MAX_SUMMARY_CHARS = 15000
 private const val FULL_PAGE_SIZE = 10

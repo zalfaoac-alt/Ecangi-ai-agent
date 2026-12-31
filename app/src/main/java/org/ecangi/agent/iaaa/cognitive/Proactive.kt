@@ -35,11 +35,14 @@ object Proactive {
     /** Pure: the lines of the morning note, in the language chosen in Eagle. */
     fun brief(reminders: List<ScheduleStore.Entry>, projects: List<ProjectStore.Project>, today: LocalDate): List<String> {
         val lines = mutableListOf<String>()
+        val clock = org.ecangi.agent.iaaa.Formats.formatter("h:mm a")
+        val bells = mutableListOf<Pair<java.time.LocalTime, String>>()
         reminders.filter { it.enabled }.forEach { e ->
             val at = if (!e.daily) runCatching { LocalDateTime.parse(e.time.trim()) }.getOrNull()?.takeIf { it.toLocalDate() == today }?.toLocalTime()
                 else ScheduleStore.timeOfDay(e.time)?.takeIf { ScheduleStore.daySet(e.days).let { d -> d.isEmpty() || today.dayOfWeek.value in d } }
-            if (at != null) lines += "⏰ " + at.toString().take(5) + " — " + e.text.take(80)
+            if (at != null) bells += at to "⏰ " + at.format(clock) + " — " + e.text.take(80)
         }
+        bells.sortedBy { it.first }.mapTo(lines) { it.second }
         projects.filter { it.status == ProjectStore.Status.ACTIVE }.forEach { p ->
             p.entries.filter { it.kind == "action" && it.state == ProjectStore.ActionState.PLANNED }.forEach { a ->
                 val due = runCatching { LocalDate.parse(a.due.trim().take(10)) }.getOrNull() ?: return@forEach

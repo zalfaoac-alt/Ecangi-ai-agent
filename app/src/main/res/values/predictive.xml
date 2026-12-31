@@ -13,7 +13,7 @@
   <string name="predictive_as_of">Local review at %1$s</string>
   <string name="predictive_empty">No evidence-backed near-term items in the selected local records.</string>
   <string name="predictive_date">Recorded date (Beirut): %1$s</string>
-  <string name="predictive_rank">Base priority relevance: %1$d/100 (not probability)</string>
+  <string name="predictive_rank">Base priority relevance: %1$s/100 (not probability)</string>
   <string name="predictive_overdue">A recorded deadline has passed; verify completion.</string>
   <string name="predictive_due">Prepare for a recorded commitment.</string>
   <string name="predictive_follow">Consider checking a recorded commitment from someone else.</string>
@@ -34,7 +34,7 @@
   <string name="predictive_dismiss">Dismiss</string>
   <string name="predictive_close">Close</string>
   <string name="predictive_open">Open predictive review</string>
-  <string name="predictive_more_overdue">Additional overdue items not shown individually: %1$d</string>
-  <string name="predictive_more_upcoming">Additional upcoming items not shown individually: %1$d</string>
+  <string name="predictive_more_overdue">Additional overdue items not shown individually: %1$s</string>
+  <string name="predictive_more_upcoming">Additional upcoming items not shown individually: %1$s</string>
   <string name="predictive_evidence_changed">Local evidence changed again during review. Old results were cleared; review again when ready.</string>
 </resources>

@@ -288,8 +288,8 @@ internal suspend fun <T> OkHttpClient.awaitCancellable(
                     if (continuation.isActive) continuation.resume(value)
                 } catch (e: Exception) {
                     if (continuation.isActive) continuation.resumeWithException(e)
-                } catch (e: OutOfMemoryError) {
-                    // Unanswered it would leave the request waiting for ever and stop the app; it is one failed reply.
+                } catch (e: VirtualMachineError) {
+                    // Unanswered it would leave the request waiting for ever and stop the app; it is one failed reply (too large, or nested too deep).
                     if (continuation.isActive) continuation.resumeWithException(IOException("The reply is too large for the memory", e))
                 }
             }

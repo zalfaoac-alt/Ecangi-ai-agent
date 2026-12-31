@@ -120,10 +120,9 @@ internal class ComposioExecutionTool(
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
-                (snapshot?.let { "\n\nApproved file snapshot; " + (if (review.session == DirectGmail.SESSION)
-                    "sent directly through Gmail:\n" else "upload to Composio before send:\n") +
-                    it.preview().toString(2) } ?: "") +
-                (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
+                (snapshot?.let { "\n\n" + it.words(direct = review.session == DirectGmail.SESSION) } ?: "") +
+                (if (download?.operation == GmailAttachmentRequest.SAVE)
+                    "\n\n" + org.ecangi.agent.cleanv2.tr("يُحفظ ملفاً جديداً في التنزيلات، ولا يحل محل ملف عندك.") else "") +
                 (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),
                     previewLanguage() == "ar") else ""),
                 review.accounts.map { it.id to it.label }, strict, mayRemember)
