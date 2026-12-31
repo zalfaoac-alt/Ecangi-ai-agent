@@ -153,6 +153,11 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val store = BackgroundTaskStore(applicationContext.filesDir)
         val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
+        if (BackgroundTaskStop.admission() == null) {   // the owner's Stop: ended for good, not kept for later
+            store.cancel(taskId)
+            notifier.clear(taskId)
+            return Result.success()
+        }
         if (store.get(taskId)?.research != null)
             return org.ecangi.agent.iaaa.research.BackgroundResearchAndroidWork.run(
                 applicationContext, store, taskId, lease, expectedStepId)

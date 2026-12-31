@@ -22,7 +22,9 @@ class DurableWritesTest {
         // BackgroundTaskStore writes the staged file then forces its parent directory after the atomic move.
         // BackgroundResearchJournal uses SecureJson for payload writes; its only direct open is read-only
         // parent-directory fsync before the durable operation is acknowledged (journal restart tests).
-        "BackgroundTaskStore.kt" to 2, "BackgroundResearchJournal.kt" to 1,
+        // It also writes a one-byte Stop mark beside the list and forces it to the disk, for a Stop whose list cannot
+        // be saved at that moment (no key, full storage); the next save settles it.
+        "BackgroundTaskStore.kt" to 3, "BackgroundResearchJournal.kt" to 1,
         // FileChannel included: AuditSpendLedger opens a lock marker and forces the staged part;
         // the remaining two calls force the parent directory without writing payload bytes.
         "AuditSpendLedger.kt" to 2, "LostKeyRecovery.kt" to 1, "TaskDispatchFence.kt" to 1,

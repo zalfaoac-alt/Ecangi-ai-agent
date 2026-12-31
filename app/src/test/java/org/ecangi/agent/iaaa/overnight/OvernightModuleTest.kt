@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.overnight
 
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.governance.ApprovalPolicy
@@ -44,6 +45,18 @@ class OvernightModuleTest {
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("overnight_cancel"))
         assertEquals(ActionGate.Category.PRIVATE_READ, ActionGate.categoryOf("overnight_status"))
         assertTrue(module.androidPermissions.isEmpty())
+    }
+
+    @Test fun aStopWhoseTaskListCannotBeOpenedNowStillEndsTonightsWork() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(KEY_BYTES), "AES")
+        try {
+            DeviceKey.override = { key }
+            val id = add("Find open grants").getString("task_id")
+            DeviceKey.override = { null }
+            runCatching { module.halt(OvernightPolicy.STOPPED) }
+            DeviceKey.override = { key }
+            assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
+        } finally { DeviceKey.override = null }
     }
 
     @Test fun aPageOrDocumentCanNeverQueueNightWorkUnasked() {
@@ -183,5 +196,8 @@ class OvernightModuleTest {
         assertFalse(ask(OvernightModule.ADD, steps).getBoolean("success"))
     }
 
-    private companion object { const val APPROVED_BUDGET = 1000L }
+    private companion object {
+        const val APPROVED_BUDGET = 1000L
+        const val KEY_BYTES = 32
+    }
 }

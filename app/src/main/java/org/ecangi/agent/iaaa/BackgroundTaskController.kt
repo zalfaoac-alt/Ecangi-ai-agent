@@ -26,6 +26,8 @@ class BackgroundTaskController(
         fun enqueue(taskId: String, append: Boolean)
         fun cancel(taskId: String)
         fun isActive(taskId: String): Boolean
+        /** Ends every task's work at once, also when the task list itself cannot be read. */
+        fun cancelAll() = Unit
         fun hasResearchWork(taskId: String): Boolean = isActive(taskId)
         fun enqueueResearch(taskId: String): Boolean { enqueue(taskId, false); return hasResearchWork(taskId) }
     }
@@ -38,9 +40,10 @@ class BackgroundTaskController(
 
     fun create(text: String): BackgroundTaskStore.Task = create(BackgroundTaskStore.plan(text))
     fun create(instructions: List<String>): BackgroundTaskStore.Task {
-        val task = store.create(instructions)
-        scheduler.enqueue(task.id, append = false)
-        return task
+        val admitted = BackgroundTaskStop.admission()
+        return checkNotNull(BackgroundTaskStop.ifStill(admitted) {
+            store.create(instructions).also { scheduler.enqueue(it.id, append = false) }
+        }) { BackgroundTaskStop.REFUSED }
     }
 
     internal val researchScheduling = ResearchTaskScheduling(store, scheduler, journalRoot, ::stop, authority)
@@ -53,6 +56,7 @@ class BackgroundTaskController(
     }
 
     fun resume(id: String): Boolean {
+        val admitted = BackgroundTaskStop.admission() ?: return false
         val task = store.get(id) ?: return false
         val allowed = when (task.state) {
             BackgroundTaskStore.State.RUNNING -> !scheduler.isActive(id) && store.reclaimDeadLease(id, task.lease)
@@ -60,13 +64,18 @@ class BackgroundTaskController(
             BackgroundTaskStore.State.QUEUED -> !scheduler.isActive(id)
             else -> false
         }
-        return if (!allowed || store.get(id)?.state != BackgroundTaskStore.State.QUEUED) false
-        else if (task.research == null) { scheduler.enqueue(id, append = false); true }
-        else scheduler.enqueueResearch(id)
+        if (!allowed || store.get(id)?.state != BackgroundTaskStore.State.QUEUED) return false
+        val enqueued = BackgroundTaskStop.ifStill(admitted) {
+            if (task.research == null) { scheduler.enqueue(id, append = false); true }
+            else scheduler.enqueueResearch(id)
+        }
+        if (enqueued == null) store.cancel(id)   // Stop came in between: it must not start by itself later
+        return enqueued == true
     }
 
     /** Opening the app reconciles dead leases without replaying saved checkpoints. */
     fun recoverAbandoned(): List<BackgroundTaskStore.Task> {
+        if (BackgroundTaskStop.admission() == null) BackgroundTaskStop.cancelAll(store, scheduler)
         store.resumable().forEach { task ->
             if ((task.state == BackgroundTaskStore.State.RUNNING ||
                     task.state == BackgroundTaskStore.State.QUEUED) &&
@@ -93,7 +102,7 @@ class BackgroundTaskController(
         return store.delete(id)
     }
 
-    private class AndroidScheduler(context: Context) : Scheduler {
+    internal class AndroidScheduler(context: Context) : Scheduler {
         private val work = WorkManager.getInstance(context)
         private val waitSeconds = 10L
         private val store = BackgroundTaskStore(context.filesDir)
@@ -107,7 +116,7 @@ class BackgroundTaskController(
                     .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
                 // Every step reads the web: without a connection it waits instead of failing.
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .addTag(key(taskId)).build()
+                .addTag(key(taskId)).addTag(ALL).build()
         }
 
         override fun enqueue(taskId: String, append: Boolean) {
@@ -133,6 +142,9 @@ class BackgroundTaskController(
             work.cancelUniqueWork(key(taskId))
             notifier.clearEnd(taskId)
         }
+        override fun cancelAll() {
+            work.cancelAllWorkByTag(ALL)
+        }
         override fun isActive(taskId: String): Boolean = try {
             work.getWorkInfosForUniqueWork(key(taskId)).get(waitSeconds, TimeUnit.SECONDS)
                 .any { !it.state.isFinished }
@@ -140,5 +152,6 @@ class BackgroundTaskController(
             // Fail closed: uncertainty must never steal an active Worker's lease.
             true
         }
+        private companion object { const val ALL = "ignacio-bg" }
     }
 }
