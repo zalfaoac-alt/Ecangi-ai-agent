@@ -37,7 +37,7 @@ class AppSurfaceTest {
 
     @Test fun eagleAsksForThesePermissionsOnly() {
         assertEquals(setOf("SET_ALARM", "READ_CALENDAR", "RECORD_AUDIO", "READ_CONTACTS", "INTERNET",
-            "FOREGROUND_SERVICE",
+            "FOREGROUND_SERVICE", "HIDE_OVERLAY_WINDOWS",
             "POST_NOTIFICATIONS", "USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED",
             "READ_MEDIA_IMAGES",
             "READ_MEDIA_VISUAL_USER_SELECTED", "READ_EXTERNAL_STORAGE"),

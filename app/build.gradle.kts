@@ -71,9 +71,13 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     implementation("org.jsoup:jsoup:1.24.1")
     // Provider independence: Gmail reached directly over IMAP/SMTP (JavaMail for Android and its Gmail extension).
-    implementation("com.sun.mail:android-mail:1.6.7")
-    implementation("com.sun.mail:gimap:1.6.7") { isTransitive = false } // its classes need only android-mail
+    implementation("com.sun.mail:android-mail:1.6.8")
+    implementation("com.sun.mail:gimap:1.6.8") { isTransitive = false } // its classes need only android-mail
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // PDFBox still asks for Bouncy Castle 1.72, which has known faults in reading hostile files; the corrected one instead.
+    constraints {
+        for (part in listOf("bcprov", "bcpkix", "bcutil")) implementation("org.bouncycastle:$part-jdk15to18:1.87")
+    }
     // Phase 4 (memory): encrypted SQLite with FTS5 for the archive index; the same pairing mainstream encrypted apps use.
     implementation("net.zetetic:sqlcipher-android:4.9.0@aar")
     implementation("androidx.sqlite:sqlite:2.4.0")

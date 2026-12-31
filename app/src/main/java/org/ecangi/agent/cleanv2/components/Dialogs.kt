@@ -53,6 +53,7 @@ fun ToolApprovalDialog(
         containerColor = EaglePalette.Panel,
         title = { Text(titleText, color = EaglePalette.Amber) },
         text = {
+            ShieldThisQuestion()
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(bodyText)
                 approvalPreviewText(request, arabic)

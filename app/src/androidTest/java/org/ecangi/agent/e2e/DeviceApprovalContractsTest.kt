@@ -106,4 +106,27 @@ class DeviceApprovalContractsTest : InstrumentationBase() {
             result.cancelAndJoin()
         }
     }
+
+    /** A window of another app over the question would steal his yes: Android itself reports that it is kept away. */
+    @Test fun noOtherAppCanLieOverTheQuestionWhileItIsOpen() {
+        fun kept() = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("dumpsys window windows")).use { String(it.readBytes()) }
+            .contains("HIDE_NON_SYSTEM_OVERLAY_WINDOWS")
+        val open = androidx.compose.runtime.mutableStateOf(false)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                MaterialTheme {
+                    if (open.value) ToolApprovalDialog(
+                        org.ecangi.agent.cleanv2.PendingToolApproval("a", "read_web_page", "https://example.com", ""),
+                        { _, _ -> }, onStop = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertFalse("nothing is asked yet", kept())
+        compose.runOnUiThread { open.value = true }
+        compose.onNodeWithTag("eagle-amber-approval").assertIsDisplayed()
+        compose.waitUntil(20_000L) { kept() }
+    }
 }
