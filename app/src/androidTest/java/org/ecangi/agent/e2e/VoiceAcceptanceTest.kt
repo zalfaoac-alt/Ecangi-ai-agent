@@ -97,6 +97,7 @@ class VoiceAcceptanceTest : InstrumentationBase() {
         app.getSharedPreferences("eagle_voice", 0).edit().clear().commit()
         compose.runOnUiThread {
             VoiceOutput.engine.close()
+            VoiceInput.lastWay = null
             VoiceSources.recognizer = ComponentName(testPackage, "org.ecangi.agent.e2e.FakeVoice\$Recognizer")
             VoiceSources.speaker = testPackage
         }

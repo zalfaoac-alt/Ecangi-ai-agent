@@ -108,7 +108,8 @@ class VoiceInput(private val context: Context) {
     companion object {
         /** The one dictation that has the microphone now, in the chat or in the bottom panel. */
         private var holder: VoiceInput? = null
-        private var lastWay: Attempt? = null
+        /** The way that worked last; tests forget it, so that one does not decide how the next one starts. */
+        @androidx.annotation.VisibleForTesting internal var lastWay: Attempt? = null
 
         /** Closes the microphone wherever it is open: a sent message is never followed by late words. */
         fun closeAll() { holder?.cancel() }
