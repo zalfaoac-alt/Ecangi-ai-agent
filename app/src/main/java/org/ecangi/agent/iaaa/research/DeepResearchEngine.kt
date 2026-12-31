@@ -58,9 +58,8 @@ class DeepResearchEngine(
     private val modelCalls = AtomicInteger(0)
     private val ids = AtomicInteger(0)
     private var providerFailure: Exception? = null
+    private var synthesized = false
     private val observationScope = UUID.randomUUID().toString()
-
-    private fun observationId(recordId: String) = "deep:$observationScope:$recordId"
 
     /** Production never turns a failed deep run into an unlabelled normal response. */
     internal suspend fun runAccepted(question: String, lessons: String = ""): AgentAnswer {
@@ -68,21 +67,51 @@ class DeepResearchEngine(
         val system = if (lessons.isBlank()) JSONArray() else JSONArray().put(JSONObject().put("role", "system")
             .put("content", OutboundPolicy.LESSONS_HEAD + " below to the final report where they do not conflict with " +
                 "the citation and JSON rules:\n" + lessons))
-        val report = run(question, system)
+        var report = run(question, system)
+        var extraRounds = (report?.modelRounds ?: modelCalls.get()) - modelCalls.get()
+        var review = assessResearchGoal(provider, question, report, synthesized, providerFailure)
+        var reviewCalls = review.calls
+        val gaps = review.result.missing
+        // One targeted continuation, within the existing tool budget and only after a known incomplete outcome.
+        // Never restart an uncertain provider call or discard a better-backed initial report.
+        if (gaps.isNotEmpty() && providerFailure == null && ids.get() < maxToolCalls) {
+            val before = learnings.size
+            research(question, "Explicit deliverables still missing: " + gaps.joinToString("; ") +
+                ". Find new primary evidence for these exact goals; do not repeat the previous searches.",
+                minOf(breadth, gaps.size), 1)
+            if (learnings.size > before && providerFailure == null) {
+                val candidate = synthesize(question, system)
+                extraRounds += (candidate?.modelRounds ?: modelCalls.get()) - modelCalls.get()
+                val nextReview = assessResearchGoal(provider, question, candidate, synthesized, providerFailure)
+                reviewCalls += nextReview.calls
+                if (candidate != null && nextReview.result.improves(review.result)) {
+                    report = candidate
+                    review = nextReview
+                }
+            }
+        }
         val lang = org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)
-        val evidence = DeepResearchGate.assess(records).also { it.lang = lang }
+        val all = records.toList()
+        val evidence = DeepResearchGate.assess(all).also { it.lang = lang; it.goalAssessment = review.result }
         if (report == null) DeepResearchText.rethrowIfBlocked(providerFailure, evidence.distinctPages)
         return (report ?: AgentAnswer(JSONObject().put("mode", "chat").put("answer",
-            DeepResearchText.ending(DeepResearchText.cause(records), lang))
-            .put("citations", JSONArray()).toString(), records.toList(), modelCalls.get()))
-            .copy(researchEvidence = evidence)
+            DeepResearchText.ending(DeepResearchText.cause(all), lang))
+            .put("citations", JSONArray()).toString(), all, modelCalls.get()))
+            .copy(toolResults = all, researchEvidence = evidence,
+                modelRounds = modelCalls.get() + extraRounds + reviewCalls)
     }
 
     /** Legacy read-only harness API; the production orchestrator uses runAccepted. */
     suspend fun run(question: String, system: JSONArray): AgentAnswer? {
         research(question, question, breadth, depth)
+        return synthesize(question, system)
+    }
+
+    private suspend fun synthesize(question: String, system: JSONArray): AgentAnswer? {
+        synthesized = false
         val found = synchronized(learnings) { learnings.toList() }
         if (found.isEmpty()) return null
+        if (providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) return observedOnly(question, found)
         val changes = ResearchMeasurements.changes(measurements) { tool(arithmetic, it) }
         val conflicts = ResearchMeasurements.conflicts(measurements)
         if (conflicts.isNotEmpty()) return AgentAnswer(ResearchMeasurements.unresolved(
@@ -98,6 +127,7 @@ class DeepResearchEngine(
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
         val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
+        synthesized = true
         return AgentAnswer(result, all, modelCalls.get() + kept.extraRounds)
     }
 
@@ -135,12 +165,13 @@ class DeepResearchEngine(
     }
 
     private suspend fun research(question: String, direction: String, width: Int, level: Int) {
+        if (providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) return
         if (width < 1 || level < 1 || ids.get() >= maxToolCalls) return
         val known = synchronized(learnings) { learnings.map { it.text } }
         val queries = DeepResearchPrompts.typedQueries(complete(plainMessages(
             DeepResearchPrompts.queries(question, direction, width, known))), width)
         for (query in queries.sortedByDescending { it.counter }) {
-            if (ids.get() >= maxToolCalls) break
+            if (ids.get() >= maxToolCalls || providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) break
             if (searched.add(query.text.lowercase(java.util.Locale.ROOT))) explore(question, query, width, level)
         }
     }
@@ -189,8 +220,9 @@ class DeepResearchEngine(
             .filter { it.startsWith("https://") }
         val pages = mutableListOf<Page>()
         var attempted = 0
+        val maxAttempts = minOf(maxToolCalls.toLong(), pagesPerQuery.toLong() * 2L).toInt()
         for (url in urls) {
-            if (attempted >= pagesPerQuery || ids.get() >= maxToolCalls) break
+            if (pages.size >= pagesPerQuery || attempted >= maxAttempts || ids.get() >= maxToolCalls) break
             val key = DeepResearchGate.urlKey(url) ?: continue
             if (!visited.add(key)) continue
             attempted++
@@ -205,7 +237,7 @@ class DeepResearchEngine(
     private suspend fun tool(t: NativeTool, args: JSONObject): ToolExecutionRecord? {
         coroutineContext.ensureActive()
         if (ids.get() >= maxToolCalls) return null
-        val id = observationId(ids.incrementAndGet().toString())
+        val id = "deep:$observationScope:${ids.incrementAndGet()}"
         val name = t.definition.name
         val call = NativeToolCall(id, name, args.toString())
         val journal = coroutineContext[LiveExecutionJournal]
@@ -224,9 +256,13 @@ class DeepResearchEngine(
     }
 
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
-    private suspend fun complete(messages: JSONArray): String? = try {
+    private suspend fun complete(messages: JSONArray): String? =
+        if (providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) null else try {
         modelCalls.incrementAndGet()
-        provider.ask(messages).content?.trim()?.takeIf { it.isNotEmpty() }
+        val reply = provider.ask(messages)
+        // Acknowledged later responses clear only transient attempt state; earlier failure receipts remain.
+        providerFailure = null
+        reply.content?.trim()?.takeIf { it.isNotEmpty() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

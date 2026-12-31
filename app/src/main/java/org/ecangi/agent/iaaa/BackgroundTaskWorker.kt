@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.modules.WorkLease
 import org.ecangi.agent.GroqKeyStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,7 +34,23 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             val step = store.begin(taskId, workerId, expectedStepId) ?: return Outcome.SKIPPED
             val task = requireNotNull(store.get(taskId))
             onStart(task.next + 1, task.steps.size)
-            val result = execute(step.instruction)
+            val owns = {
+                store.get(taskId)?.let { current ->
+                    current.state == BackgroundTaskStore.State.RUNNING && current.lease == workerId &&
+                        current.steps.getOrNull(current.next)?.id == step.id
+                } == true
+            }
+            val result = try {
+                withContext(WorkLease.joined(owns)) {
+                    requireDispatchAuthority()
+                    execute(step.instruction).also { requireDispatchAuthority() }
+                }
+            } catch (e: CancellationException) {
+                // A persisted task cancellation is distinct from cancellation of the enclosing coroutine.
+                currentCoroutineContext().ensureActive()
+                if (!owns()) return Outcome.SKIPPED
+                throw e
+            }
             if (!store.complete(taskId, workerId, step.id, result)) return Outcome.SKIPPED
             return if (store.get(taskId)?.state == BackgroundTaskStore.State.COMPLETED)
                 Outcome.FINISHED else Outcome.CHECKPOINTED

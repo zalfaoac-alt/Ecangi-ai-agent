@@ -55,5 +55,18 @@ internal object DeepResearchText {
         "Limited research ($pages/$needed separate pages; search for opposing evidence: " +
             if (opposed) "done)." else "not completed).")
 
+    fun goalNotice(result: ResearchGoalAssessment.Result, lang: String): String = when (result.status) {
+        ResearchGoalAssessment.Status.ASSESSED -> ""
+        ResearchGoalAssessment.Status.NOT_ASSESSED -> say(lang,
+            "لم يثبت اكتمال أهداف البحث.", "La couverture des objectifs n’est pas établie.",
+            "Completion of the research objectives is not established.")
+        ResearchGoalAssessment.Status.SYNTHESIS_UNAVAILABLE -> say(lang,
+            "البحث غير مكتمل: لم يتوفر تقرير تحليلي.", "Recherche inachevée : synthèse indisponible.",
+            "Research incomplete: a synthesized report was unavailable.")
+        ResearchGoalAssessment.Status.INCOMPLETE -> say(lang,
+            "أهداف لم تُستوفَ: ", "Objectifs non satisfaits : ", "Objectives not fulfilled: ") +
+            result.missing.joinToString("; ")
+    }
+
     private fun say(lang: String, ar: String, fr: String, en: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
 }
