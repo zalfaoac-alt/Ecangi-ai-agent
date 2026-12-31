@@ -112,8 +112,8 @@ internal fun PhoneFolderSearchDialog(initialFolder: Uri? = null, onDismiss: () -
         confirmButton = { TextButton(enabled = canSearchPhoneFolder(tree != null, query, request != null),
             modifier = Modifier.why(WhyNot.first(
                 (request != null) to WhyNot.WORKING,
-                (tree == null) to org.ecangi.agent.cleanv2.tr("اختر مجلداً أولاً."),
-                (query.trim().isEmpty()) to org.ecangi.agent.cleanv2.tr("اكتب ما تبحث عنه."))),
+                (tree == null) to stringResource(R.string.phone_folder_need_folder),
+                (query.trim().isEmpty()) to stringResource(R.string.phone_folder_need_query))),
             onClick = { tree?.let { page = null; request = FolderScan(it, query) } }) {
             Text(stringResource(R.string.phone_folder_search))
         } },

@@ -18,6 +18,7 @@ class IgnacioApplication : Application(), Configuration.Provider {
         PDFBoxResourceLoader.init(this)
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
         org.ecangi.agent.cleanv2.components.FormatChoice.load(this)
+        org.ecangi.agent.iaaa.BackgroundTaskStop.follow(this)
         VaultInstaller.install(this)
         org.ecangi.agent.cleanv2.ChatLeftovers.resume(this)
         org.ecangi.agent.cleanv2.Retention.resume(this)

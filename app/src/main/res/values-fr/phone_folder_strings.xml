@@ -12,4 +12,6 @@
     <string name="phone_folder_close">Fermer</string>
     <string name="phone_folder_not_local">Choisissez un dossier stocké sur le téléphone. Les dossiers distants ou inaccessibles ne sont pas parcourus.</string>
     <string name="phone_folder_unavailable">Dossier inaccessible. Sélectionnez-le de nouveau pour autoriser la lecture.</string>
+    <string name="phone_folder_need_folder">Choisissez d\'abord un dossier.</string>
+    <string name="phone_folder_need_query">Saisissez ce que vous cherchez.</string>
 </resources>

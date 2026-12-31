@@ -237,11 +237,18 @@ class ScheduleStore(private val file: File) {
     /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */
     private fun read(): List<Entry> {
         // A missing key throws Damaged; unlike an absent store, it must never be overwritten.
+        val existed = file.exists()
         var out = emptyList<Entry>()
+        var opened = false
         SecureJson.read(file) { text ->
             val a = JSONArray(text)
             out = (0 until a.length()).map { decode(a.getJSONObject(it)) }
+            opened = true
         }
+        // A list that cannot be read falls back to the version saved just before it; only when both are broken is
+        // the owner told, once, that the reminders and daily tasks must be set again.
+        if (existed && !opened) org.ecangi.agent.iaaa.StorageRecovery.report("Your reminders and daily tasks could not " +
+            "be read. The damaged file was kept and a new list was started: please set them again.")
         return out
     }
 

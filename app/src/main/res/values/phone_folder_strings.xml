@@ -12,4 +12,6 @@
     <string name="phone_folder_close">Close</string>
     <string name="phone_folder_not_local">Choose a folder from device storage. Cloud folders and inaccessible folders are not searched.</string>
     <string name="phone_folder_unavailable">Folder unavailable. Select it again to grant read access.</string>
+    <string name="phone_folder_need_folder">Choose a folder first.</string>
+    <string name="phone_folder_need_query">Type what to search for.</string>
 </resources>

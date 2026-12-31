@@ -12,4 +12,6 @@
     <string name="phone_folder_close">إغلاق</string>
     <string name="phone_folder_not_local">اختر مجلداً من ذاكرة الجهاز. لا يشمل البحث المجلدات السحابية أو غير المتاحة.</string>
     <string name="phone_folder_unavailable">المجلد غير متاح. اختره مجدداً لمنح إذن القراءة.</string>
+    <string name="phone_folder_need_folder">اختر مجلداً أولاً.</string>
+    <string name="phone_folder_need_query">اكتب ما تبحث عنه.</string>
 </resources>
