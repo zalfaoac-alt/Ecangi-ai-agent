@@ -68,6 +68,22 @@ object PhotoLogic {
         return clusters.map { it.files.toList() }.filter { it.size > 1 }
     }
 
+    data class DuplicateCounts(val exactExtraCopies: Int, val similarPhotos: Int)
+
+    /** Byte-identical extras are counted within each SHA unit, even inside a mixed look-alike cluster. */
+    fun duplicateCounts(groups: List<List<Hashed>>, active: () -> Unit = {}): DuplicateCounts {
+        var exact = 0
+        var similar = 0
+        for (group in groups) {
+            active()
+            val units = group.groupingBy(Hashed::sha).eachCount()
+            exact += units.values.sumOf { it - 1 }
+            if (units.size > 1) similar += group.size
+        }
+        active()
+        return DuplicateCounts(exact, similar)
+    }
+
     /** The copy to suggest keeping: the sharpest (most pixels), then the biggest file, then the oldest. */
     fun keep(group: List<Hashed>): Hashed = group.sortedWith(compareByDescending<Hashed> { it.photo.pixels }
         .thenByDescending { it.photo.size }.thenBy { it.photo.taken }).first()
