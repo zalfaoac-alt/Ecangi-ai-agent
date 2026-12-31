@@ -94,6 +94,9 @@ class VoiceAcceptanceTest : InstrumentationBase() {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(grant)).use { it.readBytes() }
         tell("reset")
         app.getSharedPreferences("eagle_voice", 0).edit().clear().commit()
+        // VoiceInput.lastWay is process-global and remembers the way that worked in an earlier test;
+        // each test starts from none, so the order of tests cannot change which way is tried first.
+        VoiceInput::class.java.getDeclaredField("lastWay").apply { isAccessible = true }.set(null, null)
         compose.runOnUiThread {
             VoiceOutput.engine.close()
             VoiceSources.recognizer = ComponentName(testPackage, "org.ecangi.agent.e2e.FakeVoice\$Recognizer")
