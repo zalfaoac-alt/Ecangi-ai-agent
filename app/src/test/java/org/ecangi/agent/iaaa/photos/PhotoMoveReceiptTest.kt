@@ -23,11 +23,14 @@ class PhotoMoveReceiptTest {
     @Test fun replacementWithTheSameSizeNeverCountsAsMovedOrAlreadyThere() {
         val original = initial.copy(generationAdded = 12)
         val replaced = result.copy(generationAdded = 13, generationModified = 13)
-        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original, result.copy(storeVersion = "version-b"), destination, true))
-        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original, replaced, destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original,
+            result.copy(storeVersion = "version-b"), destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(original, replaced, destination,
+            true))
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
             PhotoMoveReceipt.classify(original.copy(relativePath = destination), replaced, destination, false))
-        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial.copy(generationAdded = 0), result, destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
+            PhotoMoveReceipt.classify(initial.copy(generationAdded = 0), result, destination, true))
     }
 
     @Test fun genuineMoveMayAdvanceModificationGenerationButNotIdentity() {

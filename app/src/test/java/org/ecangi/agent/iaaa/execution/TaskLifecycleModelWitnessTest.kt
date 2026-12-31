@@ -27,13 +27,16 @@ class TaskLifecycleModelWitnessTest {
             Event.ALL_DONE to State.VERIFYING, Event.RESOURCE_MISSING to State.WAITING_FOR_RESOURCE,
             Event.PAUSE to State.PAUSED, Event.CANCEL to State.CANCELLED),
         State.RUNNING to mapOf(Event.NEEDS_APPROVAL to State.WAITING_FOR_APPROVAL, Event.STEP_DONE to State.QUEUED,
-            Event.ALL_DONE to State.VERIFYING, Event.TRANSIENT_ERROR to State.RETRYING, Event.RESOURCE_MISSING to State.WAITING_FOR_RESOURCE,
+            Event.ALL_DONE to State.VERIFYING, Event.TRANSIENT_ERROR to State.RETRYING,
+            Event.RESOURCE_MISSING to State.WAITING_FOR_RESOURCE,
             Event.GIVE_UP to State.FAILED, Event.LEASE_LOST to State.QUEUED, Event.PAUSE to State.PAUSED,
             Event.UNCERTAIN to State.OUTCOME_UNKNOWN, Event.CANCEL to State.CANCELLED),
-        State.WAITING_FOR_RESOURCE to mapOf(Event.RESOURCE_BACK to State.QUEUED, Event.PAUSE to State.PAUSED, Event.CANCEL to State.CANCELLED),
+        State.WAITING_FOR_RESOURCE to mapOf(Event.RESOURCE_BACK to State.QUEUED, Event.PAUSE to State.PAUSED,
+            Event.CANCEL to State.CANCELLED),
         State.RETRYING to mapOf(Event.RETRY_DUE to State.QUEUED, Event.RESOURCE_MISSING to State.WAITING_FOR_RESOURCE,
             Event.GIVE_UP to State.FAILED, Event.PAUSE to State.PAUSED, Event.CANCEL to State.CANCELLED),
-        State.PAUSED to mapOf(Event.RESUME to State.QUEUED, Event.UNCERTAIN to State.OUTCOME_UNKNOWN, Event.CANCEL to State.CANCELLED),
+        State.PAUSED to mapOf(Event.RESUME to State.QUEUED, Event.UNCERTAIN to State.OUTCOME_UNKNOWN,
+            Event.CANCEL to State.CANCELLED),
         State.VERIFYING to mapOf(Event.VERIFIED to State.COMPLETED, Event.FINISHED_UNVERIFIED to State.COMPLETED,
             Event.VERIFY_FAILED to State.FAILED, Event.GIVE_UP to State.FAILED, Event.LEASE_LOST to State.VERIFYING,
             Event.PAUSE to State.PAUSED, Event.CANCEL to State.CANCELLED),
@@ -59,7 +62,8 @@ class TaskLifecycleModelWitnessTest {
         val old = DeviceKey.override
         DeviceKey.override = { SecretKeySpec(ByteArray(32) { 61 }, "AES") }
         try {
-            for (state in states) for (event in Event.values()) {
+            val pairs = states.flatMap { state -> Event.values().map { state to it } }
+            for ((state, event) in pairs) {
                 val expected = model.getValue(state)[event]
                 assertEquals("$state $event machine", expected, TaskMachine.next(state,event))
                 if (state == State.CREATED) continue
@@ -67,7 +71,8 @@ class TaskLifecycleModelWitnessTest {
                 val first = ExecutionStore(file) { 10_000L }
                 val task = first.create("synthetic workflow", "fixture", listOf(
                     ExecutionStore.Step("read", "calculate", "arithmetic", "{}", "fixture")))
-                path(state).forEach { e -> assertNotNull("fixture path $state $e", ExecutionStore(file) { 10_000L }.apply(task.id,e)) }
+                path(state).forEach { e -> assertNotNull("fixture path $state $e",
+                    ExecutionStore(file) { 10_000L }.apply(task.id,e)) }
                 val before = checkNotNull(ExecutionStore(file) { 10_000L }.get(task.id))
                 assertEquals(state,before.state)
                 val result = ExecutionStore(file) { 10_000L }.apply(task.id,event)

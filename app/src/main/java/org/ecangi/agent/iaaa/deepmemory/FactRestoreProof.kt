@@ -56,7 +56,7 @@ internal object FactRestoreProof {
     private fun scopeMatches(a: Fact, b: Fact) = ChatProject.sameScope(a.project, b.project)
 
     /** More than a day ahead of this phone: a wrong clock. Such a time may not be stored, so it cannot be compared. */
-    private fun ahead(time: Long) = time - 24L * 60 * 60_000 > System.currentTimeMillis()
+    private fun ahead(time: Long) = time - java.util.concurrent.TimeUnit.DAYS.toMillis(1) > System.currentTimeMillis()
 
     private fun exact(f: Fact, i: Fact): Boolean =
         f.text == i.text && f.kind == i.kind && (f.updated == i.updated || ahead(i.updated)) && !ahead(f.updated) &&

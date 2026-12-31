@@ -70,7 +70,8 @@ class SessionToolApprovalTest {
         var entries = "• family: one"
         val approval = SessionToolApproval { entries }
         for (added in listOf(true, false)) {
-            val pending = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key", "family")) }
+            val pending = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key",
+                "family")) }
             val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
             if (added) entries += "\n• family: two"
             approval.decide(shown.id, true)

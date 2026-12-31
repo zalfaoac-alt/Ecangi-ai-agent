@@ -20,7 +20,8 @@ internal object ComposioMoney {
     /** Input names, letters only, that hold a means of payment. */
     private val instruments = setOf("cardnumber", "cardtoken", "cvv", "cvc", "iban", "swiftcode",
         "accountnumber", "routingnumber", "bankaccount", "bankaccountid", "paymentmethod", "paymentmethodid",
-        "paymentsource", "paymenttoken", "paymentintent", "walletaddress", "fromwallet", "towallet", "beneficiary", "beneficiaryid")
+        "paymentsource", "paymenttoken", "paymentintent", "walletaddress", "fromwallet",
+        "towallet", "beneficiary", "beneficiaryid")
     private val prices = setOf("currency", "currencycode", "amount", "amountcents", "totalamount", "price",
         "unitamount")
     private const val MAX_DEPTH = 8

@@ -20,7 +20,8 @@ class ContextDifferentialWitnessTest {
         200,project=project)
     private fun store(name:String="summary.json")=SessionSummaries(File(tmp.root,name))
     private fun add(s:ChatSession,text:String,covered:Int=5) {
-        store().put(ConversationIdentity.sessionKey(s),covered,text,ConversationIdentity.fingerprint(s.messages,covered))
+        store().put(ConversationIdentity.sessionKey(s),covered,text,ConversationIdentity.fingerprint(s.messages,
+            covered))
     }
     private fun items(sessions:List<ChatSession>)=MemorySearch.summaryItems(store().toJson(),sessions).map{it.text}
     @Test fun orderPermutationDoesNotChooseWrongHistoryAtIdenticalClock() {
@@ -32,7 +33,8 @@ class ContextDifferentialWitnessTest {
     }
     @Test fun indistinguishableHistoryFailsClosedForEveryOrder() {
         val a=chat("a","p");val b=chat("b","q")
-        for(order in listOf(listOf(a,b),listOf(b,a))) assertNull(ConversationIdentity.match(order,a.messages.takeLast(8),8))
+        for(order in listOf(listOf(a,b),listOf(b,a))) assertNull(ConversationIdentity.match(order,
+            a.messages.takeLast(8),8))
     }
     @Test fun trashedDuplicateCannotObstructOneLiveIdentity() {
         val a=chat("a","p");val b=chat("b","q").copy(trashed=true)
@@ -71,7 +73,8 @@ class ContextDifferentialWitnessTest {
     }
     @Test fun connectorResponseNeverBecomesIndexedModelContext() {
         val a=ChatSession("a","a",listOf(ChatMessage("user","quasar fixture",100),
-            ChatMessage("assistant","PRIVATE_SYNTHETIC_CONNECTOR_RESULT",101,localConnectorResult=true)),102,project="p")
+            ChatMessage("assistant","PRIVATE_SYNTHETIC_CONNECTOR_RESULT",101,
+                localConnectorResult=true)),102,project="p")
         val row=ArchiveSearch.rowsOf(a,emptySet(),Long.MIN_VALUE,true).single().second
         assertTrue(row.contains("quasar fixture"));assertFalse(row.contains("PRIVATE_SYNTHETIC_CONNECTOR_RESULT"))
     }

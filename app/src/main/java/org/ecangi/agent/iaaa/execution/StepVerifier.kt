@@ -50,8 +50,8 @@ object StepVerifier {
             "web_search" -> if (validSearch(json)) ok("results found") else Verdict(false, "no verified search results")
             "read_web_page" -> if (validPage(json)) ok("page read") else Verdict(false, "page not read")
             // A result must be the tool's own finite number, never a textual or overflowed non-number.
-            "arithmetic" -> if (json != null && !contradictsSuccess(json) && finiteNumber(json.opt("result")) &&
-                org.ecangi.agent.iaaa.arithmeticAnswers(json, arguments))
+            "arithmetic" -> if (json?.takeIf { !contradictsSuccess(it) && finiteNumber(it.opt("result")) &&
+                    org.ecangi.agent.iaaa.arithmeticAnswers(it, arguments) } != null)
                 ok("computed") else Verdict(false, "no computed result")
             "save_to_file" -> savedFile(json, arguments)
             "remind_at", "schedule_daily", "cancel_schedule" -> when {

@@ -11,17 +11,15 @@ internal object PhotoTrashReadback {
     enum class Outcome { VERIFIED, UNCHANGED, UNCONFIRMED }
     data class Snapshot(val target: String, val generationAdded: Long, val storeVersion: String, val trashed: Boolean) {
         fun valid() = target.isNotBlank() && generationAdded > 0 && storeVersion.isNotBlank()
+        fun sameRow(other: Snapshot) = valid() && copy(trashed = other.trashed) == other
     }
 
     fun classify(before: Snapshot?, after: Snapshot?, desired: Boolean): Outcome {
-        if (before == null || after == null || !before.valid() || !after.valid() ||
-            before.target != after.target || before.generationAdded != after.generationAdded ||
-            before.storeVersion != after.storeVersion) return Outcome.UNCONFIRMED
-        if (before.trashed == after.trashed) return Outcome.UNCHANGED
-        return if (after.trashed == desired) Outcome.VERIFIED else Outcome.UNCONFIRMED
+        if (before == null || after == null || !before.sameRow(after)) return Outcome.UNCONFIRMED
+        return if (before.trashed == after.trashed) Outcome.UNCHANGED
+            else if (after.trashed == desired) Outcome.VERIFIED else Outcome.UNCONFIRMED
     }
 
-    @android.annotation.TargetApi(30)
     fun snapshot(context: Context, resolver: ContentResolver, uri: Uri): Snapshot? = runCatching {
         val volume = uri.pathSegments.firstOrNull() ?: return null
         val version = MediaStore.getVersion(context, volume) ?: return null

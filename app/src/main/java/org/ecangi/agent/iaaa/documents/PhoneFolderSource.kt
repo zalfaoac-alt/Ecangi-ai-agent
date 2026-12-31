@@ -16,15 +16,18 @@ internal class PhoneFolderSource(private val resolver: ContentResolver) {
         val ctx = currentCoroutineContext()
         require(accepts(tree.scheme, tree.authority, DocumentsContract.isTreeUri(tree)))
         val root = DocumentsContract.getTreeDocumentId(tree)
-        PhoneFolderSearch.find(root, query, offset, { id ->
+        PhoneFolderSearch.find(PhoneFolderSearch.Tree(root, { id ->
             val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
-            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+                Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
             resolver.query(uri, columns, null, null, null)?.use { cursor ->
+                val type = cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+                val flags = cursor.getColumnIndexOrThrow(Document.COLUMN_FLAGS)
                 buildList {
                     while (cursor.moveToNext()) {
                         ctx.ensureActive()
-                        val mime = cursor.getString(2).orEmpty()
-                        val isVirtual = cursor.getInt(3) and Document.FLAG_VIRTUAL_DOCUMENT != 0
+                        val mime = cursor.getString(type).orEmpty()
+                        val isVirtual = cursor.getInt(flags) and Document.FLAG_VIRTUAL_DOCUMENT != 0
                         add(PhoneFolderSearch.Entry(cursor.getString(0).orEmpty(), cursor.getString(1).orEmpty(),
                             mime == Document.MIME_TYPE_DIR, !isVirtual && mime.startsWith("text/")))
                     }
@@ -33,7 +36,7 @@ internal class PhoneFolderSource(private val resolver: ContentResolver) {
         }, { entry ->
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, entry.id)
             resolver.openInputStream(uri)?.bufferedReader() ?: throw IOException("Document unavailable")
-        }, ctx::ensureActive)
+        }), query, offset, ctx::ensureActive)
     }
 
     companion object {

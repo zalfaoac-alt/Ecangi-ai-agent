@@ -124,7 +124,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         opened(showRadar, "radar") -> { { org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false } } }
         opened(showPredictive, PredictiveModule.ID) -> { { predictiveScreen(registry) { showPredictive = false } } }
         opened(showLearning, "learning") -> { { learningScreen { showLearning = false } } }
-        opened(showPhoneFolder, "documents") -> { { PhoneFolderSearchDialog { showPhoneFolder = false } } }
+        opened(showPhoneFolder, "documents") -> { { phoneFolderSearchDialog { showPhoneFolder = false } } }
         else -> null
     }
     if (own != null) {
@@ -180,7 +180,8 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                 if (row.id == "learning" && row.enabled) TextButton(onClick = { showLearning = true }) {
                                     Text(LearningText.of(LocalConfiguration.current).open)
                                 }
-                                if (row.id == "documents" && row.enabled) TextButton(onClick = { showPhoneFolder = true }) {
+                                if (row.id == "documents" && row.enabled)
+                                TextButton(onClick = { showPhoneFolder = true }) {
                                     Text(stringResource(R.string.phone_folder_title))
                                 }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&

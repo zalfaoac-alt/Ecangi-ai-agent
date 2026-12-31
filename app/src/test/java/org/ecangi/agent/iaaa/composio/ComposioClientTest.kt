@@ -241,10 +241,17 @@ class ComposioClientTest {
         try {
             val f = Fake()
             val c = client(f, Sessions("trs_current"))
-            f.reply(200, """{"slug":"MAIL_SEND","name":"Send","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]}""")
-            f.reply(200, """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"payments"}]}}""")
-            f.reply(200, """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"mail"}}]}""")
-            f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+            f.reply(200,
+                """{"slug":"MAIL_SEND","name":"Send","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]}""")
+            f.reply(200,
+                """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api",
+                    "meta":{"categories":[{"slug":"payments"}]}}""")
+            f.reply(200,
+                """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,
+                    "toolkit":{"slug":"mail"}}]}""")
+            f.reply(200,
+                """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,
+                    "proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
             val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Pay this", "")
             val answer = kotlinx.coroutines.withContext(ComposioRun(approvals) + owner) {

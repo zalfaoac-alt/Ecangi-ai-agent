@@ -5,11 +5,12 @@
     <string name="phone_folder_change">Choose another folder</string>
     <string name="phone_folder_query">Name or text to find</string>
     <string name="phone_folder_running">Searching the selected folder…</string>
-    <string name="phone_folder_totals">%1$d matches in %2$d files examined.</string>
-    <string name="phone_folder_partial">Partial coverage: %1$d files without a content match could not be read; %2$d folders were not read.</string>
+    <string name="phone_folder_totals">%1$s matches in %2$s files examined.</string>
+    <string name="phone_folder_partial">Partial coverage: %1$s files without a content match could not be read; %2$s folders were not read.</string>
     <string name="phone_folder_next">Next results</string>
     <string name="phone_folder_search">Search</string>
     <string name="phone_folder_close">Close</string>
     <string name="phone_folder_not_local">Choose a folder from device storage. Cloud folders and inaccessible folders are not searched.</string>
     <string name="phone_folder_unavailable">Folder unavailable. Select it again to grant read access.</string>
+    <string name="phone_folder_first">Choose a folder, then write what to find.</string>
 </resources>

@@ -26,15 +26,14 @@ internal object FactoryResetScreen {
 
     /** A Settings page too large to look through is treated as one that may erase the phone. */
     fun <N> shows(packageName: String?, root: N, id: (N) -> String?, children: (N) -> List<N>): Boolean {
-        if (packageName !in settings) return false
         val waiting = ArrayDeque(listOf(root))
         var seen = 0
-        while (waiting.isNotEmpty()) {
-            if (++seen > MAX_NODES) return true
+        var found = false
+        while (packageName in settings && !found && waiting.isNotEmpty()) {
             val node = waiting.removeLast()
-            if (mark(packageName, id(node))) return true
+            found = ++seen > MAX_NODES || mark(packageName, id(node))
             waiting += children(node)
         }
-        return false
+        return found
     }
 }

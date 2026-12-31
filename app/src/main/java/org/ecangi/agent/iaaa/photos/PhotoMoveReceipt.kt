@@ -38,7 +38,8 @@ internal object PhotoMoveReceipt {
     fun classify(before: Location?, after: Location?, destination: String, writeAccepted: Boolean): Item {
         if (before == null || after == null || after.relativePath != destination ||
             !before.valid() || !after.valid() || after.bytes != before.bytes ||
-            before.generationAdded != after.generationAdded || before.storeVersion != after.storeVersion) return Item.UNCONFIRMED
+            before.generationAdded != after.generationAdded || before.storeVersion != after.storeVersion)
+            return Item.UNCONFIRMED
         if (before.relativePath == destination) return Item.ALREADY_THERE
         return if (writeAccepted) Item.MOVED else Item.UNCONFIRMED
     }

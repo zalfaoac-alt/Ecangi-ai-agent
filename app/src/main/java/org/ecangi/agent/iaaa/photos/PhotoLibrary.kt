@@ -191,15 +191,15 @@ class PhotoLibrary(private val context: Context) {
         PhotoPublication.create(resolver, collection, name, album, mime, active, write)
 
     /** Bind a concrete readable MediaStore row to its identity and database version. */
-    @androidx.annotation.RequiresApi(30)
     internal fun moveLocation(u: Uri): PhotoMoveReceipt.Location? = runCatching {
         val volume = u.pathSegments.firstOrNull() ?: return null
         val version = MediaStore.getVersion(context, volume) ?: return null
         val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.GENERATION_MODIFIED)
         val row = resolver.query(u, columns, null, null, null)?.use { c ->
-            if (!c.moveToFirst() || (0..3).any(c::isNull)) null
-            else PhotoMoveReceipt.Location(c.getString(0), c.getLong(1), c.getLong(2), c.getLong(3), version)
+            if (!c.moveToFirst() || columns.indices.any(c::isNull)) null
+            else PhotoMoveReceipt.Location(c.getString(0), c.getLong(1), c.getLong(2),
+                c.getLong(columns.lastIndex), version)
                 .takeIf { it.valid() && !c.moveToNext() }
         } ?: return null
         resolver.openFileDescriptor(u, "r")?.use { fd ->

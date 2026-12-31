@@ -35,8 +35,12 @@ class BudgetConservationWitnessTest {
             if (kind == "timeout") throw java.net.SocketTimeoutException("synthetic lost reply")
             val response = when(kind) {
                 "unknown" -> """{"choices":[{"message":{"content":"fixture"}}]}"""
-                "bad-usage" -> """{"model":"deepseek-flash","usage":{"prompt_tokens":0,"prompt_cache_hit_tokens":0,"completion_tokens":-1}}"""
-                else -> """{"model":"deepseek-flash","usage":{"prompt_tokens":0,"prompt_cache_hit_tokens":0,"completion_tokens":$output}}"""
+                "bad-usage" ->
+                    """{"model":"deepseek-flash","usage":{"prompt_tokens":0,
+                        "prompt_cache_hit_tokens":0,"completion_tokens":-1}}"""
+                else ->
+                    """{"model":"deepseek-flash","usage":{"prompt_tokens":0,
+                        "prompt_cache_hit_tokens":0,"completion_tokens":$output}}"""
             }
             Response.Builder().request(c.request()).protocol(Protocol.HTTP_1_1)
                 .code(if(kind=="503")503 else 200).message("fixture").body(response.toResponseBody()).build()
@@ -48,7 +52,8 @@ class BudgetConservationWitnessTest {
                 .tag(SpendBound::class.java,bound?.let(::SpendBound)).build()).execute().close() }.exceptionOrNull()
         }
         fun status() = store().statusAt("deepseek",time)
-        fun blocked(bound: Long?) { val before=wire; assertTrue(call(bound) is SpendMeter.BudgetReached); assertEquals(before,wire) }
+        fun blocked(bound: Long?) { val before=wire
+            assertTrue(call(bound) is SpendMeter.BudgetReached); assertEquals(before,wire) }
         fun exact(known: Long, unknown: Long?) {
             val s=status(); assertEquals(known,s.month); assertEquals(unknown,s.atMost)
         }

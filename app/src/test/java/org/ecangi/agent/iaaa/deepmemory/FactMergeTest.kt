@@ -19,7 +19,8 @@ class FactMergeTest {
         val now = 1_000_000_000_000L
         val s = store("a")
         val mine = s.add("Lives in Beirut", FACT, now = 10, status = Status.PROVISIONAL)!!
-        val forged = FactStore.encode(mine).put("text", "Lives in Rome").put("status", "CONFIRMED").put("updated", Long.MAX_VALUE)
+        val forged = FactStore.encode(mine).put("text", "Lives in Rome").put("status", "CONFIRMED").put("updated",
+            Long.MAX_VALUE)
         assertEquals(0, s.mergeFrom(org.json.JSONArray().put(forged), now))
         assertEquals(mine, s.get(mine.id))
         assertEquals("a day between two phones is ordinary", 1,

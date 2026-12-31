@@ -169,7 +169,8 @@ class ScreenPolicyTest {
     }
 
     @Test fun brokersExchangesAndTransferAppsAreBlockedByPackageAndByName() {
-        listOf("net.metaquotes.metatrader5", "com.kraken.trade", "com.bybit.app", "com.okinc.okex.gp", "com.kubi.kucoin",
+        listOf("net.metaquotes.metatrader5", "com.kraken.trade", "com.bybit.app", "com.okinc.okex.gp",
+            "com.kubi.kucoin",
             "co.uk.getmondo", "de.number26.android", "io.metamask", "atws.app", "com.tradingview.tradingviewapp",
             "com.Plus500", "com.xm.webapp", "com.exness.android.pa", "com.ledger.live", "MetaTrader 5", "Kraken Pro",
             "OKX", "N26", "Suyool", "XM", "Ledger Live").forEach { assertTrue(it, ScreenPolicy.isBlockedPackage(it)) }

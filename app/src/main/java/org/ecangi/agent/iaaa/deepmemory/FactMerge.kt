@@ -26,7 +26,7 @@ internal object FactMerge {
 
     /**
      * Stages what changes; the number of facts that did. A record from a wrong clock would win every later merge and
-     * undo what he says from now on (EAG-012): it never replaces a fact of this phone, and as a new one it is dated now.
+     * undo what he says from now on (EAG-012): it never replaces a fact of this phone, and a new one is dated now.
      */
     fun merged(incoming: Fact, pending: PendingFacts, backend: FactBackend, now: Long): Int {
         val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id)
@@ -42,7 +42,8 @@ internal object FactMerge {
 
     private fun dated(f: Fact, now: Long): Fact {
         fun at(time: Long) = if (ahead(time, now)) now else time
-        return f.copy(created = at(f.created), updated = at(f.updated), history = f.history.map { it.copy(at = at(it.at)) })
+        return f.copy(created = at(f.created), updated = at(f.updated),
+            history = f.history.map { it.copy(at = at(it.at)) })
     }
 
     /** Two versions of one fact: the newer words, unless they were only inferred against his own. */

@@ -38,16 +38,20 @@ class RestoreSixStoreCutpointWitnessTest {
         SecureJson.vaultDamaged=false;SecureJson.vaultForeign=false;SecureJson.unresolved=emptySet()
         SecureJson.acknowledgedAt=0;SecureJson.restoring=false;SecureJson.restoreHeld=false
     }
-    @After fun cleanup() {DeviceKey.override=null;DeviceKey.resetForTests();SecureJson.recovered=null;SecureJson.setAside=null}
+    @After fun cleanup() {DeviceKey.override=null;DeviceKey.resetForTests()
+        SecureJson.recovered=null;SecureJson.setAside=null}
 
     private fun stages(calls: MutableList<Int>,cut:Int=-1, before:Boolean=false): List<suspend ()->Unit> =
         (0..5).map { i -> suspend {
             calls+=i
             if(i==cut&&before) error("fixture before stage")
             when(i) {
-                0 -> FactStore(f("facts.json")).mergeFrom(JSONArray("""[{"id":"f","text":"Fixture preference","updated":1}]"""))
-                1 -> SessionSummaries(f("summaries.json")).mergeFrom(JSONObject("""{"s":{"covered":2,"text":"Synthetic summary"}}"""))
-                2 -> ProjectStore(f("projects.json")).mergeFrom(JSONArray("""[{"id":"p","name":"Synthetic project","updated":1}]"""))
+                0 -> FactStore(f("facts.json")).mergeFrom(
+                    JSONArray("""[{"id":"f","text":"Fixture preference","updated":1}]"""))
+                1 -> SessionSummaries(f("summaries.json")).mergeFrom(
+                    JSONObject("""{"s":{"covered":2,"text":"Synthetic summary"}}"""))
+                2 -> ProjectStore(f("projects.json")).mergeFrom(
+                    JSONArray("""[{"id":"p","name":"Synthetic project","updated":1}]"""))
                 3 -> SourceLedger(tmp.root).mergeFrom(listOf(source))
                 4 -> UsageLedger(f("usage.json")).mergeDays(mapOf(day to dayValue))
                 5 -> memory().mergeBackup(snapshot)
@@ -95,7 +99,8 @@ class RestoreSixStoreCutpointWitnessTest {
     }
     @Test fun allStoresRemainPendingUntilVerificationCommit()=runBlocking {
         val calls=mutableListOf<Int>();assertFalse(journal().applyStages(backup,stages(calls)))
-        verify();assertTrue(journal().pending());assertTrue(journal().baselinedRecord());assertEquals(6,journal().nextStage(backup))
+        verify();assertTrue(journal().pending());assertTrue(journal().baselinedRecord());assertEquals(6,
+            journal().nextStage(backup))
         journal().commit();assertFalse(journal().pending())
     }
     @Test fun verificationRewindReplaysAllSixRealPortsWithoutDuplication()=runBlocking {

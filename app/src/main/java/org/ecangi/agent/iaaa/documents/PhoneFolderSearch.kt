@@ -5,53 +5,66 @@ import java.io.Reader
 
 /** Local scan of a selected tree. IDs and contents are deliberately absent from the result. */
 internal object PhoneFolderSearch {
+    const val MAX_QUERY = 4096
+    private const val PAGE = 25
+
+    /** What the scan needs of the chosen folder. */
+    class Tree(val root: String, val children: (String) -> List<Entry>, val open: (Entry) -> Reader)
+
     data class Entry(val id: String, val name: String, val folder: Boolean, val plainText: Boolean = false)
     data class Result(
         val matches: List<String>, val totalMatches: Int, val filesExamined: Int,
         val filesNotRead: Int, val foldersNotRead: Int, val nextOffset: Int?
     )
 
-    fun find(
-        root: String, query: String, offset: Int, children: (String) -> List<Entry>,
-        open: (Entry) -> Reader, check: () -> Unit = {}
-    ): Result {
+    fun find(tree: Tree, query: String, offset: Int, check: () -> Unit = {}): Result {
         val phrase = query.trim()
-        require(phrase.isNotEmpty() && phrase.length <= 4096 && offset >= 0)
-        val pending = ArrayDeque<Pair<Entry, String>>()
-        pending.add(Entry(root, "", true) to "")
-        val visited = mutableSetOf<String>()
-        val page = mutableListOf<String>()
-        var matches = 0
-        var examined = 0
-        var unread = 0
-        var unavailable = 0
-        while (pending.isNotEmpty()) {
-            check()
-            val (entry, path) = pending.removeFirst()
-            if (!visited.add(entry.id)) continue
-            if (entry.folder) {
-                val rows = readOrNull { children(entry.id) }
-                if (rows == null) unavailable++
-                else rows.sortedWith(compareBy(Entry::name, Entry::id)).asReversed().forEach { child ->
-                    check()
-                    if (safeName(child.name)) pending.addFirst(child to if (path.isEmpty()) child.name else "$path/${child.name}")
-                    else if (child.folder) unavailable++ else unread++
-                }
-            } else {
-                examined++
-                val hit = entry.name.contains(phrase, ignoreCase = true) || if (!entry.plainText) {
-                    unread++; false
-                } else {
-                    readOrNull { open(entry).use { contains(it, phrase, check) } } ?: false.also { unread++ }
-                }
-                if (hit) {
-                    if (matches >= offset && page.size < 25) page.add(path)
-                    matches++
-                }
+        require(phrase.length in 1..MAX_QUERY && offset >= 0)
+        return Scan(tree, phrase, offset, check).run()
+    }
+
+    private class Scan(val tree: Tree, val phrase: String, val offset: Int, val check: () -> Unit) {
+        private val pending = ArrayDeque(listOf(Entry(tree.root, "", true) to ""))
+        private val visited = mutableSetOf<String>()
+        private val page = mutableListOf<String>()
+        private var matches = 0
+        private var examined = 0
+        private var unread = 0
+        private var unavailable = 0
+
+        fun run(): Result {
+            while (pending.isNotEmpty()) {
+                check()
+                val (entry, path) = pending.removeFirst()
+                if (visited.add(entry.id)) if (entry.folder) folder(entry, path) else file(entry, path)
+            }
+            val seen = offset.toLong() + page.size
+            return Result(page.toList(), matches, examined, unread, unavailable,
+                if (seen < matches) seen.toInt() else null)
+        }
+
+        private fun folder(entry: Entry, path: String) {
+            val rows = readOrNull { tree.children(entry.id) }
+            if (rows == null) unavailable++
+            rows.orEmpty().sortedWith(compareBy(Entry::name, Entry::id)).asReversed().forEach { child ->
+                check()
+                if (safeName(child.name)) pending.addFirst(child to "$path/${child.name}".removePrefix("/"))
+                else if (child.folder) unavailable++ else unread++
             }
         }
-        val seen = offset.toLong() + page.size
-        return Result(page.toList(), matches, examined, unread, unavailable, if (seen < matches) seen.toInt() else null)
+
+        private fun file(entry: Entry, path: String) {
+            examined++
+            val named = entry.name.contains(phrase, ignoreCase = true)
+            // null: its words could not be looked at
+            val hit = if (named) true
+                else if (entry.plainText) readOrNull { tree.open(entry).use { contains(it, phrase, check) } } else null
+            if (hit == null) unread++
+            if (hit == true) {
+                if (matches >= offset && page.size < PAGE) page.add(path)
+                matches++
+            }
+        }
     }
 
     private fun safeName(name: String) = name.isNotBlank() && !name.startsWith(".") && name.none {
@@ -64,7 +77,7 @@ internal object PhoneFolderSearch {
         catch (_: IllegalArgumentException) { null }
 
     private fun contains(reader: Reader, phrase: String, check: () -> Unit): Boolean {
-        val buffer = CharArray(4096)
+        val buffer = CharArray(MAX_QUERY)
         var tail = ""
         while (true) {
             check()

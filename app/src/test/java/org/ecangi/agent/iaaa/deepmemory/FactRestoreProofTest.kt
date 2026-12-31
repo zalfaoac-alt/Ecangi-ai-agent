@@ -50,14 +50,17 @@ class FactRestoreProofTest {
     @Test fun aRecordFromTheFutureIsVerifiedWithTheTimeOfThisPhone() {
         val far = System.currentTimeMillis() * 50
         val local = store()
-        local.mergeFrom(rows(row("known", "synthetic owner value", "P", 10), row("guess", "synthetic guess", "P", 10, FixtureState.PROVISIONAL)))
+        local.mergeFrom(rows(row("known", "synthetic owner value", "P", 10), row("guess", "synthetic guess", "P",
+            10, FixtureState.PROVISIONAL)))
         val before = baseline(local)
-        val incoming = rows(row("known", "synthetic other value", "P", far), row("fresh", "synthetic fresh value", "P", far),
+        val incoming = rows(row("known", "synthetic other value", "P", far), row("fresh", "synthetic fresh value",
+            "P", far),
             row("sure", "synthetic guess", "P", far))
         local.mergeFrom(incoming)
         val good = FactRestoreProof.check(incoming, local, before)
         assertEquals(listOf(2, 1, 0), listOf(good.restored, good.preserved, good.missing))
-        assertTrue("nothing is stored ahead of this phone", local.all(true).all { it.updated <= System.currentTimeMillis() })
+        assertTrue("nothing is stored ahead of this phone",
+            local.all(true).all { it.updated <= System.currentTimeMillis() })
         val broken = store().also { it.mergeFrom(incoming) }
         assertTrue(FactRestoreProof.check(incoming, broken, before).missing > 0)
     }

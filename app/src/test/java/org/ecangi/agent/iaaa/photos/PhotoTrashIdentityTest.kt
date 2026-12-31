@@ -8,9 +8,12 @@ class PhotoTrashIdentityTest {
 
     @Test fun replacedItemsAndStoreVersionChangesNeverVerifyTrash() {
         val after = before.copy(trashed = true)
-        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before, after.copy(generationAdded = 13L), true))
-        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before, after.copy(storeVersion = "db-b"), true))
-        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before, after.copy(target = "content://media/external/images/3"), true))
+        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before,
+            after.copy(generationAdded = 13L), true))
+        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before,
+            after.copy(storeVersion = "db-b"), true))
+        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before,
+            after.copy(target = "content://media/external/images/3"), true))
     }
 
     @Test fun onlyObservedTransitionsOfTheSameItemAreVerified() {
@@ -23,6 +26,8 @@ class PhotoTrashIdentityTest {
 
     @Test fun missingOrUnestablishedIdentityRemainsUnknown() {
         assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before, null, true))
-        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED, PhotoTrashReadback.classify(before.copy(generationAdded = 0), before.copy(generationAdded = 0, trashed = true), true))
+        assertEquals(PhotoTrashReadback.Outcome.UNCONFIRMED,
+            PhotoTrashReadback.classify(before.copy(generationAdded = 0), before.copy(generationAdded = 0,
+            trashed = true), true))
     }
 }
