@@ -180,9 +180,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                 if (row.id == "learning" && row.enabled) TextButton(onClick = { showLearning = true }) {
                                     Text(LearningText.of(LocalConfiguration.current).open)
                                 }
-                                if (row.id == "documents" && row.enabled)
-                                TextButton(onClick = { showPhoneFolder = true }) {
-                                    Text(stringResource(R.string.phone_folder_title))
+                                if (row.id == "documents" && row.enabled) {
+                                    TextButton(onClick = { showPhoneFolder = true }) {
+                                        Text(stringResource(R.string.phone_folder_title))
+                                    }
                                 }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
                                     android.os.Build.VERSION.SDK_INT >= 34 &&
