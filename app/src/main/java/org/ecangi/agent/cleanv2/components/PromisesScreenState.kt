@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.promises.PromiseScan
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.spend.SpendMeter
 
 internal class PromisesScreenState(
     private val summary: MutableState<IntArray>,
@@ -178,6 +179,7 @@ internal class PromisesScreenScan(
             if (!currentCoroutineContext().isActive) throw error
             PromisesNotice(R.string.promises_scan_stopped)
         }
+        is SpendMeter.BudgetReached -> PromisesNotice(R.string.promises_scan_budget)
         else -> failureNotice(error, "scan", R.string.promises_scan_failed)
     }
 }

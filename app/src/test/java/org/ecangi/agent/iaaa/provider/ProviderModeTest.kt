@@ -57,8 +57,9 @@ class ProviderModeTest {
             it.told = told
         }
     private val said = mutableListOf<String>()
+    private var shown = true
     private val told = object : ServiceTold {
-        override fun moving(cause: Throwable) { said += "moving after ${world.chats.size}" }
+        override fun moving(cause: Throwable): Boolean { said += "moving after ${world.chats.size}"; return shown }
         override fun stopped(cause: Throwable, freeAsked: Boolean): Throwable =
             cause.also { if (it is SpendMeter.BudgetReached) said += "stopped, free asked: $freeAsked" }
         override fun answered(name: String) { said += "answered: $name" }
@@ -110,6 +111,18 @@ class ProviderModeTest {
         assertEquals("all are down", "budget reached", say())
         assertEquals(setOf("key-one", "key-two"), world.chats.map { it.key }.toSet())
         assertEquals(0, gemini)
+    }
+
+    /** "على أن يعلمني بداية": with notifications off, unattended work waits; the chat itself says it. */
+    @Test fun workBehindHisBackDoesNotMoveWhenHisPhoneDidNotShowTheNotice() = runBlocking {
+        ready("one")
+        paid = ::budget
+        shown = false
+        val quiet = withContext(PhoneIntents.Owner("research") + PhoneIntents.Unattended) {
+            runCatching { chat().complete(conversation(), JSONArray(), "auto").content }.exceptionOrNull()?.message }
+        assertEquals("budget reached", quiet)
+        assertTrue(world.chats.isEmpty())
+        assertTrue(say().endsWith("ok"))
     }
 
     /** His words of 31 December 2026: told first, then the free service by itself; if none can, he is told. */

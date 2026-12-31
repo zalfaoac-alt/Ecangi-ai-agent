@@ -188,6 +188,8 @@ class OperationalHarmonyJourneyDeviceTest {
         val states = CommitmentStateStore(app.filesDir)
         states.change { CommitmentState(CommitmentSettings(sources = setOf(CommitmentSource.CHATS), briefing = false)) }
         assertTrue(registry.setEnabled(CommitmentModule.ID, true, confirmed = true))
+        // He set a budget: without one, and without a free service, his chats wait and he is told (31 Dec 2026).
+        org.ecangi.agent.iaaa.spend.SpendMeter.Store(app).setBudget(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK, 5.0)
         var readActual = false
         ModelProviderFactory.modelOverride = { object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {

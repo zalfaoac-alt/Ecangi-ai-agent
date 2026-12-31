@@ -1,12 +1,10 @@
-package org.ecangi.agent.iaaa.overnight
+package org.ecangi.agent.iaaa.provider
 
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ask
-import org.ecangi.agent.iaaa.provider.FreeFirstRoute
-import org.ecangi.agent.iaaa.provider.PaidFirstRoute
-import org.ecangi.agent.iaaa.provider.ServiceTold
+import org.ecangi.agent.iaaa.overnight.OvernightAuthorization
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,13 +14,14 @@ import org.junit.Test
 import java.io.IOException
 
 /** His rule of 31 December 2026 in the night: told first, then a free service, else it stops and tells him. */
-class OvernightHandoverTest {
+class BudgetHandoverTest {
     private val log = mutableListOf<String>()
     private var paid: () -> ModelTurn = { throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "limit") }
     private var free: () -> ModelTurn = { ModelTurn("free") }
     private var ready = true
     private var running = true
     private var freeOnly = false
+    private var shown = true
 
     private fun service(name: String, answer: () -> ModelTurn) = object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
@@ -31,12 +30,13 @@ class OvernightHandoverTest {
         }
     }
     private val told = object : ServiceTold {
-        override fun moving(cause: Throwable) { log += "told: moving" }
+        override fun moving(cause: Throwable): Boolean = shown.also { log += "told: moving" }
+        override fun untold(cause: Throwable): Throwable = cause.also { log += "waits untold" }
         override fun stopped(cause: Throwable, freeAsked: Boolean): Throwable = cause.also { log += "told: stopped" }
         override fun answered(name: String) { log += "told: $name" }
         override fun why(cause: Throwable, language: String) = ""
     }
-    private fun step(route: Boolean = true) = OvernightHandover(service("paid") { paid() },
+    private fun step(route: Boolean = true) = BudgetHandover(service("paid") { paid() },
         if (!route) null else PaidFirstRoute({ true }, {
             listOf(FreeFirstRoute.Candidate("one", { ready }, service("free") { free() })) }, { "no free service" }),
         told, { freeOnly }) { if (!running) throw OvernightAuthorization.Refused(OvernightAuthorization.INACTIVE) }
@@ -74,6 +74,23 @@ class OvernightHandoverTest {
         free = { throw IOException("HTTP 503") }
         assertEquals("BudgetReached", ask(step()))
         assertEquals(listOf("paid", "told: moving", "free", "told: stopped"), log)
+    }
+
+    @Test fun aFreeServiceThatFailsInTheMiddleOfTheWorkStopsItAndTellsHim() {
+        for (failure in listOf("HTTP 503", "HTTP 429", "timeout")) {
+            log.clear(); free = { ModelTurn("free") }
+            val night = step()
+            assertEquals("free", ask(night))
+            free = { throw IOException(failure) }
+            assertEquals(failure, "BudgetReached", ask(night))
+            assertEquals(listOf("paid", "told: moving", "free", "free", "paid", "told: stopped"), log)
+        }
+    }
+
+    @Test fun whenHisPhoneDoesNotShowTheNoticeTheWorkWaits() {
+        shown = false
+        assertEquals("BudgetReached", ask(step()))
+        assertEquals(listOf("paid", "told: moving", "waits untold"), log)
     }
 
     @Test fun anotherFailureNeverMovesTheNightToAnotherServiceAndStopHoldsForTheFreeOneToo() {

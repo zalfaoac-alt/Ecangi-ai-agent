@@ -18,6 +18,11 @@ class ScreenLabelTest {
             assertTrue(inside, ScreenPolicy.isSensitive(ScreenLabel.of("", "", listOf(inside))))
             assertTrue(inside, ScreenPolicy.isSensitive(ScreenLabel.of("Cart", "row", listOf("1", "2", "3", "4", "5", "6", inside))))
         }
+        for (id in listOf("btn_pay", "pay_button", "buttonPay", "btn_send", "icDelete2", "PayNow", "send-1"))
+            assertTrue(id, ScreenPolicy.isSensitive(ScreenLabel.of("", id)))
+        assertFalse(ScreenPolicy.isSensitive(ScreenLabel.of("", "btn_payload")))
+        assertFalse("its words say what it is", ScreenPolicy.isSensitive(ScreenLabel.of("Photo", "post_item")))
+        assertTrue(ScreenPolicy.isSensitive(ScreenLabel.of("Row", "", listOf("Clear", "data"))))
         assertTrue("its hidden name says it", ScreenPolicy.isSensitive(ScreenLabel.of("", "delete", listOf("OK"))))
         assertFalse(ScreenPolicy.isSensitive(ScreenLabel.of("Cart", "row", listOf("Two items"))))
     }

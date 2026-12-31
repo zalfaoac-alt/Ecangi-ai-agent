@@ -14,10 +14,7 @@ import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.provider.BoundMind
-import org.ecangi.agent.iaaa.provider.FreeChatRoutes
-import org.ecangi.agent.iaaa.provider.FreeProviderPolicy
-import org.ecangi.agent.iaaa.provider.ProviderMode
-import org.ecangi.agent.iaaa.provider.ServiceTold
+import org.ecangi.agent.iaaa.provider.BudgetHandover
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
@@ -169,8 +166,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             val reply = authorization.responseGuard(recordUnknown)
             mind?.provider(app, wire, reply) ?: ModelProviderFactory.deepSeek(app, wire, reply)
         }
-        val model = OvernightHandover(authorization.model(primary), FreeChatRoutes.unattended(app), ServiceTold.of(app),
-            { FreeProviderPolicy(app).mode == ProviderMode.FREE_ONLY }, authorization::requireRunning)
+        val model = BudgetHandover.of(app, authorization.model(primary), allowed = authorization::requireRunning)
         val response = NativeToolOrchestrator(model, tools, permissions, allowModules = false).run(prompt)
         currentCoroutineContext().ensureActive()
         val sources = AnswerSourceFlow().sessionSources(response.toolResults)

@@ -5,10 +5,10 @@ import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ask
-import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.personal.PersonalModule
-import org.ecangi.agent.iaaa.provider.BackupMind
+import org.ecangi.agent.iaaa.provider.BudgetHandover
+import org.ecangi.agent.iaaa.provider.ServiceTold
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.tools.formats.OfficeFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter
@@ -20,20 +20,20 @@ import java.io.IOException
 
 /** The engine's sources on the real phone, all through the connectors, readers and permissions Eagle already has. */
 internal class CommitmentAndroidPorts(
-    private val context: Context, private val registry: ModuleRegistry
+    private val context: Context, private val registry: ModuleRegistry,
+    private val told: ServiceTold = ServiceTold.of(context)
 ) : CommitmentPorts {
     private val alerts = CommitmentAlerts(context)
     private val readers = listOf(TextFormatAdapter(), PdfFormatAdapter(), OfficeFormatAdapter())
 
     override fun now(): Long = System.currentTimeMillis()
 
-    private val blocked: SourceOutcome? get() =
-        refusal(StrictLocal.on(), SpendMeter.Store(context).status(account(BackupMind.main(context) != null)).closed)
+    private val sources = CommitmentBudget(context, told)
 
     override suspend fun mail(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Mail {
         // Asked by the scan before each request, each question to the model and as it publishes.
         val lease = PromisePublication.admit(registry) { ModuleRegistry.activeOrNull() === registry && granted() }
-        val reason = blocked ?: SourceOutcome.UNAVAILABLE.takeIf { lease == null }
+        val reason = sources.waiting() ?: SourceOutcome.UNAVAILABLE.takeIf { lease == null }
         if (reason != null || lease == null) {
             val report = SourceReport(reason ?: SourceOutcome.UNAVAILABLE, now())
             return CommitmentPorts.Mail(emptyList(), report, state)
@@ -43,7 +43,7 @@ internal class CommitmentAndroidPorts(
     }
 
     override suspend fun chats(state: CommitmentState): CommitmentPorts.Texts {
-        val reason = blocked
+        val reason = sources.waiting(chats = true)
         val sessions = ChatHistoryManager.loadSessions(context)
         return if (reason != null || ChatHistoryManager.unreadable)
             CommitmentPorts.Texts(emptyList(), SourceReport(reason ?: SourceOutcome.UNAVAILABLE, now()), state)
@@ -51,7 +51,7 @@ internal class CommitmentAndroidPorts(
     }
 
     override suspend fun files(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Texts {
-        val reason = blocked
+        val reason = sources.waiting()
         return if (reason != null) CommitmentPorts.Texts(emptyList(), SourceReport(reason, now()), state)
         else CommitmentFiles(PickedFolders(context), { file ->
             readers.firstOrNull { it.supports(file) }?.extractText(file)
@@ -61,9 +61,11 @@ internal class CommitmentAndroidPorts(
     override suspend fun calendar(): List<CalendarSlot>? =
         if (registry.isEnabled(PersonalModule.ID)) CommitmentCalendar(context).read(now()) else null
 
-    override suspend fun model(prompt: String): String {
-        if (blocked != null) throw IOException("model not available now")
-        val provider = PromiseScan.extractionProvider(ModelProviderFactory.create(context))
+    override suspend fun model(prompt: String, source: CommitmentSource?): String {
+        val chats = source == CommitmentSource.CHATS
+        if (sources.waiting(chats) != null) throw IOException("model not available now")
+        val approved = PromiseScan.extractionProvider(ModelProviderFactory.create(context))
+        val provider = if (chats) BudgetHandover.of(context, approved, told) else approved
         val question = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
         val turn = try {
             provider.ask(question)

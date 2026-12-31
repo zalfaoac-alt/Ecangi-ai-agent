@@ -41,9 +41,11 @@ class BackgroundTaskController(
     fun create(text: String): BackgroundTaskStore.Task = create(BackgroundTaskStore.plan(text))
     fun create(instructions: List<String>): BackgroundTaskStore.Task {
         val admitted = BackgroundTaskStop.admission()
-        return BackgroundTaskStop.ifStill(admitted) {
-            store.create(instructions).also { scheduler.enqueue(it.id, append = false) }
-        } ?: throw BackgroundTaskStop.Refused()
+        val task = BackgroundTaskStop.ifStill(admitted) { store.create(instructions) }
+            ?: throw BackgroundTaskStop.Refused()
+        // A Stop from here on ends the saved task, so the work below finds nothing to do.
+        scheduler.enqueue(task.id, append = false)
+        return task
     }
 
     internal val researchScheduling = ResearchTaskScheduling(store, scheduler, journalRoot, ::stop, authority)
@@ -65,7 +67,7 @@ class BackgroundTaskController(
             else -> false
         }
         val enqueued = if (!allowed || store.get(id)?.state != BackgroundTaskStore.State.QUEUED) false
-        else BackgroundTaskStop.ifStill(admitted) {
+        else BackgroundTaskStop.ifStill(admitted) { true }?.let {
             if (task.research == null) { scheduler.enqueue(id, append = false); true }
             else scheduler.enqueueResearch(id)
         }

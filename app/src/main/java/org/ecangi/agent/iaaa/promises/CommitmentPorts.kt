@@ -16,7 +16,7 @@ internal interface CommitmentPorts {
     /** Null when the calendar cannot be read now. */
     suspend fun calendar(): List<CalendarSlot>?
     /** One question to the owner's approved model. Throws when it cannot answer. */
-    suspend fun model(prompt: String): String
+    suspend fun model(prompt: String, source: CommitmentSource?): String
     /** The owner's own standing preferences, from the one learning store. */
     suspend fun lessons(): String
     /** True only when Android accepted the notification. */

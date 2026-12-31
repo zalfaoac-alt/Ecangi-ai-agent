@@ -77,7 +77,11 @@ class PromiseScanRecoveryTest {
         for (failure in failures) {
             val fixture = Fixture()
             val thrown = runCatching { fixture.scan(modelFailure = failure) }.exceptionOrNull()
-            val expected = if (failure is CancellationException) "STOPPED_BY_OWNER" else "PROMISE_MODEL_UNAVAILABLE"
+            val expected = when (failure) {
+                is CancellationException -> "STOPPED_BY_OWNER"
+                is SpendMeter.BudgetReached -> "budget reached"   // he reads that it waits for his budget
+                else -> "PROMISE_MODEL_UNAVAILABLE"
+            }
             assertEquals(expected, thrown?.message)
             assertEquals(listOf("a", "b"), fixture.reads)
             assertEquals(listOf("a", "b"), fixture.calls)

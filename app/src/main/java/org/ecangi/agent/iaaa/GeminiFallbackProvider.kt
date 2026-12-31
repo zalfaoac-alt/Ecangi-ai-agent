@@ -178,9 +178,16 @@ class GeminiFallbackProvider(
         val budget = cause is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached
         if (!budget && !failed) throw cause
         why = cause
-        if (canGoOn()) told?.moving(cause)
-        val turn = takeOver(messages, tools, toolChoice, outage = !budget)
-        return named(turn ?: throw told?.stopped(cause, true) ?: cause, selectedName)
+        // In the chat the answer itself says it; work behind his back waits when he could not be told.
+        val untold = canGoOn() && told?.moving(cause) == false && !attended()
+        val turn = if (untold) null else takeOver(messages, tools, toolChoice, outage = !budget)
+        if (turn != null) return named(turn, selectedName)
+        throw (if (untold) told?.untold(cause) else told?.stopped(cause, true)) ?: cause
+    }
+
+    private suspend fun attended(): Boolean = kotlin.coroutines.coroutineContext.let {
+        it[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner] != null &&
+            it[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] == null
     }
 
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */

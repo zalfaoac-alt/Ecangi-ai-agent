@@ -66,7 +66,7 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     override suspend fun lessons(): String = "- he calls Dana the supplier"
     override fun now(): Long = clock
 
-    override suspend fun model(prompt: String): String {
+    override suspend fun model(prompt: String, source: CommitmentSource?): String {
         if (!online) throw IOException("offline")
         questions += prompt
         beforeAnswer()

@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.composio.GmailIntentLookup
 import org.ecangi.agent.iaaa.composio.GmailReadSummary
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -212,6 +213,8 @@ internal object PromiseScanCollection {
         throw e
     } catch (e: PromiseScan.IncompleteRead) {
         throw e
+    } catch (e: SpendMeter.BudgetReached) {
+        throw e   // he is told that it waits for his budget
     } catch (_: Exception) {
         // A transport/provider failure with an unknown outcome is terminal.
         throw PromiseScan.ExtractionUnavailable()

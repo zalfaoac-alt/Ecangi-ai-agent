@@ -17,21 +17,32 @@ internal object ScreenLabel {
     fun of(own: String, id: String, inside: List<String> = emptyList()): String {
         val names = listOf(own, inside.take(NAMED_BY).joinToString(" "), id)
         val name = names.firstOrNull { it.isNotBlank() }.orEmpty()
-        val hidden = (inside + id).filter { ScreenPolicy.isSensitive(it) && it !in name }
+        // A name for programmers is all that an icon has: "btn_pay" and "buttonPay" say "pay".
+        val coded = if (name == id) words(id) else id
+        val hidden = (inside + inside.joinToString(" ") + coded).distinct()
+            .filter { ScreenPolicy.isSensitive(it) && it !in name }
         return (listOf(name) + hidden).joinToString(" ").trim()
     }
 
     fun of(node: AccessibilityNodeInfo): String {
         val id = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
         // A field to write in is named by itself: the hint inside it is not a button.
-        return of(own(node), id, if (node.isClickable && !node.isEditable) inside(node) else emptyList())
+        val button = node.isClickable && !node.isEditable
+        return of(own(node), id, if (button) described(node) + inside(node) else emptyList())
     }
+
+    private fun words(id: String): String =
+        id.replace(Regex("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|[_\\-.]+"), " ")
 
     fun own(node: AccessibilityNodeInfo): String =
         node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
 
     private fun pressed(node: AccessibilityNodeInfo, button: Rect): Boolean =
         Rect().also(node::getBoundsInScreen).contains(button.centerX(), button.centerY())
+
+    /** Its second name, when it has words as well. */
+    private fun described(node: AccessibilityNodeInfo): List<String> =
+        listOf(node.contentDescription?.toString().orEmpty()).filter { it.isNotBlank() && !node.text.isNullOrBlank() }
 
     /** The words a tap in the middle of [button] would press: its own labels, and any control under that point. */
     private fun inside(button: AccessibilityNodeInfo): List<String> {

@@ -69,6 +69,7 @@ class InsightEngine(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                (e as? org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached)?.let { limits.add(it.text) }   // his money
                 note(label, "failed: ${e.javaClass.simpleName}"); why("failed"); null
             }
         }
@@ -101,8 +102,7 @@ class InsightEngine(
             val raw = generate(g, conventional, quick)
             if (guard.stopped()) return stoppedAt("generate")
             if (raw.isEmpty()) {
-                limits.add("No provider returned a valid idea.")
-                return outcome(Status.NONE, quick)
+                return limits.add("No provider returned a valid idea.").let { outcome(Status.NONE, quick) }
             }
 
             stage("group")

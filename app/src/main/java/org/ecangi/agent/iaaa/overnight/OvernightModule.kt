@@ -16,6 +16,7 @@ import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.provider.BudgetHandover
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
@@ -62,7 +63,7 @@ class OvernightModule internal constructor(
         { OvernightManual.facts(context, it) },
         { schedule(context.applicationContext, 0L, fromWorker = false, manual = true) },
         { ModelProviderFactory.primaryId(context.applicationContext) },
-        { OvernightHandover.freeReady(context.applicationContext) },
+        { BudgetHandover.freeReady(context.applicationContext) },
         { schedule(context.applicationContext, 0L, fromWorker = false) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
         // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
@@ -279,7 +280,7 @@ class OvernightModule internal constructor(
             return inputsOf(SpendMeter.Store(context).status(SpendMeter.account(provider)), ScreenPolicy.stopped.get(),
                 readSwitch, provider) { ModuleRegistry.activeOrNull()?.isEnabled(ID) }
                 .let {
-                    it.copy(budgetReached = it.budgetReached && !(readSwitch && OvernightHandover.freeReady(context)))
+                    it.copy(budgetReached = it.budgetReached && !(readSwitch && BudgetHandover.freeReady(context)))
                 }
         }
 

@@ -42,7 +42,7 @@
     <string name="commit_state_partial">Vérifié en partie</string>
     <string name="commit_state_unavailable">Indisponible pour l’instant</string>
     <string name="commit_state_failed">Échec de la vérification</string>
-    <string name="commit_state_budget">En pause : budget mensuel atteint</string>
+    <string name="commit_state_budget">En pause : budget mensuel non fixé ou atteint</string>
     <string name="commit_state_off">Désactivé par vous</string>
     <string name="commit_stage_proposed">À confirmer par vous</string>
     <string name="commit_stage_confirmed">Convenu</string>

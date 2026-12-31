@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
  * One permission of the owner as it stood when it was asked for; without a [source], the engine itself. Once he takes
  * it back or changes it, it is over for the work that began under it, also when he gives it again a moment later.
  */
-internal class CommitmentGrant(private val source: CommitmentSource?, private val version: Long) {
+internal class CommitmentGrant(val source: CommitmentSource?, private val version: Long) {
     val holds: Boolean get() = CommitmentConsent.version(source) == version
 }
 

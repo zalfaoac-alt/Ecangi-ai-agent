@@ -16,11 +16,14 @@ import java.time.LocalDate
  * waits and tells him. No change of service is silent.
  */
 internal interface ServiceTold {
-    /** Said before a free service is asked in the place of his paid one. */
-    fun moving(cause: Throwable)
+    /** Said before a free service is asked in the place of his paid one. False: his phone did not show it to him. */
+    fun moving(cause: Throwable): Boolean
 
     /** Nothing goes on: what he is told now. The same failure comes back, with what he can do. */
     fun stopped(cause: Throwable, freeAsked: Boolean): Throwable
+
+    /** A free service could go on, but he could not be told first: the work waits, and says why where it stands. */
+    fun untold(cause: Throwable): Throwable = cause
 
     /** Another service of his answered where the answer itself cannot say so. */
     fun answered(name: String)
@@ -63,7 +66,7 @@ internal interface ServiceTold {
     }
 
     private class Phone(private val app: Context) : ServiceTold {
-        override fun moving(cause: Throwable) = post(MOVED, cause, tr("إيجل ينتقل إلى خدمة مجانية"),
+        override fun moving(cause: Throwable): Boolean = post(MOVED, cause, tr("إيجل ينتقل إلى خدمة مجانية"),
             tr("أكمل على خدمة مجانية ما يمكن إكماله، وأخبرك إن تعذّر ذلك."))
 
         override fun stopped(cause: Throwable, freeAsked: Boolean): Throwable {
@@ -73,6 +76,10 @@ internal interface ServiceTold {
             post(STOPPED, cause, tr("إيجل توقف وينتظر قرارك"), now)
             return SpendMeter.BudgetReached(cause.provider, cause.text + "\n" + now)
         }
+
+        override fun untold(cause: Throwable): Throwable = if (cause !is SpendMeter.BudgetReached) cause
+            else SpendMeter.BudgetReached(cause.provider, cause.text + "\n" + tr("توجد خدمة مجانية جاهزة، " +
+                "لكن إشعارات إيجل مغلقة فلم أستطع إخبارك أولاً، فتوقفت. افتح الإشعارات أو حدّد الميزانية."))
 
         override fun answered(name: String) {
             Notices.post(app, Notice(NoticeKind.SERVICE, "service-other", tr("أجابت خدمة أخرى"),
@@ -84,13 +91,13 @@ internal interface ServiceTold {
             reason(cause, name(cause), limit(cause), language)
 
         /** Once a month for one limit, once a day for a failure: told, not repeated with every question. */
-        private fun post(key: String, cause: Throwable, title: String, next: String) {
+        private fun post(key: String, cause: Throwable, title: String, next: String): Boolean {
             val budget = cause is SpendMeter.BudgetReached
             val day = LocalDate.now().toString()
             val body = listOf(reason(cause, name(cause), limit(cause)), next, remedy(cause, name(cause)))
                 .filter { it.isNotEmpty() }.joinToString("\n")
-            Notices.post(app, Notice(NoticeKind.SERVICE, "$key:${account(cause)}", title, body,
-                occasion = if (budget) day.take(MONTH) else day))
+            return Notices.post(app, Notice(NoticeKind.SERVICE, "$key:${account(cause)}", title, body,
+                occasion = if (budget) day.take(MONTH) else day)).delivered
         }
 
         private fun account(cause: Throwable): String =

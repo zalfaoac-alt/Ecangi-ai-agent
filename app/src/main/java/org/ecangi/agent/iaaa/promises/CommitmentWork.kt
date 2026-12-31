@@ -79,7 +79,7 @@ internal class CommitmentWork(
         gate.requireMay()
         val answer = try {
             check(questions++ < MAX_QUESTIONS) { "round limit" }
-            ports.model(prompt)
+            ports.model(prompt, gate.reading?.source)
         } catch (stop: CancellationException) {
             throw stop
         } catch (error: IllegalStateException) {

@@ -17,7 +17,7 @@ internal object BackgroundTaskStop {
     /** The moment work was asked for, or null while Eagle is stopped. */
     fun admission(): Long? = synchronized(ScreenPolicy) { ScreenPolicy.stops.takeUnless { ScreenPolicy.stopped.get() } }
 
-    /** Runs [start] only when no Stop came since [admission]; Stop waits for it, so nothing slips in behind it. */
+    /** Runs [start] only when no Stop came since [admission]; Stop waits for it, so [start] is short. */
     fun <T : Any> ifStill(admission: Long?, start: () -> T): T? = synchronized(ScreenPolicy) {
         if (admission == null || admission != admission()) null else start()
     }

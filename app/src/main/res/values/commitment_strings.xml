@@ -42,7 +42,7 @@
     <string name="commit_state_partial">Checked in part</string>
     <string name="commit_state_unavailable">Not available now</string>
     <string name="commit_state_failed">The check failed</string>
-    <string name="commit_state_budget">Paused: your monthly budget is reached</string>
+    <string name="commit_state_budget">Paused: no monthly budget is set, or it is reached</string>
     <string name="commit_state_off">Off by your choice</string>
     <string name="commit_stage_proposed">Waiting for you to confirm</string>
     <string name="commit_stage_confirmed">Agreed</string>

@@ -42,7 +42,7 @@
     <string name="commit_state_partial">فُحص جزئياً</string>
     <string name="commit_state_unavailable">غير متاح الآن</string>
     <string name="commit_state_failed">تعذّر الفحص</string>
-    <string name="commit_state_budget">توقّف: بلغتَ ميزانيتك الشهرية</string>
+    <string name="commit_state_budget">توقّف: لم تحدّد ميزانية شهرية أو بلغت حدها</string>
     <string name="commit_state_off">متوقّف بقرارك</string>
     <string name="commit_stage_proposed">بانتظار تأكيدك</string>
     <string name="commit_stage_confirmed">متّفق عليه</string>

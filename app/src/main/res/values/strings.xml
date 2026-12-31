@@ -44,6 +44,7 @@
     <string name="promises_scan_scope">Each tap checks up to 20 sent and 20 received messages, including archived received mail.</string>
     <string name="promises_scan_done">This batch is complete. New suggestions: %1$s.</string>
     <string name="promises_scan_partial">Partial scan. Some mail could not be checked or some suggestions need review. New suggestions: %1$s.</string>
+    <string name="promises_scan_budget">Stopped: no monthly budget is set for the paid service, or it is reached. Set it in Settings → API keys → Spending, then scan again.</string>
     <string name="promises_scan_failed">Could not complete the Gmail scan.</string>
     <string name="promises_scan_stopped">Gmail scan stopped.</string>
     <string name="promises_module_unavailable">Required module unavailable. Check Modules in Eagle settings.</string>
