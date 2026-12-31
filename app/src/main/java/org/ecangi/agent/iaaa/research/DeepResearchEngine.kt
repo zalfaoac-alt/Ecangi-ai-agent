@@ -91,7 +91,7 @@ class DeepResearchEngine(
             "${it.row.scope} (${it.row.unit}), ${it.base.period} to ${it.row.period}: ${it.percent}% (${it.base.sourceId}, ${it.row.sourceId})"
         } + "\nNever claim the search is complete; the app determines that from execution evidence."
         val messages = JSONArray(system.toString()).put(JSONObject().put("role", "user").put("content", report))
-        val draft = complete(messages) ?: return observedOnly(question, found)
+        val draft = completeReport(messages) ?: return observedOnly(question, found)
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
         val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
@@ -145,7 +145,10 @@ class DeepResearchEngine(
     private suspend fun explore(question: String, plan: DeepResearchPrompts.Query, width: Int, level: Int) {
         val query = plan.text; val goal = plan.goal
         val pages = readTopResults(plan)
-        if (pages.isEmpty()) return
+        if (pages.isEmpty()) {
+            recoverMissingEvidence(question, goal, query, level)
+            return
+        }
         val reply = complete(plainMessages(DeepResearchPrompts.extract(question, query, goal, pages, maxPageChars)))
         val (found, followUps) = DeepResearchPrompts.parseExtract(reply)
         val checker = SourceSupportChecker()
@@ -166,12 +169,17 @@ class DeepResearchEngine(
         if (level > 1 && followUps.isNotEmpty() && verified.isNotEmpty()) {
             val next = "Previous goal: $goal\nFollow-up directions:\n" + followUps.joinToString("\n") { "- $it" }
             research(question, next, (width + 1) / 2, level - 1)
-        } else if (level > 1 && verified.isEmpty()) {
-            // C5.3 (AUD-04): nothing verifiable here: one narrower recovery in another direction, not the same again.
-            research(question, "Nothing verifiable was found for: $goal (query: $query). Try a different angle: another " +
-                "language (that of the country, institution or original document), the primary or official source, or " +
-                "evidence against the expected answer.", 1, level - 1)
+        } else if (verified.isEmpty()) {
+            recoverMissingEvidence(question, goal, query, level)
         }
+    }
+
+    /** Recover from unreadable pages as well as an empty verified extraction, within the existing depth and budget. */
+    private suspend fun recoverMissingEvidence(question: String, goal: String, query: String, level: Int) {
+        if (level <= 1 || ids.get() >= maxToolCalls || providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) return
+        research(question, "Nothing verifiable was found for: $goal (query: $query). Try a different angle: another " +
+            "language (that of the country, institution or original document), the primary or official source, or " +
+            "evidence against the expected answer.", 1, level - 1)
     }
 
     /** [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
@@ -183,13 +191,19 @@ class DeepResearchEngine(
         val hits = tool(search, args)?.let(DeepResearchGate::receipt)?.optJSONArray("results") ?: return emptyList()
         val urls = (0 until hits.length()).mapNotNull { hits.optJSONObject(it)?.optString("url") }
             .filter { it.startsWith("https://") }
-            .filter { DeepResearchGate.urlKey(it)?.let(visited::add) == true }.take(pagesPerQuery)
-        return urls.mapNotNull { url ->
-            val o = tool(read, JSONObject().put("url", url))?.let(DeepResearchGate::page) ?: return@mapNotNull null
-            Page(o.getString("sourceId"), o.getString("url"), o.getString("text"),
+        val pages = mutableListOf<Page>()
+        var attempted = 0
+        for (url in urls) {
+            if (attempted >= pagesPerQuery || ids.get() >= maxToolCalls) break
+            val key = DeepResearchGate.urlKey(url) ?: continue
+            if (!visited.add(key)) continue
+            attempted++
+            val o = tool(read, JSONObject().put("url", url))?.let(DeepResearchGate::page) ?: continue
+            pages += Page(o.getString("sourceId"), o.getString("url"), o.getString("text"),
                 o.optJSONObject("declared")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty(),
                 o.optJSONObject("declared")?.optString("publisher").orEmpty())
         }
+        return pages
     }
 
     private suspend fun tool(t: NativeTool, args: JSONObject): ToolExecutionRecord? {
@@ -211,6 +225,12 @@ class DeepResearchEngine(
         records += record
         if (dispatch == null) journal?.finished(id, name, record.transportSuccess, record.output)
         return record
+    }
+
+    /** Recover once from an acknowledged empty response, never from a provider exception or an uncertain outcome. */
+    private suspend fun completeReport(messages: JSONArray): String? {
+        val first = complete(messages)
+        return if (first == null && providerFailure == null) complete(messages) else first
     }
 
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
