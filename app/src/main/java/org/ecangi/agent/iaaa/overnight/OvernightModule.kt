@@ -52,6 +52,7 @@ class OvernightModule internal constructor(
         { OvernightManual.Facts(null, false, false, false, null, false, it) },
     private val wakeNow: () -> Unit = {},
     private val mind: () -> String = { ModelProviderFactory.PRIMARY_PROVIDER_ID },
+    freeReady: () -> Boolean = { false },
     private val wake: () -> Unit,
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
@@ -61,6 +62,7 @@ class OvernightModule internal constructor(
         { OvernightManual.facts(context, it) },
         { schedule(context.applicationContext, 0L, fromWorker = false, manual = true) },
         { ModelProviderFactory.primaryId(context.applicationContext) },
+        { OvernightHandover.freeReady(context.applicationContext) },
         { schedule(context.applicationContext, 0L, fromWorker = false) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
         // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
@@ -97,7 +99,8 @@ class OvernightModule internal constructor(
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
 
     private val fence = OvernightQueueFence()
-    private val reauthorization = OvernightReauthorization(tasks, store, providerStatus, approveReauthorization, fence, wake)
+    private val reauthorization = OvernightReauthorization(tasks, store,
+        OvernightReauthorization.Money(providerStatus, freeReady), approveReauthorization, fence, wake)
 
     private suspend fun add(arguments: JSONObject): String {
         val provider = mind()
@@ -119,7 +122,8 @@ class OvernightModule internal constructor(
         val generation = fence.capture()
         return if (generation == null || !reauthorization.authorizeNew(provider))
             refusal(OvernightAuthorization.UNKNOWN_BUDGET,
-                "The owner's set monthly budget is reached or its spending is unknown; nothing was queued.")
+                "The owner set no monthly budget for his paid service, or it is reached or unknown, and no free " +
+                    "service is ready; nothing was queued. Tell him, and that a budget or a free service is needed.")
         else fence.commit(generation) {
             val task = tasks.create(steps)
             store.enqueue(task.id, provider)
@@ -127,7 +131,7 @@ class OvernightModule internal constructor(
             JSONObject().put(SUCCESS, true).put(TASK_ID, task.id).put("steps", steps.size)
                 .put("queued_for_tonight", store.snapshot().queue.size).put("provider", provider)
                 .put("runs", "Tonight between 12:00 AM and ${OvernightPolicy.END_HOUR}:00 AM, " +
-                    "only while charging on Wi-Fi, within the owner's budget if he set one.")
+                    "only while charging on Wi-Fi, within the owner's budget; at its end only a free service.")
                 .put("note", "Tell the owner in his language: it runs tonight, keeps only findings backed by sources " +
                     "and he gets a morning brief. Nothing is sent or changed.").toString()
         } ?: refusal(OvernightAuthorization.INACTIVE, "Night work was stopped.")
@@ -189,7 +193,7 @@ class OvernightModule internal constructor(
         private const val ADD_TEXT = "Queue research for tonight. Use when the owner asks for something to be done " +
             "overnight, tonight or while he sleeps, or for long research he does not need now. Give 1 to 12 steps; " +
             "each step is researched on the web and only sentences quoted from pages read are kept. Runs 12:00 AM " +
-            "to 7:00 AM while the phone charges on Wi-Fi; any monthly budget the owner set is enforced. " +
+            "to 7:00 AM while the phone charges on Wi-Fi; a paid service works only inside his monthly budget. " +
             "If status says provider reauthorization is needed, " +
             "use resume_task_id only after the owner explicitly asks. " +
             "He gets a morning brief. Reading only: nothing is sent."
@@ -274,13 +278,16 @@ class OvernightModule internal constructor(
                     ?: ModelProviderFactory.PRIMARY_PROVIDER_ID
             return inputsOf(SpendMeter.Store(context).status(SpendMeter.account(provider)), ScreenPolicy.stopped.get(),
                 readSwitch, provider) { ModuleRegistry.activeOrNull()?.isEnabled(ID) }
+                .let {
+                    it.copy(budgetReached = it.budgetReached && !(readSwitch && OvernightHandover.freeReady(context)))
+                }
         }
 
         /** Pure: the switch is read only when [readSwitch]; a cost is passed on only when today is fully priced. */
         fun inputsOf(meter: SpendMeter.Status, stopped: Boolean, readSwitch: Boolean,
                      provider: String = SpendMeter.DEEPSEEK, switch: () -> Boolean?): OvernightRunner.Inputs =
             OvernightRunner.Inputs(Instant.now(), ZoneId.systemDefault(), stopped, readSwitch && switch() == true,
-                meter.reached, meter.day.takeUnless {
+                meter.closed, meter.day.takeUnless {
                     meter.unknownToday || meter.unknownMonth || !OvernightAuthorization.supported(provider)
                 }, provider)
     }

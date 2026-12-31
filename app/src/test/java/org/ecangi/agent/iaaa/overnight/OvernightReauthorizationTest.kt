@@ -78,16 +78,16 @@ class OvernightReauthorizationTest {
         val tasks = BackgroundTaskStore(temp.newFolder("new"))
         val plan = OvernightStore(File(temp.root, "new-plan.json"))
         val args = JSONObject().put("steps", org.json.JSONArray(listOf("research first", "verify second")))
-        var status: SpendMeter.Status? = meter.copy(budget = null, month = BUDGET * 5)
+        var status: SpendMeter.Status? = meter.copy(budget = BUDGET * 9, month = BUDGET * 5)
         var prompts = 0
         val module = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { status },
             approveReauthorization = { prompts++; false }) {}
         val add = module.tools.first { it.definition.name == OvernightModule.ADD }
-        assertTrue("no budget set = no cap", JSONObject(add.execute(args)).getBoolean("success"))
+        assertTrue("inside his budget", JSONObject(add.execute(args)).getBoolean("success"))
         assertEquals(0, prompts)
         assertEquals(listOf("research first", "verify second"), tasks.list().single().steps.map { it.instruction })
         assertEquals(SpendMeter.DEEPSEEK, plan.snapshot().providers[tasks.list().single().id])
-        for (blocked in listOf(meter.copy(month = BUDGET), meter.copy(unknownToday = true), null)) {
+        for (blocked in listOf(meter.copy(month = BUDGET), meter.copy(budget = null), meter.copy(unknownToday = true), null)) {
             status = blocked
             val refusal = JSONObject(add.execute(args))
             assertFalse(refusal.getBoolean("success"))
@@ -125,13 +125,13 @@ class OvernightReauthorizationTest {
         assertEquals(SpendMeter.DEEPSEEK, plan.snapshot().providers[task.id])
     }
 
-    @Test fun resumeWithoutASetBudgetShowsNoCapAndStillNeedsTheOwnersExplicitApproval() = runBlocking {
+    @Test fun resumeWithoutASetBudgetSaysSoAndStillNeedsTheOwnersExplicitApproval() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("nocap"))
         val plan = OvernightStore(File(temp.root, "nocap-plan.json"))
         val task = pausedForReauthorization(tasks, plan, listOf("first"))
         var shown: JSONObject? = null
         val module = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter.copy(budget = null) },
-            approveReauthorization = { shown = it; false }) {}
+            freeReady = { true }, approveReauthorization = { shown = it; false }) {}
         assertFalse(JSONObject(module.tools.first().execute(JSONObject().put("resume_task_id", task.id)))
             .getBoolean("success"))
         val preview = requireNotNull(shown)

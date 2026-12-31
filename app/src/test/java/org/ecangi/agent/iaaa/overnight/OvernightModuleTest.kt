@@ -64,14 +64,21 @@ class OvernightModuleTest {
         assertFalse(ApprovalPolicy.asksFirst("overnight_add", outsideContentSeen = false))
     }
 
-    @Test fun withNoBudgetSetNightWorkIsQueuedUnderStandingAuthorizationAndStopStillCancelsIt() {
+    @Test fun withNoBudgetSetNightWorkIsQueuedOnlyForAFreeServiceAndStopStillCancelsIt() {
         var previews = 0
+        var free = false
         val open = OvernightModule(tasks, plan, ZoneOffset.UTC,
-            providerStatus = { SpendMeter.Status(0, 0, false, null) },
+            providerStatus = { SpendMeter.Status(0, 0, false, null) }, freeReady = { free },
             approveReauthorization = { previews++; false }) { wakes++ }
+        val steps = JSONObject().put("steps", JSONArray(listOf("Find open grants")))
+        val refused = JSONObject(runBlocking {
+            open.tools.single { it.definition.name == OvernightModule.ADD }.execute(steps) })
+        assertFalse("no budget and no free service", refused.getBoolean("success"))
+        assertEquals(0, wakes)
+        free = true
         val reply = JSONObject(runBlocking {
             open.tools.single { it.definition.name == OvernightModule.ADD }
-                .execute(JSONObject().put("steps", JSONArray(listOf("Find open grants"))))
+                .execute(steps)
         })
         assertTrue(reply.getBoolean("success"))
         assertEquals("no repeated foreground plan approval", 0, previews)
@@ -166,7 +173,7 @@ class OvernightModuleTest {
         val unknown = OvernightModule.inputsOf(unpriced, stopped = false, readSwitch = true) { true }
         assertNull("a reply today had no price data", unknown.spendMicros)
         assertTrue(stop.budgetReached)
-        assertFalse(OvernightModule.inputsOf(priced.copy(budget = null), false, true) { true }.budgetReached)
+        assertTrue(OvernightModule.inputsOf(priced.copy(budget = null), false, true) { true }.budgetReached)
     }
 
     @Test fun stepsAreTrimmedAndOnlyTheStepsFieldIsAccepted() {
@@ -179,7 +186,7 @@ class OvernightModuleTest {
     /** His chosen main mind works under the same standing authorization; a later change of mind asks again. */
     @Test fun nightWorkFollowsTheMainMindHeChoseAndAnotherMindNeedsHimAgain() {
         var mind = "backup:a.example/m#11111111"
-        var budget: Long? = null
+        var budget: Long? = 1_000
         val open = OvernightModule(tasks, plan, ZoneOffset.UTC,
             providerStatus = { SpendMeter.Status(0, 0, false, budget) }, mind = { mind }) { wakes++ }
         fun ask(name: String, arguments: JSONObject) =

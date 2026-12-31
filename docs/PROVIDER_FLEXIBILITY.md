@@ -46,9 +46,8 @@ No live inference attempted because an owner-authorized key/test endpoint and co
 - The change of provider: a phone without a network holds nobody; a running task stays where it runs; a free service that is silent,
   or a model that is too small, hands over to the next; a task that only read so far keeps all its tools.
 
-Limits: the optional context limit is compared with a careful estimate of tokens, not with the exact count of the service. With a
-budget set, one request of unknown cost blocks further paid calls until the
-next month. Both are kept on purpose until the owner decides otherwise.
+Limits: the optional context limit is compared with a careful estimate of tokens, not with the exact count of the service. One
+request whose cost has no known upper bound blocks further paid calls until the next month.
 
 ## Who answers (owner's decision, 25 December 2026)
 
@@ -56,3 +55,15 @@ The button in the chat, also in the settings, has three choices: **Auto** (his p
 answer or its budget is reached), **Paid only** and **Free only**. A choice applies from the next message and is kept after a restart.
 In Auto nobody but a free service follows the paid primary: not the earlier backup model, not Gemini, not a paid provider of the registry.
 Image analysis with Gemini is not part of this choice.
+
+## The budget (owner's rule, 31 December 2026)
+
+- He sets a monthly budget for each paid service. Inside it Eagle carries out his orders without coming back to him, retries of a
+  lost request included: each request reserves the most it can cost before it leaves.
+- At the limit, or while no budget is set, no paid request leaves. He gets a notice first; then a free service goes on by itself when it
+  can finish the work. When none can, Eagle stops, says so, and waits for his decision.
+- This holds for the chat, background research, long tasks, night work, memory and the follow-up suggestions. The scans of promises in his
+  mail were approved for one named service, so they stop and say so; they never move.
+- An answer from another service names that service and the reason.
+- Not covered: Tavily and Exa searches with his own key (he approved their free plans; they have no money limit here), and one Gemini
+  picture request, which is checked against the budget before it leaves but whose highest cost is not reserved.

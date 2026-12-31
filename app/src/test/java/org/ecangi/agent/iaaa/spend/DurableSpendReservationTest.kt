@@ -96,22 +96,25 @@ class DurableSpendReservationTest {
         assertEquals(0L, store().statusAt(account, at).month)
     }
 
-    @Test fun interruptedStreamRetainsItsBoundAndNoBudgetDoesNotBlockKnownOrUnknownRequests() {
+    @Test fun interruptedStreamRetainsItsBoundAndARequestWithoutABoundNeverLeaves() {
         val s = store()
+        s.setBudget(account, 1.0)
         val client = OkHttpClient.Builder().addInterceptor(meter(s)).addInterceptor { chain ->
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("synthetic")
                 .header("Content-Type", "text/event-stream").body("data: {}\n\n".toResponseBody()).build()
         }.build()
         client.newCall(request(80)).execute().use { it.body?.string() }
         assertEquals(80L, store().statusAt(account, at).atMost)
-        client.newCall(request(null)).execute().use { it.body?.string() }
-        assertTrue(store().statusAt(account, at).unknownMonth)
-        assertNull(store().statusAt(account, at).atMost)
+        assertTrue(runCatching { client.newCall(request(null)).execute() }.exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(80L, store().statusAt(account, at).atMost)
+        s.setBudget(account, null)
+        assertTrue(runCatching { client.newCall(request(80)).execute() }.exceptionOrNull() is SpendMeter.BudgetReached)
     }
 
-    @Test fun failedReservationCommitDoesNotReachWireEvenWithoutAConfiguredBudget() {
+    @Test fun failedReservationCommitDoesNotReachWire() {
         val disk = DurablePreferences()
         val s = SpendMeter.Store(disk.open(), ZoneOffset.UTC)
+        s.setBudget(account, 1.0)
         disk.failNext = true
         val client = OkHttpClient.Builder().addInterceptor(meter(s)).addInterceptor {
             error("reservation commit failed: must never reach wire")

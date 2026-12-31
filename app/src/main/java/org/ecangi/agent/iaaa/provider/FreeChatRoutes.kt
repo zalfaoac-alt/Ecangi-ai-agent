@@ -18,11 +18,17 @@ internal object FreeChatRoutes {
     }
 
     /** Null unless his paid primary leads and free services may follow it. */
-    fun paidFirst(context: Context): PaidFirstRoute? {
+    fun paidFirst(context: Context): PaidFirstRoute? = following(context, setOf(ProviderMode.AUTO))
+
+    /** For work that has no chat: the free services he allowed, also when he wants nothing but them. */
+    fun unattended(context: Context): PaidFirstRoute? =
+        following(context, setOf(ProviderMode.AUTO, ProviderMode.FREE_ONLY))
+
+    private fun following(context: Context, modes: Set<ProviderMode>): PaidFirstRoute? {
         val policy = FreeProviderPolicy(context)
         val unavailable = { context.getString(R.string.free_first_unavailable) }
-        val enabled = current(policy, unavailable) { policy.mode == ProviderMode.AUTO }
-        return if (policy.mode != ProviderMode.AUTO) null else PaidFirstRoute(enabled, {
+        val enabled = current(policy, unavailable) { policy.mode in modes }
+        return if (policy.mode !in modes) null else PaidFirstRoute(enabled, {
             // Beside his paid primary no other paid service is asked on its own.
             (DynamicProviderRuntime.candidates(context, policy) + slots(context, enabled, unavailable))
                 .filterNot { it.paid }.distinctBy { it.id }

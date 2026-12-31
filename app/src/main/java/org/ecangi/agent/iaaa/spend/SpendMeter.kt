@@ -10,9 +10,9 @@ import java.time.ZoneOffset
 
 /**
  * Owner's decision (Dec 11 2026): Eagle's abilities are never trimmed in advance. A meter counts what each paid
- * provider costs, in US dollars, per day and per month. Only the owner sets a monthly budget per provider; with no
- * budget Eagle runs without limit and only shows the meter. When a budget is reached, paid calls to that provider
- * stop and Eagle tells him what was reached; he continues by raising the budget himself.
+ * provider costs, in US dollars, per day and per month. Only the owner sets a monthly budget per provider. Since
+ * 31 December 2026 a paid provider without his budget is not used at all, and inside it nothing more is asked. When a
+ * budget is reached, paid calls stop and Eagle tells him what was reached; he decides, by raising the budget himself.
  */
 object SpendMeter {
     const val DEEPSEEK = "deepseek"
@@ -89,6 +89,8 @@ object SpendMeter {
                       val unknownMonth: Boolean = false, val atMost: Long? = null, val budgetSaveFailed: Boolean = false,
                       val accountingInvalid: Boolean = false) {
         val reached: Boolean get() = accountingInvalid || day < 0 || month < 0 || budgetSaveFailed || budget != null && (month >= budget || (atMost ?: 0L) >= budget - month)
+        /** No paid call may leave: he set no budget, or it is reached. */
+        val closed: Boolean get() = budget == null || reached
         /** A budget cannot be kept over a cost that nobody can bound. */
         val beyondCounting: Boolean get() = budget != null && (unknownMonth || unknownToday) && atMost == null
     }

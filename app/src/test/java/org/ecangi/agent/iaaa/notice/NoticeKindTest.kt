@@ -12,7 +12,8 @@ class NoticeKindTest {
         assertEquals(NotificationManager.IMPORTANCE_HIGH, NoticeLevel.ALERT.importance)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, NoticeLevel.INFO.importance)
         assertEquals(NotificationManager.IMPORTANCE_LOW, NoticeLevel.PROGRESS.importance)
-        assertEquals(setOf(NoticeKind.REMINDER, NoticeKind.NEEDS_YOU, NoticeKind.PROMISES, NoticeKind.BACKUP),
+        assertEquals(setOf(NoticeKind.REMINDER, NoticeKind.NEEDS_YOU, NoticeKind.SERVICE, NoticeKind.PROMISES,
+            NoticeKind.BACKUP),
             NoticeKind.entries.filter { it.level == NoticeLevel.ALERT }.toSet())
     }
 

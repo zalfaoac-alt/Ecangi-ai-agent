@@ -5,7 +5,9 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.StructuredReplyScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.ask
 import java.io.File
@@ -71,7 +73,9 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
     val on = permit::holds
-    val out = MemorySwitch.whileOn(on) { ModelProviderFactory.create(context).ask(messages).content } ?: return
+    val out = MemorySwitch.whileOn(on) { withContext(StructuredReplyScope()) {
+        ModelProviderFactory.create(context, freeFirstChat = true).ask(messages).content
+    } } ?: return
     MemoryBackup.changeMemory(context, Unit) {
         if (!on()) return@changeMemory   // he switched memory off while this was waiting for its turn
         val current = facts(context)
@@ -101,8 +105,11 @@ internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatM
     val store = summaries(context)
     val plan = summaryPlan(previous, question, reply, store, sessionKey) ?: return
     val out = MemorySwitch.whileOn(permit::holds) {
-        if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .ask(outboundSummary(plan.before, plan.newer)).content
+        // An internal text: the line that names a replacing service belongs above an answer, never in his memory.
+        if (cloudExtraction(context)) withContext(StructuredReplyScope()) {
+            ModelProviderFactory.create(context, freeFirstChat = true)
+                .ask(outboundSummary(plan.before, plan.newer)).content
+        }
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
     }
     if (!out.isNullOrBlank() && permit.holds()) store.put(plan.key, plan.covered, out, plan.prefix, previous)

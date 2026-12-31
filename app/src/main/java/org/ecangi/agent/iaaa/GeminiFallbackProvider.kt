@@ -26,6 +26,9 @@ class GeminiFallbackProvider(
     internal var freePaidPrimary: LLMProvider? = null
     /** Set when his paid primary leads and free services follow it. */
     internal var paidFirst: org.ecangi.agent.iaaa.provider.PaidFirstRoute? = null
+    /** Tells him when his paid service stops and which one goes on. */
+    internal var told: org.ecangi.agent.iaaa.provider.ServiceTold? = null
+    private var why: Throwable? = null
     val primary: LLMProvider get() = paidFirst?.pinnedProvider() ?: freeFirst?.pinnedProvider()
         ?: if (freeFirst?.usingPaid == true) checkNotNull(freePaidPrimary) else configuredPrimary
 
@@ -128,14 +131,17 @@ class GeminiFallbackProvider(
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
         val language = ToolLimitEnding.languageOf(owner.orEmpty())
         return if (StructuredReplyScope.active() || text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
-            else turn.copy(content = BackupRoute.marked(text,
-                BackupRoute.notice(checkNotNull(name), true, language)))
+            else turn.copy(content = BackupRoute.marked(text, listOfNotNull(
+                BackupRoute.notice(checkNotNull(name), true, language),
+                why?.let { told?.why(it, language) }).joinToString(" ")))
     }
 
     /** His paid primary; once it is really out (no balance, or down after the retries), a free one that is ready. */
     private suspend fun paidOrFree(free: org.ecangi.agent.iaaa.provider.FreeFirstRoute, messages: JSONArray,
                                    tools: JSONArray, toolChoice: String): ModelTurn = try {
         checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice).also { transient = 0 }
+    } catch (reached: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached) {
+        throw told?.stopped(reached, true) ?: reached
     } catch (e: IOException) {
         transient++
         val turn = if (!fallsBack(e, transient)) null
@@ -155,16 +161,26 @@ class GeminiFallbackProvider(
         // Under his choice "paid first, then free" nobody else follows, neither the backup model nor Gemini.
         val follow = paidFirst?.takeIf { BackupRoute.allowed() }
         if (follow != null) follow.after(e, gone || next != null, messages, tools, toolChoice)
-        else if (!gone && next == null) throw e
-        else next?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
+        else if (!gone && next == null) throw told?.stopped(e, false) ?: e
+        else next?.instead(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
     }
 
-    /** After his paid primary a free service, also when its budget is reached: that opens no other paid one. */
+    /** Where the answer cannot name the service that gave it, he is told beside it. */
+    private suspend fun BackupRoute.instead(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn? =
+        attempt(messages, tools, toolChoice)?.also { if (StructuredReplyScope.active()) told?.answered(name) }
+
+    /**
+     * After his paid primary a free service, also when its budget is reached or none is set: that opens no other paid
+     * one. He is told before it is asked; when none can go on, he is told that Eagle stopped.
+     */
     private suspend fun org.ecangi.agent.iaaa.provider.PaidFirstRoute.after(cause: Throwable, failed: Boolean,
         messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         val budget = cause is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached
-        val turn = if (budget || failed) takeOver(messages, tools, toolChoice, outage = !budget) else null
-        return named(turn ?: throw cause, selectedName)
+        if (!budget && !failed) throw cause
+        why = cause
+        if (canGoOn()) told?.moving(cause)
+        val turn = takeOver(messages, tools, toolChoice, outage = !budget)
+        return named(turn ?: throw told?.stopped(cause, true) ?: cause, selectedName)
     }
 
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */

@@ -14,6 +14,10 @@ import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.provider.BoundMind
+import org.ecangi.agent.iaaa.provider.FreeChatRoutes
+import org.ecangi.agent.iaaa.provider.FreeProviderPolicy
+import org.ecangi.agent.iaaa.provider.ProviderMode
+import org.ecangi.agent.iaaa.provider.ServiceTold
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
@@ -154,7 +158,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
                     org.ecangi.agent.iaaa.modules.ModuleRegistry.activeOrNull()?.isEnabled(OvernightModule.ID) == true
             }, mind?.prices ?: OvernightAuthorization.DEEPSEEK_PRICES
         )
-        authorization.requireAuthorized()
+        authorization.requireRunning()
         val tools = listOf<NativeTool>(
             WebSearchNativeTool(tavilyKey = { "" }), // paid key off; keyless search still runs
             ModelProviderFactory.createReadWebTool(SourceLedger(app.filesDir)),
@@ -165,8 +169,9 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             val reply = authorization.responseGuard(recordUnknown)
             mind?.provider(app, wire, reply) ?: ModelProviderFactory.deepSeek(app, wire, reply)
         }
-        val response = NativeToolOrchestrator(authorization.model(primary), tools, permissions, allowModules = false)
-            .run(prompt)
+        val model = OvernightHandover(authorization.model(primary), FreeChatRoutes.unattended(app), ServiceTold.of(app),
+            { FreeProviderPolicy(app).mode == ProviderMode.FREE_ONLY }, authorization::requireRunning)
+        val response = NativeToolOrchestrator(model, tools, permissions, allowModules = false).run(prompt)
         currentCoroutineContext().ensureActive()
         val sources = AnswerSourceFlow().sessionSources(response.toolResults)
         return BackgroundTaskWorker.verifiedFinal(response.text, sources)

@@ -44,8 +44,8 @@ internal object FreeProviderRuntime {
             throw ProviderFailure.Unavailable(context.getString(R.string.free_first_cost_unverified))
         val store = SpendMeter.Store(context)
         val counted = BackupMind.meter(store, { context.getString(R.string.independence_unknown_spend) },
-            { now -> context.getString(R.string.spend_budget_reached, profile.slot.label,
-                SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) }, account = profile.slot.storage)
+            { now -> org.ecangi.agent.iaaa.spend.SpendText.closed(context, profile.slot.label, now) },
+            account = profile.slot.storage, paid = false)
         val group = FreeQuotaEvidence.group(profile.model, profile.credential)
         val shared = MirroredModelMeter(counted, store, listOf(group))
         val meter = freeMeter(shared, { store.status(profile.slot.storage).month > 0 || store.status(group).month > 0 },

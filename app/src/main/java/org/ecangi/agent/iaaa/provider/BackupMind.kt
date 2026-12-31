@@ -61,7 +61,7 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
         }.build()
         // The unattended guard prices JSON reply bodies. Keep that approved path non-streaming.
         val wireModel = if (responseGuard != null) model.copy(stream = false) else model
-        return OpenAiCompatibleProvider(wireModel, key, meter(context, model.name), client, requireCurrent = current)
+        return OpenAiCompatibleProvider(wireModel, key, meter(context, model), client, requireCurrent = current)
     }
 
     companion object {
@@ -78,27 +78,31 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
         // The backup slot shares one ledger across chat, workers, and model exams.
         private val admission = BudgetAdmission()
 
-        fun meter(context: Context, name: String): ModelMeter = meter(SpendMeter.Store(context),
+        /** A service he entered at the price zero costs nothing, so it needs no budget. */
+        fun meter(context: Context, model: BackupModel): ModelMeter = meter(SpendMeter.Store(context),
             { context.getString(R.string.independence_unknown_spend) },
-            { now -> context.getString(R.string.spend_budget_reached, name,
-                SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) })
+            { now -> org.ecangi.agent.iaaa.spend.SpendText.closed(context, model.name, now) },
+            paid = model.prices.input > 0 || model.prices.output > 0)
 
         internal fun meter(store: SpendMeter.Store, unknownText: () -> String,
                            reachedText: (SpendMeter.Status) -> String,
-                           account: String = SpendMeter.BACKUP): ModelMeter = object : ModelMeter {
+                           account: String = SpendMeter.BACKUP,
+                           paid: Boolean = true): ModelMeter = object : ModelMeter {
             override suspend fun <T> admit(block: suspend () -> T): T =
                 admission.run({ store.status(account).budget != null }, block)
 
             override fun before() {
                 val now = store.status(account)
-                if (now.budget != null && (now.unknownMonth || now.unknownToday))
+                // A reply without token counts counts as the most it can have cost; only one without a bound ends it.
+                if (now.beyondCounting)
                     throw SpendMeter.BudgetReached(account, unknownText())
-                if (now.reached) throw SpendMeter.BudgetReached(account, reachedText(now))
+                if (if (paid) now.closed else now.reached) throw SpendMeter.BudgetReached(account, reachedText(now))
             }
             /** Preserve legacy validation for direct callers; the actual wire path rechecks under Store's lock. */
             override fun reserve(atMost: Long) = validate(store.status(account), atMost)
 
             private fun validate(now: SpendMeter.Status, atMost: Long) {
+                if (paid && now.budget == null) throw SpendMeter.BudgetReached(account, reachedText(now))
                 val total = listOf(now.month, now.atMost ?: 0L, atMost)
                     .fold(java.math.BigInteger.ZERO) { sum, n -> sum + java.math.BigInteger.valueOf(n) }
                 if (atMost < 0 || now.accountingInvalid || now.budgetSaveFailed || now.beyondCounting ||

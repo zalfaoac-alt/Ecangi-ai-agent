@@ -28,7 +28,7 @@ internal class CommitmentAndroidPorts(
     override fun now(): Long = System.currentTimeMillis()
 
     private val blocked: SourceOutcome? get() =
-        refusal(StrictLocal.on(), SpendMeter.Store(context).status(account(BackupMind.main(context) != null)).reached)
+        refusal(StrictLocal.on(), SpendMeter.Store(context).status(account(BackupMind.main(context) != null)).closed)
 
     override suspend fun mail(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Mail {
         // Asked by the scan before each request, each question to the model and as it publishes.

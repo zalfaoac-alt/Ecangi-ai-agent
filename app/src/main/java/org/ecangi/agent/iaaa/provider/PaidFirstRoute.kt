@@ -10,11 +10,15 @@ import org.json.JSONArray
  * goes on when it is out of order, out of balance or at its budget. [candidates] are free services only; the handoff
  * itself, with its fence for what was already changed, is the one of [DynamicProviderRoute].
  */
-internal class PaidFirstRoute(private val enabled: () -> Boolean, candidates: () -> List<FreeFirstRoute.Candidate>,
+internal class PaidFirstRoute(private val enabled: () -> Boolean,
+                              private val candidates: () -> List<FreeFirstRoute.Candidate>,
                               private val unavailable: () -> String, private val rest: PrimaryRest = PrimaryRest()) {
     private val free = DynamicProviderRoute(enabled, { true }, candidates, unavailable)
     private var tried = false
     val selectedName: String? get() = free.selectedName
+
+    /** A free service is there to be asked. */
+    fun canGoOn(): Boolean = enabled() && candidates().any { it.ready() }
 
     fun pinnedProvider(): LLMProvider? = free.pinnedProvider()
 

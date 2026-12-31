@@ -54,7 +54,16 @@ class ProviderModeTest {
         .also {
             it.freeFirst = FreeProviderRuntime.route(world.phone)
             it.paidFirst = FreeChatRoutes.paidFirst(world.phone)
+            it.told = told
         }
+    private val said = mutableListOf<String>()
+    private val told = object : ServiceTold {
+        override fun moving(cause: Throwable) { said += "moving after ${world.chats.size}" }
+        override fun stopped(cause: Throwable, freeAsked: Boolean): Throwable =
+            cause.also { if (it is SpendMeter.BudgetReached) said += "stopped, free asked: $freeAsked" }
+        override fun answered(name: String) { said += "answered: $name" }
+        override fun why(cause: Throwable, language: String) = ""
+    }
 
     private suspend fun say(chat: GeminiFallbackProvider = chat(), messages: JSONArray = conversation(),
                             tools: JSONArray = JSONArray()) = withContext(PhoneIntents.Owner("hello")) {
@@ -101,6 +110,23 @@ class ProviderModeTest {
         assertEquals("all are down", "budget reached", say())
         assertEquals(setOf("key-one", "key-two"), world.chats.map { it.key }.toSet())
         assertEquals(0, gemini)
+    }
+
+    /** His words of 31 December 2026: told first, then the free service by itself; if none can, he is told. */
+    @Test fun heIsToldBeforeAFreeServiceIsAskedAndWhenNothingGoesOn() = runBlocking {
+        ready("one")
+        paid = ::budget
+        val chat = chat()
+        repeat(2) { assertTrue(say(chat).endsWith("ok")) }
+        assertEquals("before the free one was asked, once for one piece of work", listOf("moving after 0"), said)
+        said.clear()
+        world.chat = { MockResponse().setResponseCode(503) }
+        assertEquals("budget reached", say())
+        assertEquals(listOf("moving after 2", "stopped, free asked: true"), said)
+        said.clear()
+        policy.choose(ProviderMode.PAID_ONLY)
+        assertEquals("he chose the paid one alone", "budget reached", say())
+        assertEquals(listOf("stopped, free asked: false"), said)
     }
 
     @Test fun anEmptyBalanceOrAMissingKeyGoesToAFreeServiceAtOnce() = runBlocking {

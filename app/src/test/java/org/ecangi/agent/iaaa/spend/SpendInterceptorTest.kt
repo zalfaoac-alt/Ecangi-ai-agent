@@ -25,7 +25,7 @@ class SpendInterceptorTest {
     private class Chain(private val json: String, audit: AuditPaidCalls? = null) : Interceptor.Chain {
         var sent = 0
         private val req = Request.Builder().url("https://api.deepseek.com/chat/completions")
-            .tag(AuditPaidCalls::class.java, audit).build()
+            .tag(AuditPaidCalls::class.java, audit).tag(SpendBound::class.java, SpendBound(100_000)).build()
         override fun request() = req
         override fun proceed(request: Request): Response { sent++
             return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -40,13 +40,19 @@ class SpendInterceptorTest {
         override fun withWriteTimeout(timeout: Int, unit: TimeUnit) = this
     }
 
-    @Test fun everyReplyIsMeteredInDollarsAndNothingIsBlockedWithoutABudget() {
+    /** Owner's rule of 31 December 2026: inside his budget nothing is asked; without one no paid request leaves. */
+    @Test fun everyReplyIsMeteredInDollarsAndNothingLeavesWithoutABudget() {
         val recorded = mutableListOf<Long?>()
         val chain = Chain(body)
-        SpendInterceptor({ SpendMeter.Status(0, 900_000_000, false, null) }, { _, m -> recorded += m }, { "x" },
-            { at }).intercept(chain)
+        var status = SpendMeter.Status(0, 900_000_000, false, 901_000_000)
+        val meter = SpendInterceptor({ status }, { _, m -> recorded += m }, { "no budget set" }, { at })
+        meter.intercept(chain)
         assertEquals(1, chain.sent)
         assertEquals(listOf<Long?>(92_400L), recorded)
+        status = status.copy(budget = null)
+        val refusal = runCatching { meter.intercept(chain) }.exceptionOrNull()
+        assertEquals("no budget set", (refusal as SpendMeter.BudgetReached).text)
+        assertEquals(1, chain.sent)
     }
 
     @Test fun aReplyCrossingTheMonthBoundaryIsRecordedAgainstThePeriodThatAdmittedIt() {
@@ -56,12 +62,14 @@ class SpendInterceptorTest {
         val recorded = mutableListOf<Pair<Instant, Long?>>()
         val admitted = mutableListOf<Instant>()
         val meter = SpendInterceptor({ error("must use the sampled admission time") }, { whenSent, cost -> recorded += whenSent to cost },
-            { "fixture" }, { now }, admission = SpendInterceptor.Admission({ admitted += it; SpendMeter.Status(0, 0, false, null) }))
+            { "fixture" }, { now },
+            admission = SpendInterceptor.Admission({ admitted += it; SpendMeter.Status(0, 0, false, 1_000) }))
         val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
             now = end
             answered(200, body)(chain.request())
         }.build()
-        client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions").build()).execute().close()
+        client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions")
+                .tag(SpendBound::class.java, SpendBound(700)).build()).execute().close()
         assertEquals(listOf(start), admitted)
         assertEquals(start, recorded.single().first)
         assertTrue(recorded.single().second!! > 0)
@@ -73,7 +81,7 @@ class SpendInterceptorTest {
         for (code in listOf(200, 503)) {
             var now = start
             val costs = mutableListOf<Pair<Instant, Long?>>()
-            val meter = SpendInterceptor({ SpendMeter.Status(0, 0, false, null) },
+            val meter = SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) },
                 { whenSent, cost -> costs += whenSent to cost }, { "fixture" }, { now })
             val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
                 now = end
@@ -82,7 +90,8 @@ class SpendInterceptorTest {
                         .code(200).message("OK").body(("data: " + body + "\n\ndata: [DONE]\n\n")
                             .toResponseBody("text/event-stream".toMediaType())).build()
             }.build()
-            client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions").build()).execute().use {
+            client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions")
+                .tag(SpendBound::class.java, SpendBound(700)).build()).execute().use {
                 it.body?.string()
             }
             assertEquals(start, costs.single().first)
@@ -112,14 +121,14 @@ class SpendInterceptorTest {
 
     @Test fun anUnknownModelIsRecordedAsUnavailable() {
         val recorded = mutableListOf<Long?>()
-        SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, m -> recorded += m }, { "x" }, { at })
+        SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) }, { _, m -> recorded += m }, { "x" }, { at })
             .intercept(Chain(body.replace("deepseek-flash", "mystery")))
         assertEquals(listOf<Long?>(null), recorded)
     }
 
     @Test fun aReplyWithoutUsageIsRecordedAsUnavailableNotZero() {   // GPT SPM-04
         val recorded = mutableListOf<Long?>()
-        SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, m -> recorded += m }, { "x" }, { at })
+        SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) }, { _, m -> recorded += m }, { "x" }, { at })
             .intercept(Chain("""{"model":"deepseek-flash","choices":[]}"""))
         assertEquals(listOf<Long?>(null), recorded)
     }
@@ -133,7 +142,8 @@ class SpendInterceptorTest {
             val estimate = AuditRunPolicy.Estimate(mapOf(cost to 300_000L),
                 3, SpendMeter.PRICE_TABLE_VERSION)
             val run = AuditPaidCalls.open(ledger, plan, estimate, estimate)
-            val interceptor = SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, _ -> }, { "x" }, { at })
+            val interceptor = SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) },
+                { _, _ -> }, { "x" }, { at })
             val known = Chain(body, run)
             interceptor.intercept(known).close()
             assertEquals(1, known.sent)
@@ -176,7 +186,7 @@ class SpendInterceptorTest {
         var sent = 0
         val costs = mutableListOf<Long?>()
         val bounds = mutableListOf<Long?>()
-        var status = SpendMeter.Status(0, 0, false, null)
+        var status = SpendMeter.Status(0, 0, false, 1_000_000)
         val meter = SpendInterceptor({ status }, { _, m -> costs += m }, { "budget" },
             unknown = { _, m -> bounds += m })
         private val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter)
@@ -196,8 +206,8 @@ class SpendInterceptorTest {
         wire.status = wire.status.copy(atMost = 999_201)
         assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
         wire.status = SpendMeter.Status(0, 100, true, null, unknownMonth = true)
-        assertTrue("no budget, nothing is blocked", wire.send().isSuccess)
-        assertEquals(2, wire.sent)
+        assertTrue("no budget, nothing leaves", wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(1, wire.sent)
     }
 
     @Test fun whatMayHaveBeenChargedIsRecordedWithItsBound() {
@@ -237,8 +247,8 @@ class SpendInterceptorTest {
         unpriced.status = SpendMeter.Status(0, 0, false, 1_000)
         assertTrue("nobody can say what it costs", unpriced.send().exceptionOrNull() is SpendMeter.BudgetReached)
         unpriced.status = SpendMeter.Status(0, 0, false, null)
-        assertTrue("no budget, nothing is blocked", unpriced.send().isSuccess)
-        assertEquals(listOf(1, 1), listOf(wire.sent, unpriced.sent))
+        assertTrue("no budget, nothing leaves", unpriced.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(listOf(1, 0), listOf(wire.sent, unpriced.sent))
     }
 
     /** Every model Eagle asks DeepSeek for has a price, so his budget never closes it for want of one. */

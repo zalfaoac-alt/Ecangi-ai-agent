@@ -49,7 +49,7 @@ class BoundMindTest {
     /** Approved again for the new mind while the old connection is still open: the old one may not send. */
     @Test fun aNewApprovalNeverCoversTheOldConnectionAtNight() {
         val auth = OvernightAuthorization({ chosen }, bound::idIfCurrent, { org.ecangi.agent.iaaa.spend.SpendMeter
-            .Status(0, 0, false, null) }, { true })
+            .Status(0, 0, false, 1_000) }, { true })
         assertEquals(own.id, auth.requireAuthorized())
         chosen = "deepseek"
         assertThrows(OvernightAuthorization.Refused::class.java) { auth.requireAuthorized() }

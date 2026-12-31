@@ -81,8 +81,8 @@ class BudgetConservationWitnessTest {
         assertNull(f.call(60));f.exact(60,40);f.blocked(1)
     }
     @Test fun lateCapCannotEraseEarlierBoundlessUsage() {
-        val f=Fixture();assertNull(f.call(null,"unknown"));f.cap(100)
-        assertTrue(f.status().beyondCounting);f.blocked(1);f.cap(null);assertNull(f.call(60));f.exact(60,null)
+        val f=Fixture();f.store().record("deepseek",f.time,null);f.cap(100)
+        assertTrue(f.status().beyondCounting);f.blocked(1);f.cap(null);f.blocked(1);f.exact(0,null)
     }
     @Test fun monthRolloverSeparatesSettledTotalsAndKeepsOwnerCap() {
         val f=Fixture();f.cap(60);f.time=Instant.parse("2026-12-31T23:59:59Z")

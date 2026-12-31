@@ -18,6 +18,7 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.ecangi.agent.iaaa.spend.SpendText
 import org.json.JSONObject
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
@@ -140,10 +141,10 @@ internal class ComposioExecutionTool(
                 }
                 promise?.bind(account)
                 ctx.ensureActive()
-                // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
+                // Budget for Composio reached, or none set: a tool that may charge is not sent (free reads still run).
                 if (review.showsChargeWarning &&
-                    spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
-                    return@stoppableExchange refused("BUDGET_REACHED")
+                    spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.closed == true)
+                    return@stoppableExchange SpendText.refusal("Composio")
                 if (stopped() || radarRead?.active() == false || !turn.reserve(slug, args))
                     return@stoppableExchange refused("STOPPED_OR_REPEAT")
                 if (auditSession == null) {
@@ -244,7 +245,7 @@ internal class ComposioExecutionTool(
         } catch (e: CancellationException) {
             throw e
         } catch (e: SpendMeter.BudgetReached) {
-            refused("BUDGET_REACHED")
+            SpendText.refusal("Composio")
         } catch (e: GmailAttachmentFailure) {
             if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", e.code).toString())

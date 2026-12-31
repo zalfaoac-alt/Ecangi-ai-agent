@@ -101,7 +101,8 @@ internal object ApprovalWords {
         "IMPORTANT" to ("مهم" to "important"), "NOT_IMPORTANT" to ("غير مهم" to "not important"),
         "WRONG_SIDE" to ("الطرف الآخر هو الملتزم" to "the other side must act"),
         "inbound" to ("رسالة وصلتك" to "received"), "outbound" to ("رسالة منك" to "sent by you"),
-        OvernightReauthorization.NO_BUDGET to ("لم تضع حداً شهرياً" to "you set no monthly limit")
+        OvernightReauthorization.NO_BUDGET to
+            ("لم تحدّد ميزانية، فالخدمات المجانية وحدها" to "no budget set: free services only")
     )
 
     internal val FIELDS = mapOf(

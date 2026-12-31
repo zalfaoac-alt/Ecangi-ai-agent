@@ -124,15 +124,11 @@ internal object DynamicProviderRuntime {
         val group = FreeQuotaEvidence.group(profile.model, profile.credential)
         // Preserve the owner's existing shared backup-model budget; additionally record actual per-profile usage.
         val aggregate = BackupMind.meter(store, { context.getString(R.string.independence_unknown_spend) },
-            { status -> context.getString(R.string.spend_budget_reached, profile.model.name,
-                SpendMeter.usd(status.month), SpendMeter.usd(status.budget ?: 0)) })
+            { status -> org.ecangi.agent.iaaa.spend.SpendText.closed(context, profile.model.name, status) },
+            paid = !free)
         val admission = object : ModelMeter by aggregate {
-            override fun before() {
-                if (!free && store.status(SpendMeter.BACKUP).budget != null)
-                    throw SpendMeter.BudgetReached(SpendMeter.BACKUP,
-                        context.getString(R.string.independence_unknown_spend))
-                if (!free) aggregate.before()
-            }
+            // At the prices he entered each request has a known most, which must fit in his budget before it leaves.
+            override fun before() { if (!free) aggregate.before() }
         }
         val counted = MirroredModelMeter(admission, store, listOf(account) + if (free) listOf(group) else emptyList())
         val meter = if (free) FreeProviderRuntime.freeMeter(counted,

@@ -18,7 +18,6 @@ import org.json.JSONArray
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,7 +47,7 @@ private fun preferences(): SharedPreferences {
     } as SharedPreferences
 }
 class BackupBudgetAdmissionTest {
-    private suspend fun scenario(initialCap: Double?, enableCap: Boolean = false,
+    private suspend fun scenario(initialCap: Double?, loweredCap: Boolean = false,
                                  cancelQueued: Boolean = false, unknown: Boolean = false) = coroutineScope {
         val prefs = preferences()
         val store = SpendMeter.Store(prefs, ZoneOffset.UTC)
@@ -72,10 +71,11 @@ class BackupBudgetAdmissionTest {
                 BackupMind.meter(SpendMeter.Store(prefs, ZoneOffset.UTC), { "Unknown" }, { "Reached" }), http)
             val a = provider()
             val b = provider()
+            if (loweredCap) store.setBudget(SpendMeter.BACKUP, 1.0)
             val x = async { runCatching { a.complete(JSONArray(), JSONArray(), "auto") } }
             val first = withContext(Dispatchers.IO) { server.takeRequest(3, TimeUnit.SECONDS) }
             if (first == null) { release.countDown(); error("First request never dispatched") }
-            if (enableCap) store.setBudget(SpendMeter.BACKUP, 0.000001)
+            if (loweredCap) store.setBudget(SpendMeter.BACKUP, 0.000001)
             val y = async { runCatching { b.complete(JSONArray(), JSONArray(), "auto") } }
             val second = try {
                 withContext(Dispatchers.IO) { server.takeRequest(600, TimeUnit.MILLISECONDS) }
@@ -88,7 +88,7 @@ class BackupBudgetAdmissionTest {
                 y.cancelAndJoin()
                 assertNull(second)
                 assertEquals(1, server.requestCount)
-            } else if (initialCap != null || enableCap) {
+            } else if (initialCap != null || loweredCap) {
                 val result = y.await()
                 assertNull("A second request reached wire before the first settled", second)
                 if (!unknown && initialCap == 0.000002) {
@@ -102,16 +102,13 @@ class BackupBudgetAdmissionTest {
                     else assertEquals(1L, store.status(SpendMeter.BACKUP).month)
                 }
             } else {
-                assertNotNull("No cap must preserve concurrency", second)
-                assertTrue(y.await().isSuccess)
-                assertEquals(2, server.requestCount)
+                error("every scenario has a budget")
             }
         }
     }
 
     @Test fun cappedRequestsSerializeAcrossProviderInstances() = runBlocking { scenario(0.000001) }
-    @Test fun noCapDoesNotSerializeIndependentRequests() = runBlocking { scenario(null) }
-    @Test fun newCapWaitsForPreviouslyUncappedRequest() = runBlocking { scenario(null, enableCap = true) }
+    @Test fun aLoweredCapWaitsForTheRequestOnItsWay() = runBlocking { scenario(null, loweredCap = true) }
     @Test fun cancellationWhileQueuedNeverDispatches() = runBlocking { scenario(0.000001, cancelQueued = true) }
     @Test fun remainingBudgetPermitsSecondRequestAfterSettlement() = runBlocking { scenario(0.000002) }
     @Test fun unknownCostBlocksQueuedRequestUnderCap() = runBlocking { scenario(0.000002, unknown = true) }
@@ -145,8 +142,8 @@ class BackupBudgetAdmissionTest {
         ask({ it + 4 }, used = 5).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached);
             assertEquals(0, sent) }
         ask({ it + 5 }, used = 5).let { (failure, sent) -> assertNull(failure); assertEquals(1, sent) }
-        ask({ null }, output = "900").let { (failure, sent) -> assertNull("no budget, no limit", failure);
-            assertEquals(1, sent) }
+        ask({ null }, output = "900").let { (failure, sent) -> assertTrue("no budget, no paid request",
+            failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
     }
 
     @Test fun aSpentBudgetStopsTheRequestBeforeAnythingIsPrepared() {

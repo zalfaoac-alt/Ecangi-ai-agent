@@ -145,7 +145,7 @@
     <string name="overnight_approve_title">Autoriser une recherche nocturne avec un budget défini ?</string>
     <string name="overnight_approve_body">Vérifiez le fournisseur d’IA, le budget mensuel et les étapes affichées. La recherche s’exécutera automatiquement pendant la période prévue et pourra entraîner des frais dans le cadre du budget ; aucun fournisseur de secours non autorisé ne sera utilisé.</string>
     <string name="free_first_title">Fournisseurs gratuits</string>
-    <string name="free_first_help">La discussion interroge d’abord votre fournisseur principal payant. S’il est en panne, sans solde ou au bout de son budget, un fournisseur gratuit qualifié continue. Seul un prix nul garanti pour chaque requête compte comme gratuit. Les tâches en arrière-plan gardent leur autorisation.</string>
+    <string name="free_first_help">La discussion interroge d’abord votre fournisseur principal payant. S’il est en panne, sans solde, sans budget fixé ou au bout de son budget, un fournisseur gratuit qualifié continue. Seul un prix nul garanti pour chaque requête compte comme gratuit. Les tâches demandées, le travail de nuit et la mémoire suivent le même ordre ; l’analyse de vos e-mails ne change jamais de fournisseur.</string>
     <string name="provider_mode_title">Qui répond</string>
     <string name="provider_mode_auto">Auto</string>
     <string name="provider_mode_paid_only">Payant seul</string>

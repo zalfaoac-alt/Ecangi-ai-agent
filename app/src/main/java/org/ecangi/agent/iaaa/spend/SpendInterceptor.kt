@@ -16,7 +16,7 @@ import javax.net.ssl.SSLHandshakeException
 
 /**
  * Meters every DeepSeek reply (model, cache hit, cache miss, output) in dollars, and stops a paid call before it is
- * sent once the owner's own budget for DeepSeek is reached. With no budget it never blocks anything.
+ * sent once the owner's own budget for DeepSeek is reached, or while he has set none.
  * A reply that was lost may have been charged: it is recorded as unknown, with its [SpendBound] when there is one.
  */
 class SpendInterceptor(
@@ -89,7 +89,7 @@ class SpendInterceptor(
         // A request without a bound is told like a month without one: nobody can say whether it fits.
         val now = status.let { if (mine == null || unknownInFlight) it.copy(unknownMonth = true, atMost = null) else it }
         requireValidAccounting(now)
-        val budget = now.budget ?: return
+        val budget = now.budget ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
         val needed = maxOf(mine?.micros ?: 1L, 1L)
         val total = listOf(now.month, now.atMost ?: 0L, onTheWay, needed)
             .fold(java.math.BigInteger.ZERO) { sum, value -> sum + java.math.BigInteger.valueOf(value) }

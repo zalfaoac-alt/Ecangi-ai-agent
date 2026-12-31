@@ -24,7 +24,7 @@ import kotlin.coroutines.coroutineContext
  * as the main one; without it, only his current question, and any tool it asks for is refused. Once it takes over it
  * finishes the request, so a long task does not wait for a dead service before every step.
  */
-class BackupRoute(private val name: String, private val full: Boolean, private val provider: LLMProvider,
+class BackupRoute(internal val name: String, private val full: Boolean, private val provider: LLMProvider,
                   private val main: Main = Main.DEEPSEEK) {
     /** Whose place this route takes. */
     enum class Main { DEEPSEEK, OWNERS_MODEL }

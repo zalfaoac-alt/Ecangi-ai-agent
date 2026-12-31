@@ -81,7 +81,7 @@ class MorningBriefTest {
             "backup:a.example/m#12345678")
         val text = speaking("en") { MorningBrief.build(last, { null }, java.time.ZoneOffset.UTC) }
         assertTrue(text, text.contains("Estimated a.example/m cost: $0.01 (estimate from token counts at the prices"))
-        assertTrue(text, text.contains("Your a.example/m budget was reached."))
+        assertTrue(text, text.contains("No budget is set for a.example/m or it is used up, and no free service was ready."))
         assertFalse(text, text.contains("DeepSeek"))
     }
 

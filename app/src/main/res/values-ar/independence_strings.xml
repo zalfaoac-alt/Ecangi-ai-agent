@@ -16,7 +16,7 @@
     <string name="independence_invalid">راجع العنوان (https) واسم النموذج والسعرين. الخدمة الجديدة تحتاج إلى مفتاحها.</string>
     <string name="independence_unreachable">تعذّر الوصول إلى الخدمة. حاول مجدداً.</string>
     <string name="independence_bad_key">رفضت الخدمة المفتاح.</string>
-    <string name="independence_budget">بلغت ميزانية العقل البديل.</string>
+    <string name="independence_budget">لا ميزانية للعقل البديل، أو بلغت حدها، فلم يُختبر. حدّدها من الإعدادات ← مفاتيح API ← الإنفاق، ثم أعد الاختبار.</string>
     <string name="independence_no_tools">هذا النموذج لا يشغّل أدوات إيجل بشكل صحيح. اختر نموذجاً آخر.</string>
     <string name="independence_wrong_answer">استعمل النموذج الأداة لكنه لم يجب بشكل صحيح بالعربية. اختر نموذجاً آخر.</string>
     <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف لا يرى إلا سؤالك الحالي، ويجيب بالكلام فقط.</string>

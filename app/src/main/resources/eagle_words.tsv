@@ -1484,7 +1484,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 نص الخطوة	Step text	Texte de l’étape
 رسالة وصلتك	received	reçu
 رسالة منك	sent by you	envoyé par vous
-لم تضع حداً شهرياً	you set no monthly limit	vous n’avez fixé aucune limite mensuelle
 أوقف Eagle الآن	Stop Eagle now	Arrêter Eagle maintenant
 افتح لوحة Eagle أو أغلقها	Open or close Eagle's panel	Ouvrir ou fermer le panneau d’Eagle
 تقدير من عدد الكلمات بأسعار DeepSeek المنشورة	estimate from token counts at DeepSeek's published prices	estimation d’après le nombre de tokens aux prix publiés de DeepSeek
@@ -1498,7 +1497,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 تعذّر بدء العمل الباقي.	The remaining work could not be started.	Le travail restant n’a pas pu commencer.
 انتهى وقت عمل الليل عند %s.	The night hours closed at %s.	Les heures de nuit se sont terminées à %s.
 بلغ حد الأمان، وهو %s خطوة في الليلة.	It reached the safety limit of %s steps a night.	Limite de sécurité atteinte : %s étapes par nuit.
-بلغت ميزانية %s حدها.	Your %s budget was reached.	Votre budget %s est atteint.
 أنت ضغطت «إيقاف».	You pressed Stop.	Vous avez appuyé sur Arrêter.
 أُطفئ عمل الليل.	Overnight work was switched off.	Le travail de nuit a été désactivé.
 كانت البطارية منخفضة.	The battery was low.	La batterie était faible.
@@ -1564,8 +1562,25 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 تعذّرت قراءة قائمة الخوادم. أعد فتح الصفحة.	The list of servers could not be read. Open the page again.	La liste des serveurs n’a pas pu être lue. Rouvrez la page.
 تعذّر إنشاء المهمة. لم يُحفظ شيء، وما كتبته باقٍ. أعد المحاولة.	The task could not be created. Nothing was saved, and what you wrote is still there. Try again.	La tâche n’a pas pu être créée. Rien n’a été enregistré et votre texte est resté. Réessayez.
 تعذّر تنفيذ الطلب. راجع حالة المهمة ثم أعد المحاولة.	The request could not be carried out. Look at the task’s state, then try again.	La demande n’a pas pu être exécutée. Vérifiez l’état de la tâche, puis réessayez.
-بلغ البحث حدّ الإنفاق الذي حددته. ارفع الحد أو انتظر الشهر الجديد، ثم «استئناف».	The research reached the spending limit you set. Raise it or wait for the new month, then “Resume”.	La recherche a atteint la limite de dépense que vous avez fixée. Augmentez-la ou attendez le nouveau mois, puis « Reprendre ».
 نفد رصيدك عند خدمة الذكاء. اشحنه ثم «استئناف».	Your credit with the AI service has run out. Top it up, then “Resume”.	Votre crédit auprès du service d’IA est épuisé. Rechargez-le, puis « Reprendre ».
 رفضت الخدمة مفتاحك. تحقق منه في الإعدادات ثم «استئناف».	The service refused your key. Check it in Settings, then “Resume”.	Le service a refusé votre clé. Vérifiez-la dans les réglages, puis « Reprendre ».
 تعذّر استئناف المهمة. راجع إعدادات الخصوصية والخدمة، ثم أعد المحاولة.	The task could not be resumed. Check the privacy and service settings, then try again.	La tâche n’a pas pu reprendre. Vérifiez les réglages de confidentialité et de service, puis réessayez.
 تعذّر حذف المهمة. بقيت في القائمة؛ أعد المحاولة.	The task could not be deleted. It is still in the list; try again.	La tâche n’a pas pu être supprimée. Elle reste dans la liste ; réessayez.
+لم تحدّد ميزانية لـ %s، فلا يُستخدم.	You have set no budget for %s, so it is not used.	Vous n’avez fixé aucun budget pour %s : il n’est pas utilisé.
+انتهت ميزانية %s التي حددتها (%s)، أو لم يبقَ منها ما يكفي.	The budget you set for %s (%s) is used up, or too little of it is left.	Le budget que vous avez fixé pour %s (%s) est épuisé, ou il n’en reste pas assez.
+نفد رصيدك عند %s.	Your credit with %s is used up.	Votre crédit chez %s est épuisé.
+مفتاح %s ناقص أو مرفوض.	The key for %s is missing or refused.	La clé de %s manque ou est refusée.
+%s لا يجيب الآن.	%s is not answering now.	%s ne répond pas pour le moment.
+لاستخدام %s، حدّد ميزانيته أو ارفعها من الإعدادات ← مفاتيح API ← الإنفاق.	To use %s, set or raise its budget in Settings → API keys → Spending.	Pour utiliser %s, fixez ou augmentez son budget dans Paramètres → Clés API → Dépenses.
+لاستخدام %s، اشحن رصيدك عنده.	To use %s, top up your credit there.	Pour utiliser %s, rechargez votre crédit chez ce service.
+إيجل ينتقل إلى خدمة مجانية	Eagle is moving to a free service	Eagle passe à un service gratuit
+أكمل على خدمة مجانية ما يمكن إكماله، وأخبرك إن تعذّر ذلك.	I go on with a free service where that is possible, and tell you if it is not.	Je continue avec un service gratuit quand c’est possible, et je vous préviens sinon.
+أجابت خدمة أخرى	Another service answered	Un autre service a répondu
+تعذّر الجواب على خدمتك الأساسية، فأجابت %s بدلاً منها.	Your main service could not answer, so %s answered instead.	Votre service principal n’a pas pu répondre ; %s a répondu à sa place.
+ولم تستطع أي خدمة مجانية إكمال هذا الطلب الآن، فتوقفت. القرار لك.	No free service could finish this request now, so I stopped. The decision is yours.	Aucun service gratuit n’a pu terminer cette demande ; je me suis arrêté. À vous de décider.
+هذا العمل يحتاج إلى الخدمة المدفوعة، فتوقف. القرار لك.	This work needs the paid service, so it stopped. The decision is yours.	Ce travail a besoin du service payant ; il s’est arrêté. À vous de décider.
+إيجل توقف وينتظر قرارك	Eagle stopped and waits for your decision	Eagle s’est arrêté et attend votre décision
+الميزانية وخدمة الذكاء	Budget and AI service	Budget et service d’IA
+لم تحدّد ميزانية، فالخدمات المجانية وحدها	no budget set: free services only	aucun budget : services gratuits uniquement
+ميزانية %s غير محددة أو بلغت حدها، ولم تكن خدمة مجانية جاهزة.	No budget is set for %s or it is used up, and no free service was ready.	Aucun budget pour %s, ou il est épuisé, et aucun service gratuit n’était prêt.
+توقف البحث: ميزانية الخدمة المدفوعة غير محددة أو بلغت حدها، ولم تستطع خدمة مجانية إكماله. حدّد الميزانية أو ارفعها أو أضف خدمة مجانية، ثم «استئناف».	The research stopped: the paid service has no budget or it is used up, and no free service could finish it. Set or raise the budget, or add a free service, then “Resume”.	La recherche s’est arrêtée : le service payant n’a pas de budget ou il est épuisé, et aucun service gratuit n’a pu la terminer. Fixez ou augmentez le budget, ou ajoutez un service gratuit, puis « Reprendre ».

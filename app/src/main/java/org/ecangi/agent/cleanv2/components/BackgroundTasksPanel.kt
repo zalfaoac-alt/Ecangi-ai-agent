@@ -170,7 +170,7 @@ internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {
     task.errorCode == "RESEARCH_AUTHORITY_CHANGED" ->
         tr("توقف البحث لأن الخدمة أُوقفت أو تغيّرت إعدادات الخصوصية أو المزوّد. «استئناف» يكمله من حيث وصل.")
     task.errorCode == "RESEARCH_OUTCOME_UNKNOWN" -> tr("انقطع الاتصال عدة مرات. «استئناف» يكمل البحث من حيث وصل.")
-    task.errorCode == "RESEARCH_BUDGET_REACHED" -> tr("بلغ البحث حدّ الإنفاق الذي حددته. ارفع الحد أو انتظر الشهر الجديد، ثم «استئناف».")
+    task.errorCode == "RESEARCH_BUDGET_REACHED" -> tr("توقف البحث: ميزانية الخدمة المدفوعة غير محددة أو بلغت حدها، ولم تستطع خدمة مجانية إكماله. حدّد الميزانية أو ارفعها أو أضف خدمة مجانية، ثم «استئناف».")
     task.errorCode == "RESEARCH_CREDIT_ENDED" -> tr("نفد رصيدك عند خدمة الذكاء. اشحنه ثم «استئناف».")
     task.errorCode == "RESEARCH_KEY_REFUSED" -> tr("رفضت الخدمة مفتاحك. تحقق منه في الإعدادات ثم «استئناف».")
     task.errorCode.startsWith("RESEARCH_") -> tr("تعذّر إكمال البحث. «استئناف» يكمله من حيث وصل.")

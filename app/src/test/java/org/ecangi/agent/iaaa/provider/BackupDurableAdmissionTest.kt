@@ -137,6 +137,7 @@ class BackupDurableAdmissionTest {
 
     @Test fun oneSampledInstantKeepsMirrorsAndAggregateInTheSameMonth() {
         val writer = store()
+        writer.setBudget(account, 1.0)
         val old = Instant.parse("2026-12-31T23:59:59Z")
         val next = Instant.parse("2027-01-01T00:00:01Z")
         val mirror = "synthetic_profile"

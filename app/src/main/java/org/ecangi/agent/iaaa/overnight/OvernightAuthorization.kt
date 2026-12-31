@@ -36,15 +36,21 @@ internal class OvernightAuthorization(
         return provider
     }
 
+    /** Stop, the switch and the lease hold for a free service too, and so does the mind he queued it for. */
+    fun requireRunning() {
+        val provider = currentProvider()
+        if (!active()) throw Refused(INACTIVE)
+        if (!supported(provider) || queuedProvider() != provider) throw Refused(REAUTHORIZE)
+    }
+
     private fun budgetError(provider: String): ProviderFailure.Unavailable? {
         val meter = budget(provider)
-        // No configured budget is the owner's "no cap" policy: nothing is blocked for lack of one.
-        // A configured budget must be enforceable, so unknown usage under a budget still refuses.
+        // Without his budget no paid request leaves. A budget must be enforceable, so unknown usage under it refuses.
         val known = meter.budget == null || (!meter.unknownMonth && !meter.unknownToday)
         val valid = meter.month >= 0 && meter.day >= 0
         return when {
             !known || !valid -> Refused(UNKNOWN_BUDGET)
-            meter.reached -> SpendMeter.BudgetReached(provider, "The owner's chosen provider budget was reached.")
+            meter.closed -> SpendMeter.BudgetReached(provider, "The owner's chosen provider budget was reached.")
             else -> null
         }
     }

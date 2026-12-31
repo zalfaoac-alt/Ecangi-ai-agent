@@ -38,7 +38,7 @@ class IndependentStateOracleTest {
                 var inFlight: UsageLedger.Measured? = null
                 val beforeMeasured = measured
                 val spend = SpendInterceptor(
-                    { SpendMeter.Status(0, 0, false, if (event == Event.BUDGET_REFUSAL) 0L else null) },
+                    { SpendMeter.Status(0, 0, false, if (event == Event.BUDGET_REFUSAL) 0L else 1_000_000L) },
                     { _, _ -> }, { "synthetic budget" })
                 val client = OkHttpClient.Builder().addInterceptor(ledger).addInterceptor(spend).addInterceptor { chain ->
                     wire++
@@ -48,7 +48,8 @@ class IndependentStateOracleTest {
                     Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code)
                         .message("synthetic").body("""{"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
                 }.build()
-                val result = runCatching { client.newCall(Request.Builder().url("https://example.invalid").build()).execute().close() }
+                val result = runCatching { client.newCall(Request.Builder().url("https://example.invalid")
+                    .tag(org.ecangi.agent.iaaa.spend.SpendBound::class.java, org.ecangi.agent.iaaa.spend.SpendBound(100)).build()).execute().close() }
                 when (event) {
                     Event.MEASURED_REPLY -> { assertTrue(result.isSuccess); measured++ }
                     Event.HTTP_REFUSAL -> assertTrue(result.isSuccess)

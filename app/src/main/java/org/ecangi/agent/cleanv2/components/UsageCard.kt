@@ -51,7 +51,7 @@ internal fun spendLine(context: android.content.Context, name: String, s: org.ec
     return if (s.unknownToday || s.unknownMonth) line + " (" + context.getString(org.ecangi.agent.R.string.spend_unavailable) + ")" else line
 }
 
-/** The spend meter per paid provider, and the monthly budget only the owner sets (empty = no limit). */
+/** The spend meter per paid provider, and the monthly budget only the owner sets (empty = the provider is not used). */
 @Composable
 fun SpendCard() {
     val context = LocalContext.current.applicationContext

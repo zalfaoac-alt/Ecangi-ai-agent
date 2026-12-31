@@ -13,7 +13,8 @@ class GeminiMeter internal constructor(
 ) {
     fun before() {
         val now = status()
-        if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.GEMINI, reachedText(now))
+        // A reply whose price nobody knows may have passed his budget already: the next one is not sent.
+        if (now.closed || now.beyondCounting) throw SpendMeter.BudgetReached(SpendMeter.GEMINI, reachedText(now))
     }
 
     fun after(model: String, body: String) = record(costMicros(model, body))
@@ -33,8 +34,8 @@ class GeminiMeter internal constructor(
             val store = SpendMeter.Store(app)
             active = GeminiMeter({ store.status(SpendMeter.GEMINI) },
                 { store.record(SpendMeter.GEMINI, Instant.now(), it) }) { s ->
-                app.getString(R.string.spend_budget_reached, "Gemini", SpendMeter.usd(s.month),
-                    SpendMeter.usd(s.budget ?: 0))
+                if (s.beyondCounting) app.getString(R.string.independence_unknown_spend)
+                else SpendText.closed(app, "Gemini", s)
             }
         }
 

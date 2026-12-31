@@ -39,8 +39,7 @@ object ModelProviderFactory {
         return org.ecangi.agent.iaaa.spend.SpendInterceptor({ store.status(SpendMeter.DEEPSEEK) },
             { at, micros -> store.record(SpendMeter.DEEPSEEK, at, micros) },
             { s -> if (s.beyondCounting) text().getString(org.ecangi.agent.R.string.independence_unknown_spend)
-                else text().getString(org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
-                    SpendMeter.usd(s.month + (s.atMost ?: 0L)), SpendMeter.usd(s.budget ?: 0)) },
+                else org.ecangi.agent.iaaa.spend.SpendText.closed(text(), "DeepSeek", s, s.month + (s.atMost ?: 0L)) },
             unknown = { at, atMost -> store.record(SpendMeter.DEEPSEEK, at, null, atMost) },
             admission = org.ecangi.agent.iaaa.spend.SpendInterceptor.Admission({ at -> store.statusAt(SpendMeter.DEEPSEEK, at) }, store))
     }
@@ -80,6 +79,7 @@ object ModelProviderFactory {
     private fun alone(context: Context): Boolean = FreeProviderPolicy(context).mode.let {
         it == ProviderMode.PAID_ONLY || it == ProviderMode.FREE_ONLY }
 
+    /** [freeFirstChat]: work on his own conversation or order, which his consent for a free service covers. */
     fun create(context: Context, freeFirstChat: Boolean = false): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
             primary(context),
@@ -88,6 +88,7 @@ object ModelProviderFactory {
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { !alone(context) &&
                 runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
+            .also { it.told = org.ecangi.agent.iaaa.provider.ServiceTold.of(context) }
             .also { if (freeFirstChat) {
                 it.freeFirst = org.ecangi.agent.iaaa.provider.FreeProviderRuntime.route(context)
                 it.paidFirst = org.ecangi.agent.iaaa.provider.FreeChatRoutes.paidFirst(context)

@@ -24,7 +24,7 @@ class ApprovalTextTest {
             .put("monthly_budget_usd", OvernightReauthorization.NO_BUDGET).put("monthly_budget_usd_micros", JSONObject.NULL)
             .put("metered_month_usd_estimate", "0.42").put("metered_month_usd_micros", 420_000).put("steps", JSONArray(listOf("اقرأ")))
         val shown = ApprovalText.of(PendingToolApproval("1", "overnight_add", "overnight_add", data.toString()), true).whole
-        assertTrue(shown, "حدك الشهري بالدولار: لم تضع حداً شهرياً" in shown && "تقديراً: 0.42" in shown && "اقرأ" in shown)
+        assertTrue(shown, "حدك الشهري بالدولار: لم تحدّد ميزانية" in shown && "تقديراً: 0.42" in shown && "اقرأ" in shown)
         assertFalse(shown, "none set" in shown || "_" in shown || "budget usd micros" in shown)
     }
 

@@ -39,6 +39,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
         val restriction = when {
             status.budgetSaveFailed -> " · budget update not confirmed; paid requests are blocked"
             status.beyondCounting -> " · usage cannot be bounded; paid requests are blocked"
+            status.budget == null -> " · no budget set; paid requests are blocked"
             status.reached && !recordedLimitReached(status) -> " · cost bound reached; paid requests are blocked"
             else -> ""
         }
@@ -114,7 +115,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
         .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
         .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
         .put("budget_reached_on_recorded_charges", recordedLimitReached(data))
-        .put("paid_requests_blocked", data.reached || data.beyondCounting)
+        .put("paid_requests_blocked", data.closed || data.beyondCounting)
         .put("budget_save_failed", data.budgetSaveFailed)
         .put("unpriced_usage_unbounded", data.beyondCounting)
         .put("accounting_invalid", data.accountingInvalid || data.day < 0 || data.month < 0)

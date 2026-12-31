@@ -92,7 +92,7 @@ class ModelGateTest {
     @Test fun onlyAdaptersCallAModelDirectly() {
         val adapters = setOf("ModelGate.kt", "GeminiFallbackProvider.kt", "FreeProviderRuntime.kt", "FreeFirstRoute.kt",
             "DynamicProviderRuntime.kt", "DynamicProviderRoute.kt", "OvernightAuthorization.kt", "BackupRoute.kt",
-            "TraceRuntime.kt")
+            "TraceRuntime.kt", "OvernightHandover.kt")
         // a task store and a file download
         val noModels = setOf("BackgroundTaskWorker.kt", "ComposioExecutionTool.kt")
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }

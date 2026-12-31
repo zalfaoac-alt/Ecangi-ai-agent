@@ -83,18 +83,19 @@ class OvernightAuthorizationTest {
         assertEquals(1, calls)
     }
 
-    @Test fun noConfiguredBudgetMeansNoCapSoNothingIsBlockedForLackOfOne() = runBlocking {
+    @Test fun withoutHisBudgetNoPaidRequestLeavesAndInsideItNothingIsAsked() = runBlocking {
         var calls = 0
         val model = auth.model(object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
                 ModelTurn("ok").also { calls++ }
         })
         meter = SpendMeter.Status(day = 5, month = 900_000_000L, unknownToday = false, budget = null)
+        assertTrue(runCatching { model.complete(JSONArray(), JSONArray(), "none") }
+            .exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(0, calls)
+        meter = SpendMeter.Status(0, 0, false, BUDGET)
         assertEquals("ok", model.complete(JSONArray(), JSONArray(), "none").content)
-        // Usage that cannot be priced is never invented, and without a cap there is nothing it could breach.
         meter = meter.copy(unknownMonth = true, unknownToday = true)
-        assertEquals("ok", model.complete(JSONArray(), JSONArray(), "none").content)
-        assertEquals(2, calls)
         // A budget the owner did set is still enforced, and unknown usage under it still refuses.
         meter = meter.copy(budget = BUDGET)
         val refused = runCatching { model.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull()
@@ -103,7 +104,9 @@ class OvernightAuthorizationTest {
         meter = SpendMeter.Status(0, 0, false, null)
         active = false
         assertTrue(runCatching { auth.requireAuthorized() }.exceptionOrNull() is OvernightAuthorization.Refused)
-        assertEquals(2, calls)
+        assertTrue("a free service stops too",
+            runCatching { auth.requireRunning() }.exceptionOrNull() is OvernightAuthorization.Refused)
+        assertEquals(1, calls)
     }
 
     @Test fun aWireFailureIsRecordedAsUnknownUsageAndNeverInventedAsCost() {

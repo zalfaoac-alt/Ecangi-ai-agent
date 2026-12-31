@@ -17,21 +17,25 @@ import kotlin.coroutines.coroutineContext
 internal class OvernightReauthorization(
     private val tasks: BackgroundTaskStore,
     private val store: OvernightStore,
-    private val meter: (String) -> SpendMeter.Status?,
+    private val money: Money,
     private val approve: suspend (JSONObject) -> Boolean,
     private val fence: OvernightQueueFence = OvernightQueueFence(),
     private val wake: () -> Unit,
 ) {
+    /** What his paid service may still spend, and whether a free one could work instead. */
+    class Money(val status: (String) -> SpendMeter.Status?, val freeReady: () -> Boolean)
+
     suspend fun run(arguments: JSONObject, provider: String): String {
         val id = (arguments.opt("resume_task_id") as? String)?.takeIf { arguments.length() == 1 }
         val task = id?.let(tasks::get)
-        val status = meter(provider)
+        val status = money.status(provider)
         val generation = fence.capture()
         return when {
             generation == null || task == null || !eligible(task, provider) ->
                 OvernightModule.refusal("INVALID_ARGUMENTS", "Task is not waiting for provider reauthorization.")
             !available(status) ->
-                OvernightModule.refusal(OvernightAuthorization.UNKNOWN_BUDGET, "The budget you set cannot be checked.")
+                OvernightModule.refusal(OvernightAuthorization.UNKNOWN_BUDGET,
+                    "No budget is set, or it is reached or unknown, and no free service is ready.")
             else -> consent(task, provider, requireNotNull(status), generation)
         }
     }
@@ -39,10 +43,11 @@ internal class OvernightReauthorization(
     /**
      * New night work the owner asked for in his own words runs under his standing authorization: overnight_add is a
      * guarded FREE action (RunPolicy asks first after outside content or when unattended), so no repeated foreground
-     * plan approval. Only the provider and any budget he set are checked. Reauthorization still needs his approval.
+     * plan approval. Only the provider and his budget are checked, or that a free service can work without one.
+     * Reauthorization still needs his approval.
      */
     fun authorizeNew(provider: String): Boolean =
-        OvernightAuthorization.supported(provider) && available(meter(provider))
+        OvernightAuthorization.supported(provider) && available(money.status(provider))
 
     private fun budgetPreview(provider: String, shown: SpendMeter.Status, resumeId: String?) =
         JSONObject().put("provider", provider).put("resume_task_id", resumeId)
@@ -92,7 +97,7 @@ internal class OvernightReauthorization(
         val remaining = task.steps.drop(task.next).map { it.instruction }
         if (!approvePlan(remaining, provider, shown, task.id))
             return OvernightModule.refusal("APPROVAL_REQUIRED_OR_DENIED", "Provider reauthorization was not granted.")
-        val fresh = meter(provider)
+        val fresh = money.status(provider)
         val unchanged = tasks.get(task.id) == task && eligible(task, provider) && available(fresh)
         return if (!unchanged || fresh?.budget != shown.budget)
             OvernightModule.refusal("INVALID_ARGUMENTS", "Provider, task or budget changed; review again.")
@@ -111,13 +116,13 @@ internal class OvernightReauthorization(
     }
 
     private fun available(status: SpendMeter.Status?): Boolean = status?.let {
-        val known = it.budget == null || (!it.unknownMonth && !it.unknownToday)
+        val known = !it.unknownMonth && !it.unknownToday
         val valid = it.day >= 0 && it.month >= 0
-        known && valid && !it.reached
+        valid && (known && !it.closed || it.closed && money.freeReady())
     } == true
 
     companion object {
-        const val NO_BUDGET = "none set (no owner-defined monthly cap; usage is metered)"
+        const val NO_BUDGET = "none set (no paid service is used; free services only)"
         private const val PREVIEW_LIMIT = 18_000
         private const val PART_CHARS = 2000
 

@@ -160,7 +160,7 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 stream.close(); draftText = ""   // never the draft and the answer together (STR-08)
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
                 if (!temporary && !offMain { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = offMain { PhoneFull.notSaved(context) }
-                if (!temporary) scope.launch { offMain { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
+                if (!temporary) scope.launch { offMain { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context, freeFirstChat = true), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {

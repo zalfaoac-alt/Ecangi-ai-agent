@@ -31,7 +31,7 @@ class DeepSeekStreamReadTest {
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             if (withMeter != null) addInterceptor(SpendInterceptor(
-                { SpendMeter.Status(0, 0, false, null) }, { _, m -> withMeter += m }, { "x" },
+                { SpendMeter.Status(0, 0, false, 1_000_000) }, { _, m -> withMeter += m }, { "x" },
                 { Instant.parse("2026-12-12T12:00:00Z") }))
         }.addInterceptor { chain ->
             Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8().let { requests += JSONObject(it) }

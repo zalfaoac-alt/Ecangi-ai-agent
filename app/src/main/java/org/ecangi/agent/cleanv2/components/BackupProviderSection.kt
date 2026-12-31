@@ -40,7 +40,7 @@ private const val MIN_CONTEXT_TOKENS = 1024
 private suspend fun examine(context: Context, store: BackupModel.Store) = withContext(Dispatchers.IO) {
     val model = checkNotNull(store.read())
     val key = store.key()
-    val provider = OpenAiCompatibleProvider(model, key, BackupMind.meter(context, model.name))
+    val provider = OpenAiCompatibleProvider(model, key, BackupMind.meter(context, model))
     val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
     ModelExam.run(provider, receipt).also { result ->
         val sees = result == ModelExam.Result.PASSED && BackupSight.exam(provider)

@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.provider.FreeProviderSlot
 import org.ecangi.agent.iaaa.provider.ProviderWorld
 import org.ecangi.agent.iaaa.provider.get
 import org.ecangi.agent.iaaa.provider.list
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -142,6 +143,8 @@ class ProviderEditorActionsTest {
         press { save() }
         assertEquals(R.string.independence_invalid, draft.status)
         draft.contextLimit = ""
+        // A paid model is tested only inside his budget for it.
+        SpendMeter.Store(world.phone).setBudget(SpendMeter.BACKUP, 5.0)
         world.chat = { MockResponse().setResponseCode(401) }
         press { save() }
         assertEquals(R.string.independence_bad_key, draft.status)

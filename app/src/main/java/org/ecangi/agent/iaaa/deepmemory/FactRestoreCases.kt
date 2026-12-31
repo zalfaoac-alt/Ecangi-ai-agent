@@ -30,37 +30,28 @@ internal class FactRestoreCases(
         val mine = byId[i.id]
         val before = base.updated(i.id)
         return if (before != null) mine != null && explained(mine) && sameRecord(i, mine, before)
-            else if (mine != null) base.took(mine, i) || strengthened(mine, i) || waitingBeside(mine, i)
+            else if (mine != null) took(mine, i) || strengthened(mine, i) || waitingBeside(mine, i)
             else here.any { covers(it, i) && explained(it) }
     }
 
     /** A record of this phone after the restore is as it was, or became what a record of the backup says. */
     fun explained(f: Fact): Boolean = replaced(f) || raised(f) ||
         (if (base.updated(f.id) == null) incoming.any { f.arrivedAs(it) } else kept(f)) ||
-        incoming.any { base.settled(f, it) && byId[it.id]?.let { parent -> base.took(parent, it) } == true }
+        incoming.any { base.settled(f, it) && byId[it.id]?.let { parent -> took(parent, it) } == true }
 
     private fun sameRecord(i: Fact, mine: Fact, before: Long): Boolean = when {
         // Nothing he deleted comes back, and a guess about it is not kept either.
         base.ahead(i.updated) || mine.erased || mine.trashed && guess(i) -> true
         i.erased -> i.updated <= before
-        wins(i, before) && !(guess(i) && raised(mine)) -> base.took(mine, i) || strengthened(mine, i)
+        base.wins(i, before) && !(guess(i) && raised(mine)) -> took(mine, i) || strengthened(mine, i)
         else -> says(mine, i) || here.any { sameWords(it, i) && it.beside(mine) }
-    }
-
-    /** His own word outweighs a guess, whichever is newer; between equals the newer one stays. */
-    private fun wins(i: Fact, before: Long): Boolean {
-        val state = base.state(i.id)
-        val wasSure = state.orEmpty().startsWith("CONFIRMED:")
-        val wasGuess = state == "PROVISIONAL:false" || state == "CONTRADICTED:false"
-        val sure = i.status == Status.CONFIRMED && !i.erased
-        return if (i.updated > before) !(wasSure && guess(i)) else wasGuess && sure
     }
 
     private fun replaced(f: Fact): Boolean {
         val i = sent[f.id]
         val before = base.updated(f.id)
-        return i != null && before != null && wins(i, before) && !base.ahead(i.updated) &&
-            (base.took(f, i) || strengthened(f, i)) && wordsKept(f)
+        return i != null && before != null && base.wins(i, before) && !base.ahead(i.updated) &&
+            (took(f, i) || strengthened(f, i)) && wordsKept(f)
     }
 
     /** His own words from the backup made a guess, or a fact taken from a note, his own. */
@@ -86,6 +77,10 @@ internal class FactRestoreCases(
                 // He had deleted these words, and that record has since become another one.
                 base.state(it.id).orEmpty().endsWith(":true") && base.said(it, f.id)
         }
+
+    /** Private when that copy is; a mark it does not have must come from this phone or from another copy. */
+    private fun took(f: Fact, i: Fact): Boolean = base.same(f, i) && (f.sensitive == i.sensitive || f.sensitive &&
+        (base.updated(f.id) != null || incoming.any { it.sensitive && sameWords(it, f) }))
 
     /** Unchanged, but for the private mark or the kind that its other copy gave it. */
     private fun kept(f: Fact): Boolean {
@@ -116,8 +111,17 @@ private fun covers(f: Fact, i: Fact): Boolean = sameWords(f, i) && (f.beside(i) 
 
 private fun FactRestoreCases.Base.said(f: Fact, id: String) = f.history.any { saidBefore(id, f.copy(text = it.text)) }
 
-private fun FactRestoreCases.Base.took(f: Fact, i: Fact): Boolean =
+private fun FactRestoreCases.Base.same(f: Fact, i: Fact): Boolean =
     listOf(f.text, f.status, f.trashed, f.source, f.origin, f.slot, f.contradicts) ==
         listOf(i.text, i.status, i.trashed, i.source, i.origin, i.slot, i.contradicts) &&
-        (f.sensitive || !i.sensitive) && f.beside(i) &&
+        f.beside(i) &&
         (f.updated == i.updated || ahead(i.updated) && !ahead(f.updated))
+
+/** His own word outweighs a guess, whichever is newer; between equals the newer one stays. */
+private fun FactRestoreCases.Base.wins(i: Fact, before: Long): Boolean {
+    val state = state(i.id)
+    val wasSure = state.orEmpty().startsWith("CONFIRMED:")
+    val wasGuess = state == "PROVISIONAL:false" || state == "CONTRADICTED:false"
+    val sure = i.status == Status.CONFIRMED && !i.erased
+    return if (i.updated > before) !(wasSure && guess(i)) else wasGuess && sure
+}

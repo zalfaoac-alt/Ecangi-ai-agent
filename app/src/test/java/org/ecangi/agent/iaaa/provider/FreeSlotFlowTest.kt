@@ -93,6 +93,9 @@ class FreeSlotFlowTest {
         policy.allowPaid(true)
         assertTrue(policy.paidAllowed)
         val provider = ModelProviderFactory.primary(phone)
+        assertTrue("no budget, no paid request",
+            runCatching { provider.complete(talk(), JSONArray(), "none") }.isFailure)
+        SpendMeter.Store(phone).setBudget(SpendMeter.BACKUP, 5.0)
         assertEquals("ok", provider.complete(talk(), JSONArray(), "none").content)
         assertTrue("without token counts its cost is unknown",
             SpendMeter.Store(phone).status(SpendMeter.BACKUP).unknownMonth)

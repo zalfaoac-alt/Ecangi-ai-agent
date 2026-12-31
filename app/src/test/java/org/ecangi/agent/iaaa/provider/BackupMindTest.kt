@@ -54,9 +54,9 @@ class BackupMindTest {
         assertEquals(0, sent)
     }
 
-    @Test fun withNoBudgetSetNightWorkIsNotCapped() {
-        status = SpendMeter.Status(0, 5_000_000, true, null)
-        assertEquals("ok", call().getOrThrow())
+    @Test fun withNoBudgetSetTheNightDoesNotUseHisPaidMind() {
+        status = SpendMeter.Status(0, 0, false, null)
+        assertTrue(call().exceptionOrNull() is SpendMeter.BudgetReached)
     }
 
     @Test fun aReplyWithoutTokenCountsStopsLaterCallsAsUnknownCost() {

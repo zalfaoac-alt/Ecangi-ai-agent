@@ -194,7 +194,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val search = WebSearchNativeTool.forApp(applicationContext)
         val tools = listOf<NativeTool>(search, readWeb)
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val provider = ModelProviderFactory.create(applicationContext)
+        val provider = ModelProviderFactory.create(applicationContext, freeFirstChat = true)
         val response = NativeToolOrchestrator(provider, tools, permissions, allowModules = false).run(prompt)
         currentCoroutineContext().ensureActive()
         // Only this step's successful read_web_page observations supply permissible citations.

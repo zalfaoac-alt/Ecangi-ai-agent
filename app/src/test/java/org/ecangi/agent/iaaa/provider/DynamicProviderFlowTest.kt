@@ -94,15 +94,22 @@ class DynamicProviderFlowTest {
         assertEquals("nothing more is sent", before, world.chats.size)
     }
 
-    @Test fun aPaidProviderIsMeteredAndNeedsNoBudgetOfUnknownCost() = runBlocking {
+    @Test fun aPaidProviderIsMeteredAndWorksOnlyInsideHisBudget() = runBlocking {
+        val store = SpendMeter.Store(world.phone)
+        store.setBudget(SpendMeter.BACKUP, 5.0)
         val paid = ready("paid", price = "1", url = "https://paid.example/v1")
         policy.enable(true)
         world.chat = { world.says("answer", cost = 0.002) }
-        assertEquals("answer", ask())
-        val store = SpendMeter.Store(world.phone)
-        assertEquals(2000L, store.status(DynamicProviderRuntime.account(paid)).month)
-        assertEquals("in his shared budget too", 2000L, store.status(SpendMeter.BACKUP).month)
+        store.setBudget(SpendMeter.BACKUP, null)
+        val tested = world.chats.size
+        val before = store.status(SpendMeter.BACKUP).month
+        assertTrue("no budget", runCatching { ask() }.isFailure)
+        assertEquals(tested, world.chats.size)
         store.setBudget(SpendMeter.BACKUP, 5.0)
+        assertEquals("answer", ask())
+        assertEquals(2000L, store.status(DynamicProviderRuntime.account(paid)).month - before)
+        assertEquals("in his shared budget too", 2000L, store.status(SpendMeter.BACKUP).month - before)
+        store.setBudget(SpendMeter.BACKUP, 0.002)
         val sent = world.chats.size
         assertTrue(runCatching { ask() }.isFailure)
         assertEquals(sent, world.chats.size)

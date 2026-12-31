@@ -6,6 +6,17 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class GeminiMeterTest {
+    @Test fun withoutHisBudgetOrAfterACostNobodyKnowsNothingIsSent() {
+        var status = SpendMeter.Status(0, 0, false, null)
+        val meter = GeminiMeter({ status }, { }) { "told" }
+        fun stopped() = runCatching { meter.before() }.exceptionOrNull() is SpendMeter.BudgetReached
+        org.junit.Assert.assertTrue(stopped())
+        status = status.copy(budget = 100L)
+        org.junit.Assert.assertFalse(stopped())
+        status = status.copy(unknownMonth = true)
+        org.junit.Assert.assertTrue(stopped())
+    }
+
     private val reply = """{"modelVersion":"gemini-3.6-flash","usageMetadata":{"promptTokenCount":1000000,
         "candidatesTokenCount":100000,"thoughtsTokenCount":100000}}"""
 

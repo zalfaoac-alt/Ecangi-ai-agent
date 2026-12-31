@@ -19,8 +19,8 @@ class IndependentBudgetRound04 {
     private fun response(r:Request)=Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("synthetic")
         .body("""{"model":"deepseek-flash","usage":{"prompt_tokens":1,"prompt_cache_hit_tokens":0,"completion_tokens":1}}""".toResponseBody()).build()
     private fun request(bound:SpendBound?,label:String)=Request.Builder().url("https://synthetic.invalid/$label").tag(SpendBound::class.java,bound).build()
-    @Test fun budgetAddedWhileUnboundedRequestInFlightMustFailClosed() {
-        val state=AtomicReference(SpendMeter.Status(0,0,false,null))
+    @Test fun aSmallerBudgetSetWhileARequestIsOnItsWayMustFailClosed() {
+        val state=AtomicReference(SpendMeter.Status(0,0,false,1_000_000))
         val meter=SpendInterceptor({state.get()},{_,_->},{"synthetic budget"},{time})
         val firstEntered=CountDownLatch(1);val release=CountDownLatch(1);val secondSent=AtomicInteger()
         val client=OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain->
@@ -30,13 +30,13 @@ class IndependentBudgetRound04 {
         }.build()
         val executor=Executors.newSingleThreadExecutor()
         try {
-            val first=executor.submit { client.newCall(request(null,"first")).execute().close() }
+            val first=executor.submit { client.newCall(request(SpendBound(900_000),"first")).execute().close() }
             assertTrue(firstEntered.await(5,TimeUnit.SECONDS))
             state.set(SpendMeter.Status(0,0,false,100))
             val attempt=runCatching { client.newCall(request(SpendBound(80),"second")).execute().close() }
-            println("new cap=100 pending cost=unbounded next bound=80 fake second calls=${secondSent.get()} exception=${attempt.exceptionOrNull()?.javaClass?.simpleName}")
+            println("new cap=100 pending cost=900000 next bound=80 fake second calls=${secondSent.get()} exception=${attempt.exceptionOrNull()?.javaClass?.simpleName}")
             release.countDown();first.get(5,TimeUnit.SECONDS)
-            assertTrue("Unknown in-flight potential charge cannot be treated as zero when owner activates cap",attempt.exceptionOrNull() is SpendMeter.BudgetReached)
+            assertTrue("What is on its way still counts when the owner sets a smaller budget",attempt.exceptionOrNull() is SpendMeter.BudgetReached)
             assertEquals(0,secondSent.get())
         } finally {release.countDown();executor.shutdownNow()}
     }

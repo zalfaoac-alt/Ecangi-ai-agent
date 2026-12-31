@@ -145,7 +145,7 @@
     <string name="overnight_approve_title">Approve overnight research with a specified budget?</string>
     <string name="overnight_approve_body">Review the AI provider, monthly budget and displayed steps. Research runs automatically during the designated period and may incur costs within the budget; it will not use an unauthorized fallback provider.</string>
     <string name="free_first_title">Free providers</string>
-    <string name="free_first_help">The chat asks your paid main provider first. When it is out of order, out of balance or at its budget, a qualified free provider goes on. Only providers with a verified zero price for every request count as free. Background tasks keep their own approval.</string>
+    <string name="free_first_help">The chat asks your paid main provider first. When it is out of order, out of balance, has no budget or has reached it, a qualified free provider goes on. Only providers with a verified zero price for every request count as free. Tasks you ordered, night work and memory follow the same order; scans of your mail never move to another provider.</string>
     <string name="provider_mode_title">Who answers</string>
     <string name="provider_mode_auto">Auto</string>
     <string name="provider_mode_paid_only">Paid only</string>

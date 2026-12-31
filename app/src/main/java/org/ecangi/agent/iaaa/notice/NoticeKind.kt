@@ -25,6 +25,8 @@ internal enum class NoticeKind(
     REMINDER("eagle_reminders", NoticeLevel.ALERT, asked = true),
     DAILY("eagle_daily_answers", NoticeLevel.INFO, asked = true, life = DAY),
     NEEDS_YOU("eagle_needs_you", NoticeLevel.ALERT, again = DAY),
+    /** Which service works for him, and at whose cost: told once for each occasion. */
+    SERVICE("eagle_service", NoticeLevel.ALERT),
     PROMISES("eagle_commitments", NoticeLevel.ALERT, again = HOUR),
     BACKUP("eagle-memory-backup", NoticeLevel.ALERT, again = HOUR),
     TASKS("eagle_long_tasks", NoticeLevel.INFO),
@@ -42,6 +44,7 @@ internal enum class NoticeKind(
         REMINDER -> tr("التذكيرات")
         DAILY -> tr("أجوبة المهام اليومية")
         NEEDS_YOU -> tr("مهام تنتظر قرارك")
+        SERVICE -> tr("الميزانية وخدمة الذكاء")
         PROMISES -> tr("الوعود المستحقة")
         BACKUP -> tr("تعطّل النسخ الاحتياطي")
         TASKS -> tr("نتائج المهام الطويلة")
