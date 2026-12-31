@@ -66,12 +66,17 @@ object SecretFilter {
             at = (shaped.firstOrNull { at in it } ?: break).last + 1
             while (at < ascii.length && ascii[at] != '\n' && !ascii[at].isLetterOrDigit()) at++
         }
-        val closed = ascii.getOrNull(at)?.let(QUOTES::get)?.let { ascii.indexOf(it, at + 1) } ?: -1
-        val end = (if (closed > 0) closed + 1 else at).let { from ->
-            (from until ascii.length).firstOrNull { ascii[it].isWhitespace() } ?: ascii.length }
+        val end = wordEnd(ascii, at)
         val ordinary = copy && at > first && ascii.substring(at, end).none(Char::isDigit)
         label.range.first until (if (ordinary) first else end)
     }.toList()
+
+    /** The end of the word at [at]; quoted words count as one. */
+    private fun wordEnd(ascii: String, at: Int): Int {
+        val closed = ascii.getOrNull(at)?.let(QUOTES::get)?.let { ascii.indexOf(it, at + 1) } ?: -1
+        val from = if (closed > 0) closed + 1 else at
+        return (from until ascii.length).firstOrNull { ascii[it].isWhitespace() } ?: ascii.length
+    }
 
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
@@ -86,7 +91,7 @@ object SecretFilter {
         val ascii = asciiDigits(text)
         val shaped = shaped(ascii)
         val spans = (PATTERNS.flatMap { p -> p.findAll(ascii).map { it.range } } + shaped + BackupSecretValues.namedSpans(ascii) +
-            given(ascii, shaped + BackupSecretValues.credentialSpans(ascii), copy = true))
+            given(ascii, shaped + SearchCredentials.spans(ascii), copy = true))
             .sortedBy { it.first }
         val out = StringBuilder()
         var pos = 0

@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.SearchCredentials
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.research.DeepResearchPrompts
 import org.json.JSONArray
@@ -98,8 +99,8 @@ object OutboundPolicy {
 
     /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
     fun forSearch(query: String): String {
-        val spans = SecretFilter.searchSpans(query, BackupSecretValues.credentialSpans(query)) +
-            PrivateValues.findInSearch(query).filter { it.kind !in Pseudonyms.REACHABLE }.map { it.range }
+        val spans = SecretFilter.searchSpans(query, SearchCredentials.spans(query)) +
+            PrivateValues.find(query, PrivateValues.LABELLED).filter { it.kind !in Pseudonyms.REACHABLE }.map { it.range }
         val open = buildString(query.length) {
             var at = 0
             for (span in spans.sortedBy { it.first }) {

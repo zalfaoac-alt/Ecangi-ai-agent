@@ -22,14 +22,12 @@ internal object PrivateValues {
     private const val LABEL = "(?:\\b(?:password|passcode|passwort|pin|otp|cvv|cvc|mot de passe|code secret|contrasena|senha|sifre|" +
         "parola|wachtwoord)\\b|contraseña|şifre|пароль|пин-код|hasło|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|رمز التحقق|رمز عبور|" +
         "رمز یکبار مصرف|密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)"
-    private val LABELLED = listOf(
+    /** Also all a public search needs here: it finds named credentials itself (SearchCredentials). */
+    internal val LABELLED = listOf(
         Regex("(?iu)$LABEL\\s*[:=：]\\s*(\\S+)"),
         Regex("(?iu)$LABEL\\s*[،,]?\\s*(?:\\p{L}{1,6}\\s+){0,2}((?=\\S*[0-9])[^\\s:=：]\\S{3,})"))
 
     private val GIVEN = LABELLED + BackupSecretValues.credentialValue
-
-    /** For a public search, which finds named credentials itself ([BackupSecretValues.credentialSpans]). */
-    fun findInSearch(text: String): List<Found> = find(text, LABELLED)
 
     private val GROUPED = Regex("(?<![0-9.])(?:[0-9]{4}[ -][0-9]{4}[ -][0-9]{4}[ -][0-9]{1,4}(?:[ -][0-9]{1,3})?|" +
         "[0-9]{4}[ -][0-9]{6}[ -][0-9]{4,5})(?![0-9])")
@@ -53,9 +51,7 @@ internal object PrivateValues {
     private val STAMPS = 1_400_000_000_000L..2_200_000_000_000L
 
     /** Not overlapping, from the start of the text to its end. */
-    fun find(text: String): List<Found> = find(text, GIVEN)
-
-    private fun find(text: String, labels: List<Regex>): List<Found> {
+    fun find(text: String, labels: List<Regex> = GIVEN): List<Found> {
         val ascii = SecretFilter.asciiDigits(text)
         val all = ArrayList<Found>()
         KEYS.forEach { p -> p.findAll(ascii).forEach { all += Found(it.range, Kind.KEY) } }
