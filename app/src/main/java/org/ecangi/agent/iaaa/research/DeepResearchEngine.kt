@@ -91,7 +91,10 @@ class DeepResearchEngine(
             "${it.row.scope} (${it.row.unit}), ${it.base.period} to ${it.row.period}: ${it.percent}% (${it.base.sourceId}, ${it.row.sourceId})"
         } + "\nNever claim the search is complete; the app determines that from execution evidence."
         val messages = JSONArray(system.toString()).put(JSONObject().put("role", "user").put("content", report))
-        val draft = completeReport(messages) ?: return observedOnly(question, found)
+        // Recover once from an acknowledged empty response, never a provider exception or uncertain outcome.
+        val initialDraft = complete(messages)
+        val draft = (initialDraft ?: if (providerFailure == null) complete(messages) else null)
+            ?: return observedOnly(question, found)
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
         val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
@@ -145,11 +148,8 @@ class DeepResearchEngine(
     private suspend fun explore(question: String, plan: DeepResearchPrompts.Query, width: Int, level: Int) {
         val query = plan.text; val goal = plan.goal
         val pages = readTopResults(plan)
-        if (pages.isEmpty()) {
-            recoverMissingEvidence(question, goal, query, level)
-            return
-        }
-        val reply = complete(plainMessages(DeepResearchPrompts.extract(question, query, goal, pages, maxPageChars)))
+        val reply = if (pages.isEmpty()) null else
+            complete(plainMessages(DeepResearchPrompts.extract(question, query, goal, pages, maxPageChars)))
         val (found, followUps) = DeepResearchPrompts.parseExtract(reply)
         val checker = SourceSupportChecker()
         val byId = pages.associateBy { it.sourceId }
@@ -169,17 +169,13 @@ class DeepResearchEngine(
         if (level > 1 && followUps.isNotEmpty() && verified.isNotEmpty()) {
             val next = "Previous goal: $goal\nFollow-up directions:\n" + followUps.joinToString("\n") { "- $it" }
             research(question, next, (width + 1) / 2, level - 1)
-        } else if (verified.isEmpty()) {
-            recoverMissingEvidence(question, goal, query, level)
+        } else if (level > 1 && verified.isEmpty() && ids.get() < maxToolCalls &&
+            providerFailure !is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) {
+            // Recover both unreadable pages and empty extraction within the existing depth and budget.
+            research(question, "Nothing verifiable was found for: $goal (query: $query). Try a different angle: another " +
+                "language (that of the country, institution or original document), the primary or official source, or " +
+                "evidence against the expected answer.", 1, level - 1)
         }
-    }
-
-    /** Recover from unreadable pages as well as an empty verified extraction, within the existing depth and budget. */
-    private suspend fun recoverMissingEvidence(question: String, goal: String, query: String, level: Int) {
-        if (level <= 1 || ids.get() >= maxToolCalls || providerFailure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable) return
-        research(question, "Nothing verifiable was found for: $goal (query: $query). Try a different angle: another " +
-            "language (that of the country, institution or original document), the primary or official source, or " +
-            "evidence against the expected answer.", 1, level - 1)
     }
 
     /** [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
@@ -225,12 +221,6 @@ class DeepResearchEngine(
         records += record
         if (dispatch == null) journal?.finished(id, name, record.transportSuccess, record.output)
         return record
-    }
-
-    /** Recover once from an acknowledged empty response, never from a provider exception or an uncertain outcome. */
-    private suspend fun completeReport(messages: JSONArray): String? {
-        val first = complete(messages)
-        return if (first == null && providerFailure == null) complete(messages) else first
     }
 
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
