@@ -10,5 +10,5 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q onnxruntime tokenizers huggingface_hub numpy
+      - run: pip install -q onnxruntime 'tokenizers==0.21.1' huggingface_hub numpy
       - run: python3 compare.py
