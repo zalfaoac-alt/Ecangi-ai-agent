@@ -8,7 +8,8 @@ internal object CommitmentOwnWords {
     /** Everything known about [row] comes from his own chats: where it was found and what changed it since. */
     fun of(row: PromiseRecord): Boolean {
         val track = CommitmentLifecycle.trackOf(row)
-        return track.origin.channel == CommitmentChannel.CHAT &&
+        // A full history has lost some of its changes, and with them what they came from.
+        return track.origin.channel == CommitmentChannel.CHAT && track.history.size < CommitmentLifecycle.MAX_HISTORY &&
             track.history.all { it.proof == null || it.proof.channel == CommitmentChannel.CHAT }
     }
 

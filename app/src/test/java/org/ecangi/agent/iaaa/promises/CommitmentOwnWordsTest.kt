@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.DAY
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.NOW
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.chat
@@ -94,5 +96,37 @@ class CommitmentOwnWordsTest {
         round()
         assertTrue(phone.seenFree.any { "theyPromised" in it && "the chat list" in it })
         nothingForeign()
+    }
+
+    @Test fun aDeeperPastIsSearchedAlsoAfterAStretchWithAFreeService() {
+        val sessions = listOf(ChatSession("s", "T", listOf(
+            ChatMessage("user", "OLD NOTE I promised Karim the plan", NOW - 50 * DAY),
+            ChatMessage("user", "NEW NOTE hello", NOW - 1000)), NOW))
+        val ports = object : CommitmentPorts by phone {
+            override suspend fun chats(state: CommitmentState) = CommitmentChats.read(sessions, state, phone.clock)
+        }
+        fun day() = runBlocking {
+            CommitmentEngine(CommitmentWork(phone.register, phone.states, ports,
+                PromisePublication.Permit { checkpoint, replace -> checkpoint(); replace() }) { true }).round(false)
+            phone.clock += DAY
+        }
+        phone.register.merge(listOf(from(CommitmentChannel.GMAIL, "mail", true)))
+        phone.states.change { it.copy(settings = it.settings.copy(backfillDays = 7)) }
+        phone.free = true
+        day()
+        phone.free = false
+        day()
+        phone.questions.clear()
+        phone.states.change { it.copy(settings = it.settings.copy(backfillDays = 90)) }
+        day()
+        assertTrue(phone.questions.any { "\"commitments\"" in it && "OLD NOTE" in it })
+    }
+
+    @Test fun aFullHistoryNoLongerProvesWhereAllOfItCameFrom() {
+        val change = CommitmentChange(1, NOW, CommitmentStage.RENEGOTIATED, CommitmentActor.OWNER)
+        fun changed(times: Int) = from(CommitmentChannel.CHAT, "chat", true).with {
+            it.copy(history = List(times) { change }) }
+        assertTrue(CommitmentOwnWords.of(changed(CommitmentLifecycle.MAX_HISTORY - 1)))
+        assertFalse(CommitmentOwnWords.of(changed(CommitmentLifecycle.MAX_HISTORY)))
     }
 }

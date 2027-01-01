@@ -45,6 +45,8 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     }
 
     private suspend fun take(source: CommitmentSource, read: CommitmentPorts.Texts) {
+        // A past chosen deeper is not known yet, and that is asked note by note while they are understood.
+        work.save { it.copy(chatsKnown = minOf(it.chatsKnown, read.state.chatsKnown)) }
         val understood = CommitmentTurns(work, ::understand).all(read.threads).isEmpty()
         val report = if (understood) read.report else read.report.copy(outcome = SourceOutcome.PARTIAL)
         work.save { current ->
