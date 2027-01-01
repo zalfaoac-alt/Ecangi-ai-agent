@@ -64,12 +64,23 @@ jobs:
           path: ~/models
           key: llama-${{ env.MODEL }}
       - name: Open model on this machine
+        env:
+          GH: ${{ github.token }}
         run: |
           mkdir -p ~/models/bin; cd ~/models
-          if [ ! -f bin/url ]; then
-            tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/ggml-org/llama.cpp/releases/latest); tag=${tag##*/}
-            echo "https://github.com/ggml-org/llama.cpp/releases/download/$tag/llama-$tag-bin-ubuntu-x64.tar.gz" > bin/url; cat bin/url
-            curl -fsSL "$(cat bin/url)" | tar xz -C bin
+          if [ ! -s bin/url ]; then
+            # The newest release may still be without its files: take the newest one that has them.
+            curl -fsSL -H "Authorization: Bearer $GH" "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" -o releases.json
+            python3 - <<'PY' > bin/url.new
+          import json, re
+          names = [(a["name"], a["browser_download_url"]) for r in json.load(open("releases.json")) for a in r["assets"]]
+          fit = [u for n, u in names if re.search(r"bin-ubuntu-x64\.(tar\.gz|zip)$", n)]
+          if not fit: raise SystemExit("no build found among: " + ", ".join(n for n, _ in names[:60]))
+          print(fit[0])
+          PY
+            cat bin/url.new; curl -fsSL -o pack "$(cat bin/url.new)"
+            case "$(cat bin/url.new)" in *.zip) unzip -q pack -d bin;; *) tar xzf pack -C bin;; esac
+            mv bin/url.new bin/url
           fi
           repo=${MODEL%%:*}; kind=${MODEL##*:}
           if [ ! -f model.gguf ]; then

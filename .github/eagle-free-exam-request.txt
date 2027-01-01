@@ -1,4 +1,4 @@
-# Trial 2. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
+# Trial 3. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
 only=H1,OF1,ON2,OT2,OR3,OC2,M1,CG05
 repeats=1
 shards=2
