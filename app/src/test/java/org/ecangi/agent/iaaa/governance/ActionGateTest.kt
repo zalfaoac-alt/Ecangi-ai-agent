@@ -55,7 +55,26 @@ class ActionGateTest {
 
     @Test fun unknownToolsAreTreatedAsStrictly() {
         assertNull(ActionGate.categoryOf("delete_photos"))
-        assertFalse(ask("delete_photos", "احذف الصور").allowed)   // refused until classified
+        assertFalse(ask("delete_photos", "احذف الصور").allowed)   // never by itself: see the next test
+    }
+
+    @Test fun anUnclassifiedToolRunsOnceForEachYesAndNeverWithoutHim() = runBlocking {
+        var runs = 0; var asked = 0; var answer = true
+        val tool = object : NativeTool {
+            override val definition = ToolDefinition("delete_photos", "x", JSONObject("""{"type":"object","properties":{}}"""))
+            override suspend fun execute(arguments: JSONObject) = "done".also { runs++ }
+        }
+        val run = org.ecangi.agent.iaaa.composio.ComposioRun(object : org.ecangi.agent.iaaa.ToolAuthorization {
+            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject) = answer.also { asked++ }
+        })
+        val gated = ActionGate.guard(tool, org.ecangi.agent.iaaa.ToolPermission.READ_ONLY)
+        withContext(run + PhoneIntents.Owner("احذف الصور")) {
+            assertEquals("done", gated.execute(JSONObject()))
+            answer = false
+            assertTrue(ActionGate.isRefusal(gated.execute(JSONObject())))
+        }
+        withContext(run + PhoneIntents.Owner("x") + PhoneIntents.Unattended) { gated.execute(JSONObject()) }
+        assertEquals(1, runs); assertEquals("nobody is asked when he is away", 2, asked)
     }
 
     @Test fun aPageCanNeverOrderTypingOrTappingInAnotherApp() {

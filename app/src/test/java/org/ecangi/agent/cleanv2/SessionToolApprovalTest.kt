@@ -26,13 +26,16 @@ class SessionToolApprovalTest {
             .put("content", "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1))
         assertEquals("APPROVAL_PREVIEW_TOO_LARGE", gate.refusalCode(call("save_to_file"), args))
         assertNull(gate.pending.value)
-        assertEquals("APPROVAL_REQUIRED_OR_DENIED", gate.refusalCode(call("unknown"), args))
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED", gate.refusalCode(call("factory_reset"), args))
     }
 
-    @Test fun rejectsUnknownTool() = runBlocking {
+    @Test fun aToolNobodyClassifiedIsShownWholeAndRunsOnlyAfterHisYes() = runBlocking {
         val approval = SessionToolApproval()
-        val result = approval.approved(call("mystery_tool"), JSONObject())
-        assertFalse(result)
+        val asked = async(Dispatchers.Default) { approval.approved(call("mystery_tool"), JSONObject().put("target", "garden lamp")) }
+        val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
+        assertTrue(shown.preview, "garden lamp" in shown.preview)
+        approval.decide(shown.id, false)
+        assertFalse(asked.await())
     }
 
     @Test fun approveAndDenyReachTheWaitingCall() = runBlocking {

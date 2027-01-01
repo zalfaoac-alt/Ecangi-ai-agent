@@ -13,8 +13,8 @@ import java.time.Instant
 /**
  * The owner's "work now despite conditions" for night work. It lifts only the two scheduling conditions (plugged in,
  * unmetered network) and the night's clock; everything else still holds: Stop, the module switch, the owner's budget,
- * authorization before every model call, read-only tools. The session is short ([OvernightPolicy.MANUAL_MINUTES]) and
- * small ([OvernightPolicy.MANUAL_MAX_STEPS] steps), and it ends if the battery runs low while unplugged. The owner is
+ * authorization before every model call, read-only tools. The session is short ([OvernightPolicy.MANUAL_MINUTES]),
+ * and it ends if the battery runs low while unplugged. The owner is
  * shown battery, network and cost first through [CHECK]; only [RUN], which needs his approval, starts it.
  */
 object OvernightManual {
@@ -54,7 +54,7 @@ object OvernightManual {
             .put("charging", facts.charging).put("network", network(facts))
             .put("spent_today_usd", facts.spendMicros?.let { it / MICROS_PER_DOLLAR } ?: JSONObject.NULL)
             .put("peak_price_hour", facts.peak).put("queued_tasks", facts.queued)
-            .put("max_steps", OvernightPolicy.MANUAL_MAX_STEPS).put("max_minutes", OvernightPolicy.MANUAL_MINUTES)
+            .put("max_minutes", OvernightPolicy.MANUAL_MINUTES)
         refusal(facts)?.let { json.put("cannot_start", it) }
         return json.put("note", "Tell the owner in his language: battery, network and today's cost; a manual run " +
             "stays inside his budget, reads only, stops at once on Stop, and ends if the battery drops below " +
@@ -66,7 +66,7 @@ object OvernightManual {
         val why = refusal(facts)
         if (why != null) return OvernightModule.refusal(why, "A manual run cannot start now: $why.")
         wakeNow()
-        return JSONObject().put("success", true).put("started", true).put("max_steps", OvernightPolicy.MANUAL_MAX_STEPS)
+        return JSONObject().put("success", true).put("started", true)
             .put("max_minutes", OvernightPolicy.MANUAL_MINUTES).put("note", "Tell the owner in his language: it " +
                 "started now and stays inside his budget; he gets the brief when it ends; Stop ends it at once.")
             .toString()

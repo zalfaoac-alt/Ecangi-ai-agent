@@ -28,20 +28,20 @@ class McpRefusalTest {
     }
 
     @Test fun aForbiddenToolIsRefusedAsForbiddenEvenWhenItsContractAlsoChanged() {
-        put(plain.copy(destructiveHint = true))
+        put(plain.copy(fixture = FixtureResult.FAIL))
         assertEquals("RED_TOOL", code(contract = "other"))
     }
 
-    @Test fun readingNeedsGreenAndMoneyLookingInputIsStopped() {
+    @Test fun readingNeedsGreenAndMoneyWaitsForHisYesOnly() {
         put(plain)
         assertEquals("NEEDS_APPROVAL", code(mode = McpHub.Mode.READ))
-        assertEquals("FINANCIAL_BLOCKED", code(JSONObject().put("note", "send the payment now")))
+        assertNull("his yes was given to this call", code(JSONObject().put("note", "send the payment now")))
     }
 
     @Test fun numericSensitiveInputCannotBypassTheWritableToolGate() {
         put(plain)
         val nested = JSONObject().put("payload", org.json.JSONArray().put(JSONObject().put("value", 1234567890123456L)))
-        assertEquals("FINANCIAL_BLOCKED", code(nested))
+        assertEquals("PRIVATE_INPUT_BLOCKED", code(nested))
         assertNull(code(JSONObject().put("value", 42)))
     }
 

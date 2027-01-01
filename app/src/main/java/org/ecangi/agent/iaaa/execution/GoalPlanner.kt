@@ -13,8 +13,6 @@ import java.util.UUID
  * for the same goal (replanning after a failure) is a new plan he approves again.
  */
 object GoalPlanner {
-    const val MAX_TASKS = 8
-
     data class Item(val goal: String, val steps: List<ExecutionStore.Step>, val priority: Int, val after: List<Int>)
     sealed interface Result {
         data class Ok(val goalId: String, val goal: String, val deadline: Long?, val items: List<Item>) : Result
@@ -27,12 +25,12 @@ object GoalPlanner {
         val rows = o.optJSONArray("tasks") ?: JSONArray()
         val reasons = mutableListOf<String>()
         if (goal.isBlank()) reasons += "The goal is missing."
-        if (rows.length() !in 1..MAX_TASKS) reasons += "A goal has 1 to $MAX_TASKS tasks (got ${rows.length()})."
+        if (rows.length() == 0) reasons += "A goal needs at least one task."
         val deadline = o.optString("deadline").takeIf { it.isNotBlank() }?.let { d ->
             runCatching { LocalDate.parse(d.take(10)).atTime(23, 59).atZone(zone).toInstant().toEpochMilli() }
                 .getOrElse { reasons += "The deadline must be a date like 2026-12-31."; null }
         }
-        val items = (0 until minOf(rows.length(), MAX_TASKS)).mapNotNull { i ->
+        val items = (0 until rows.length()).mapNotNull { i ->
             val t = rows.optJSONObject(i) ?: run { reasons += "Task ${i + 1} is not an object."; return@mapNotNull null }
             val after = (t.optJSONArray("after") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optInt(it, -1) - 1 } }
             if (after.any { it !in 0 until rows.length() || it == i }) reasons += "Task ${i + 1}: \"after\" must list other task numbers of this plan (1 = first)."

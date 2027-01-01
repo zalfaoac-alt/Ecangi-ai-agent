@@ -67,14 +67,6 @@ class OvernightPolicyTest {
             decide("2026-12-20T02:00:00Z") { it.copy(budgetReached = true) })
     }
 
-    @Test fun aNightNeverRunsMoreThanTheStepLimit() {
-        val limit = OvernightPolicy.MAX_STEPS_PER_NIGHT
-        assertEquals(Decision.Run,
-            decide("2026-12-20T02:00:00Z") { it.copy(nightStartedAt = opened, stepsTonight = limit - 1) })
-        assertEquals(Decision.End(OvernightPolicy.STEP_LIMIT),
-            decide("2026-12-20T02:00:00Z") { it.copy(nightStartedAt = opened, stepsTonight = limit) })
-    }
-
     @Test fun unfinishedWorkResumesAtTheNextNightNotAtOnce() {
         val utc = ZoneOffset.UTC
         assertEquals(at("2026-12-21T00:00:00Z"), OvernightPolicy.nextStartAfter(at("2026-12-20T07:00:00Z"), utc))

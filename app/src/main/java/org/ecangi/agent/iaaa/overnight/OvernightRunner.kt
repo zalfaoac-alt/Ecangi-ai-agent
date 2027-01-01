@@ -108,7 +108,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
 
     private fun conditions(input: Inputs, night: OvernightStore.Night?) = OvernightPolicy.Conditions(
         input.now, input.zone, input.stopped, input.moduleEnabled, input.budgetReached,
-        night?.let { Instant.ofEpochMilli(it.startedAt) }, night?.steps ?: 0, input.providerId, input.manual,
+        night?.let { Instant.ofEpochMilli(it.startedAt) }, input.providerId, input.manual,
     )
 
     companion object {

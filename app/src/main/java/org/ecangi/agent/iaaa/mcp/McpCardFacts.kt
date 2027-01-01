@@ -45,6 +45,8 @@ internal object McpCardFacts {
     /** Each reason of [McpTrust]; one that has no words yet is still said, in general. */
     internal fun why(reason: String): String = when (reason) {
         "NOT_VERIFIED_READ_ONLY" -> tr("لم يثبت أنها تقرأ فقط.")
+        "FINANCIAL_WRITE" -> tr("قد تحرّك مالك. لا رجعة عن هذا بعد التنفيذ.")
+        "DECLARED_DESTRUCTIVE" -> tr("يقول الخادم إنها قد تحذف أو تغيّر ما لا يُستعاد.")
         "FINANCIAL_READ" -> tr("تقرأ معلومات مالية.")
         "COST_NOT_FREE" -> tr("لم تؤكّد أنت أن الخادم مجاني.")
         "NO_KNOWN_ANSWER_TEST" -> tr("لم تنجح بعد في اختبار جوابه معروف.")

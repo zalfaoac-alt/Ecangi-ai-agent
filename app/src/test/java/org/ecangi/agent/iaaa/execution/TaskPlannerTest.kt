@@ -27,11 +27,11 @@ class TaskPlannerTest {
         assertTrue(reasons[2].contains("JSON object")); assertTrue(reasons[3].contains("no check"))
     }
 
-    @Test fun emptyOrOversizedPlansAndNonJsonAreRejected() {
+    @Test fun emptyPlansAndNonJsonAreRejectedAndALongPlanIsNot() {
         assertTrue(TaskPlanner.check("I will do it", offered) is TaskPlanner.Result.Rejected)
         assertTrue(TaskPlanner.check("""{"goal":"x","steps":[]}""", offered) is TaskPlanner.Result.Rejected)
-        val many = (1..21).joinToString(",") { """{"title":"s$it","tool":"web_search","args":{},"check":"c"}""" }
-        assertTrue(TaskPlanner.check("""{"goal":"x","steps":[$many]}""", offered) is TaskPlanner.Result.Rejected)
+        val many = (1..60).joinToString(",") { """{"title":"s$it","tool":"web_search","args":{},"check":"c"}""" }
+        assertTrue(TaskPlanner.check("""{"goal":"x","steps":[$many]}""", offered) is TaskPlanner.Result.Ok)
     }
 
     @Test fun theInstructionsListOnlyClearedTools() {

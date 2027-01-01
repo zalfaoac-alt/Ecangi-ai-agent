@@ -63,7 +63,7 @@ internal class McpModule(
         tool("mcp_read", "Call a GREEN read-only MCP tool. Refused for any other colour.", obj("server", "tool", "contract", "arguments")) { a ->
             call(a, McpHub.Mode.READ)
         },
-        tool("mcp_act", "Call a YELLOW or GREEN MCP tool that may act or cost. The owner approves each call. Never for RED tools.",
+        tool("mcp_act", "Call a YELLOW or GREEN MCP tool that may act, pay, delete or cost. The owner approves each exact call. Never for RED tools.",
             obj("server", "tool", "contract", "arguments")) { a -> call(a, McpHub.Mode.ACT) },
         tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are not added.",
             obj("query")) { a ->

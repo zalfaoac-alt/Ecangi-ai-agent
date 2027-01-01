@@ -103,7 +103,7 @@ class OvernightReauthorizationTest {
     @Test fun longResumedPlanShowsEveryInstructionWithoutClippingAndDeniedPartRebindsNothing() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("long"))
         val plan = OvernightStore(File(temp.root, "long-plan.json"))
-        val steps = List(BackgroundTaskStore.MAX_STEPS) { "x".repeat(OvernightModule.MAX_STEP_CHARS) }
+        val steps = List(12) { "x".repeat(OvernightModule.MAX_STEP_CHARS) }
         val task = pausedForReauthorization(tasks, plan, steps)
         val args = JSONObject().put("resume_task_id", task.id)
         var count = 0

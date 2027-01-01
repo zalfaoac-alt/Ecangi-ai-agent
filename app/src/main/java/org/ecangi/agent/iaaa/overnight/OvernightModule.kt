@@ -114,8 +114,8 @@ class OvernightModule internal constructor(
     }
 
     private suspend fun queueValidated(arguments: JSONObject, provider: String): String {
-        val steps = stepsOf(arguments) ?: return refusal(INVALID, "Give \"steps\": 1 to " +
-            "${BackgroundTaskStore.MAX_STEPS} instructions, each at most $MAX_STEP_CHARS characters.")
+        val steps = stepsOf(arguments) ?: return refusal(INVALID, "Give \"steps\": one or more " +
+            "instructions, each at most $MAX_STEP_CHARS characters.")
         return queue(steps, provider)
     }
 
@@ -192,7 +192,7 @@ class OvernightModule internal constructor(
         private const val RESUME_TASK_ID = "resume_task_id"
         private const val INVALID = "INVALID_ARGUMENTS"
         private const val ADD_TEXT = "Queue research for tonight. Use when the owner asks for something to be done " +
-            "overnight, tonight or while he sleeps, or for long research he does not need now. Give 1 to 12 steps; " +
+            "overnight, tonight or while he sleeps, or for long research he does not need now. Give as many steps as the work needs; " +
             "each step is researched on the web and only sentences quoted from pages read are kept. Runs 12:00 AM " +
             "to 7:00 AM while the phone charges on Wi-Fi; a paid service works only inside his monthly budget. " +
             "If status says provider reauthorization is needed, " +
@@ -201,12 +201,12 @@ class OvernightModule internal constructor(
         private const val CHECK_TEXT = "Before working now instead of tonight: battery, network, today's cost and " +
             "what is queued. Call it when the owner asks to run queued night work now; tell him the facts first."
         private const val RUN_TEXT = "Run the queued night work now, ignoring the plugged-in, Wi-Fi and night-time " +
-            "conditions. Only after overnight_run_now_check was shown to the owner and he agreed. Short and bounded; " +
+            "conditions. Only after overnight_run_now_check was shown to the owner and he agreed. At most two hours; " +
             "never overrides Stop, his budget or any approval."
         private const val STATUS_TEXT = "Overnight work: what waits for tonight and the last morning brief."
         private const val CANCEL_TEXT = "Cancel one task waiting for tonight (task_id from overnight_status)."
         private const val ADD_SCHEMA = """{"type":"object","additionalProperties":false,"properties":{"steps":""" +
-            """{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string"}},""" +
+            """{"type":"array","minItems":1,"items":{"type":"string"}},""" +
             """"resume_task_id":{"type":"string"}},""" +
             """"oneOf":[{"required":["steps"]},{"required":["resume_task_id"]}]}"""
         private const val EMPTY_SCHEMA = """{"type":"object","properties":{},"additionalProperties":false}"""
@@ -218,7 +218,7 @@ class OvernightModule internal constructor(
             val list = (arguments.opt("steps") as? JSONArray)?.takeIf { arguments.length() == 1 }
             val raw = list?.let { items -> (0 until items.length()).map { items.opt(it) } }.orEmpty()
             val steps = raw.filterIsInstance<String>().map { it.trim() }
-            val valid = steps.size == raw.size && steps.size in 1..BackgroundTaskStore.MAX_STEPS &&
+            val valid = steps.size == raw.size && steps.isNotEmpty() &&
                 steps.all { it.isNotEmpty() && it.length <= MAX_STEP_CHARS }
             return steps.takeIf { valid }
         }

@@ -24,8 +24,8 @@ object TaskPlanner {
         val rows = o.optJSONArray("steps") ?: JSONArray()
         val reasons = mutableListOf<String>()
         if (goal.isBlank()) reasons += "The plan has no goal."
-        if (rows.length() !in 1..ExecutionStore.MAX_STEPS) reasons += "A plan has 1 to ${ExecutionStore.MAX_STEPS} steps (got ${rows.length()})."
-        val steps = (0 until minOf(rows.length(), ExecutionStore.MAX_STEPS)).mapNotNull { i ->
+        if (rows.length() == 0) reasons += "A plan needs at least one step."
+        val steps = (0 until rows.length()).mapNotNull { i ->
             val s = rows.optJSONObject(i) ?: run { reasons += "Step ${i + 1} is not an object."; return@mapNotNull null }
             val tool = s.optString("tool").trim(); val title = s.optString("title").trim(); val check = s.optString("check").trim()
             val args = s.opt("args")
@@ -48,7 +48,7 @@ object TaskPlanner {
     fun instructions(offered: Map<String, String>): String = buildString {
         appendLine("Plan this task as steps that each call ONE tool. Return only JSON:")
         appendLine("{\"goal\":\"...\",\"steps\":[{\"title\":\"short, in the owner's language\",\"tool\":\"tool_name\",\"args\":{...},\"check\":\"how we will know this step worked\"}]}")
-        appendLine("At most ${ExecutionStore.MAX_STEPS} steps. Use only these tools:")
+        appendLine("As many steps as the work needs, no more. Use only these tools:")
         offered.filterKeys { ExecutionPolicy.levelOf(it) != null }.forEach { (n, d) -> appendLine("- $n: ${d.take(160)}") }
         append("Do not plan steps that send, call, delete or tap unless the owner's own words asked for them; those wait for his approval one by one.")
     }

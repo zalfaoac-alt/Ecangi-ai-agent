@@ -30,7 +30,7 @@ class McpCardFactsTest {
     /** A reason that McpTrust gives and this card does not know would be said only in general. */
     @Test fun everyReasonOfTheTrustRuleHasItsOwnWords() {
         val source = java.io.File("src/main/java/org/ecangi/agent/iaaa/mcp/McpTrust.kt").readText()
-        val reasons = Regex("yellow \\+= \"([A-Z_]+)\"").findAll(source).map { it.groupValues[1] }.toSet()
+        val reasons = Regex("(?:yellow \\+=.*?|else )\"([A-Z_]+)\"").findAll(source).map { it.groupValues[1] }.toSet()
         assertTrue(reasons.size >= 10)
         val said = reasons.map { speaking("en") { McpCardFacts.why(it) } }
         assertTrue(said.toString(), said.toSet().size == reasons.size && said.none { it == speaking("en") { McpCardFacts.why("?") } })

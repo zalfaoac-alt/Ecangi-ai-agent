@@ -11,7 +11,7 @@ import java.time.temporal.ChronoUnit
  * The night is 12:00 AM to [END_HOUR] in the phone's own zone. The phone adds two conditions itself (WorkManager):
  * plugged in, and on an unmetered network. Inside the night Eagle prefers DeepSeek's off-peak price: during a peak
  * hour it waits for the next off-peak hour, but only while that still leaves time to work before the night ends.
- * The owner's Stop and switching the module off end the night at once; his budget and a step limit end it too.
+ * The owner's Stop and switching the module off end the night at once; his budget ends it too. There is no limit of steps.
  *
  * Peak hours come from SpendMeter.isPeak, which follows DeepSeek's published schedule: Monday to Friday, 01:00-04:00
  * and 06:00-10:00 UTC, weekends off-peak (api-docs.deepseek.com/quick_start/pricing, checked 2026-12-21). Chinese
@@ -20,17 +20,14 @@ import java.time.temporal.ChronoUnit
  */
 object OvernightPolicy {
     const val END_HOUR = 7
-    const val MAX_STEPS_PER_NIGHT = 40
     /** The owner's "work now" run: a short, bounded session outside the night's conditions (see [OvernightManual]). */
     const val MANUAL_MINUTES = 120L
-    const val MANUAL_MAX_STEPS = 10
     private const val PEAK_SLACK_MINUTES = 60L
     private const val HOURS_AHEAD = 24L
 
     const val STOPPED = "stopped_by_owner"
     const val MODULE_OFF = "overnight_switched_off"
     const val BUDGET = "budget_reached"
-    const val STEP_LIMIT = "night_step_limit"
     const val WINDOW_CLOSED = "night_window_closed"
     const val BEFORE_WINDOW = "before_night_window"
     const val PEAK_PRICE = "waiting_for_off_peak_price"
@@ -44,7 +41,6 @@ object OvernightPolicy {
         val moduleEnabled: Boolean,
         val budgetReached: Boolean,
         val nightStartedAt: Instant? = null,
-        val stepsTonight: Int = 0,
         val providerId: String = SpendMeter.DEEPSEEK,
         val manual: Boolean = false,
     )
@@ -65,7 +61,6 @@ object OvernightPolicy {
             c.now.isBefore(window.start) -> Decision.Wait(window.start, BEFORE_WINDOW)
             !c.now.isBefore(window.end) -> Decision.End(WINDOW_CLOSED)
             c.budgetReached -> Decision.End(BUDGET)
-            c.stepsTonight >= stepLimit(c) -> Decision.End(STEP_LIMIT)
             else -> priced(c, window)
         }
     }
@@ -73,8 +68,6 @@ object OvernightPolicy {
     private fun windowOf(c: Conditions): Window =
         if (c.manual) manualWindow(c)
         else c.nightStartedAt?.let { Window(it, endOf(it, c.zone)) } ?: nextWindow(c.now, c.zone)
-
-    private fun stepLimit(c: Conditions) = if (c.manual) MANUAL_MAX_STEPS else MAX_STEPS_PER_NIGHT
 
     /** A manual run was chosen after the owner saw the cost, and another provider's pricing is not assumed. */
     private fun priced(c: Conditions, window: Window): Decision =

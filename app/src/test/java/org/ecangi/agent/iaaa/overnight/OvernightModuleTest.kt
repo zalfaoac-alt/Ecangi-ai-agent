@@ -102,8 +102,7 @@ class OvernightModuleTest {
 
     @Test fun invalidRequestsQueueNothing() {
         val tooLong = "x".repeat(OvernightModule.MAX_STEP_CHARS + 1)
-        val tooMany = JSONArray((0..BackgroundTaskStore.MAX_STEPS).map { "step $it" })
-        listOf(add(), add(" "), add(7), add(tooLong), call(OvernightModule.ADD, JSONObject().put("steps", tooMany)),
+        listOf(add(), add(" "), add(7), add(tooLong), call(OvernightModule.ADD, JSONObject().put("steps", JSONArray())),
             call(OvernightModule.ADD, JSONObject().put("steps", JSONArray().put("a")).put("send_to", "someone")),
             call(OvernightModule.ADD, JSONObject().put("steps", "a single string")))
             .forEach { assertEquals("INVALID_ARGUMENTS", it.getString("error_code")) }

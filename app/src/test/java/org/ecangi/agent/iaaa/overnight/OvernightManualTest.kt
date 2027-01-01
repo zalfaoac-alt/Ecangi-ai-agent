@@ -48,7 +48,6 @@ class OvernightManualTest {
         assertEquals("mobile_data", json.getString("network"))
         assertEquals(2.5, json.getDouble("spent_today_usd"), 0.0)
         assertTrue(json.getBoolean("peak_price_hour"))
-        assertEquals(OvernightPolicy.MANUAL_MAX_STEPS, json.getInt("max_steps"))
         assertFalse(json.has("cannot_start"))
         assertEquals("none", JSONObject(OvernightManual.report(facts(connected = false))).getString("network"))
         assertEquals(OvernightPolicy.BATTERY_LOW,
@@ -60,23 +59,21 @@ class OvernightManualTest {
         assertTrue(unknown.isNull("battery_percent"))
     }
 
-    private fun conditions(now: String, started: String? = null, steps: Int = 0, budget: Boolean = false,
+    private fun conditions(now: String, started: String? = null, budget: Boolean = false,
                            stopped: Boolean = false) = OvernightPolicy.Conditions(
-        Instant.parse(now), ZoneOffset.UTC, stopped, true, budget, started?.let(Instant::parse), steps, manual = true)
+        Instant.parse(now), ZoneOffset.UTC, stopped, true, budget, started?.let(Instant::parse), manual = true)
 
     @Test fun aManualRunIgnoresTheNightClockAndThePeakPriceWait() {
         assertEquals(OvernightPolicy.Decision.Run, OvernightPolicy.decide(conditions("2026-12-23T13:00:00Z")))
         assertEquals(OvernightPolicy.Decision.Run, OvernightPolicy.decide(conditions("2026-12-23T02:00:00Z")))
     }
 
-    @Test fun aManualRunStillEndsOnStopBudgetStepCapAndItsOwnTimeLimit() {
+    @Test fun aManualRunStillEndsOnStopBudgetAndItsOwnTimeLimit() {
         val now = "2026-12-23T13:00:00Z"
         assertEquals(OvernightPolicy.Decision.End(OvernightPolicy.STOPPED),
             OvernightPolicy.decide(conditions(now, stopped = true)))
         assertEquals(OvernightPolicy.Decision.End(OvernightPolicy.BUDGET),
             OvernightPolicy.decide(conditions(now, budget = true)))
-        assertEquals(OvernightPolicy.Decision.End(OvernightPolicy.STEP_LIMIT),
-            OvernightPolicy.decide(conditions(now, steps = OvernightPolicy.MANUAL_MAX_STEPS)))
         assertEquals(OvernightPolicy.Decision.End(OvernightPolicy.WINDOW_CLOSED),
             OvernightPolicy.decide(conditions("2026-12-23T15:00:00Z", started = "2026-12-23T13:00:00Z")))
         assertEquals(OvernightPolicy.Decision.Run,

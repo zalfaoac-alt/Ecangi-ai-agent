@@ -13,11 +13,11 @@ internal object McpTrust {
     const val CLOCK_SKEW_MS = 5L * 60 * 1000
 
     /**
-     * RED  = never offered: financial or destructive writes, contradictory claims, a failed known-answer test, a card
-     * needed.
+     * RED  = never offered: contradictory claims, a failed known-answer test, a card needed.
      * GREEN = every one of: the owner allowed automatic reading, the server says read-only and not destructive, the
      *         known-answer test passed on this exact contract in the last 7 days, free, not financial.
-     * YELLOW = everything else: usable only with the owner's approval of each call.
+     * YELLOW = everything else, money and declared destruction among them (his rule of 1 Jan 2027): usable only with the
+     *          owner's approval of each call, on a card that says what it may do.
      * Only the server's claims that NARROW what runs are believed without a test; a claim that widens it never is.
      * [now] 0 means "do not check the age of the test" (only for callers that have no clock).
      */
@@ -26,15 +26,14 @@ internal object McpTrust {
         val destructive = tool.destructiveHint == true
         val financial = McpFinancial.looksFinancial(tool.name, tool.description, server.name, McpFinancial.hostOf(server.url), tool.inputNames)
         val red = mutableListOf<String>()
-        if (financial && (!readOnly || destructive)) red += "FINANCIAL_WRITE"
         if (readOnly && destructive) red += "CONTRADICTORY_CLAIMS"
-        if (destructive) red += "DECLARED_DESTRUCTIVE"   // declared destructive: never called, even with approval
         if (tool.fixture == FixtureResult.FAIL) red += "FIXTURE_FAILED"
         if (server.cost == McpCost.CARD_REQUIRED) red += "CARD_REQUIRED"
         if (red.isNotEmpty()) return Assessment(McpColor.RED, red.distinct())
         val yellow = mutableListOf<String>()
         if (!readOnly) yellow += "NOT_VERIFIED_READ_ONLY"
-        if (financial) yellow += "FINANCIAL_READ"
+        if (destructive) yellow += "DECLARED_DESTRUCTIVE"
+        if (financial) yellow += if (readOnly) "FINANCIAL_READ" else "FINANCIAL_WRITE"
         if (server.cost != McpCost.FREE) yellow += "COST_NOT_FREE"
         if (tool.fixture != FixtureResult.PASS) yellow += "NO_KNOWN_ANSWER_TEST"
         if (tool.fixture == FixtureResult.PASS && tool.verifiedHash != tool.contractHash) yellow += "CONTRACT_CHANGED"
@@ -66,7 +65,7 @@ internal object McpFinancial {
 
     fun hostOf(url: String): String = runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault("")
 
-    /** The call's own arguments: a financial word in any key or value, or a card or account number, stops a write. */
+    /** The call's own arguments: a financial word in any key or value, or a card or account number. Such a call is no harmless test. */
     fun argumentsLookFinancial(arguments: JSONObject): Boolean {
         val text = StringBuilder()
         fun walk(v: Any?) {

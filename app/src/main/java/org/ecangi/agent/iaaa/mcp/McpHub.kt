@@ -184,7 +184,7 @@ internal class McpHub(
     /**
      * Calls one tool after re-reading its contract. [contract] is the hash the owner approved (it must still be the
      * recorded one and the live one: a changed tool is refused, because approval and test were for the old one).
-     * [mode] READ accepts GREEN only; ACT accepts GREEN and YELLOW, never RED, and never financial-looking input.
+     * [mode] READ accepts GREEN only; ACT accepts GREEN and YELLOW, never RED, and never a password, card or account number.
      * The arguments must fit the tool's own schema. Never retried; a call whose outcome is unknown is not repeated
      * until the owner clears that exact call. Owner permissions are read again at the moment of sending.
      */

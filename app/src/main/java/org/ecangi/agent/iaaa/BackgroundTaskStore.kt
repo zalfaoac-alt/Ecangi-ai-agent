@@ -61,17 +61,16 @@ class BackgroundTaskStore(
         private val lock = Any()
         /** Stops not yet in a saved list, by folder; it holds even when the mark itself could not be written. */
         private val pendingStops = mutableSetOf<String>()
-        const val MAX_STEPS = 12
         fun plan(text: String): List<String> {
             val steps = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-            require(steps.size in 1..MAX_STEPS) { tr("المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة") }
+            require(steps.isNotEmpty()) { tr("اكتب خطوة واحدة على الأقل.") }
             require(steps.all { it.length <= 4000 }) { tr("كل خطوة يجب ألا تتجاوز 4000 حرف") }
             return steps
         }
     }
 
     fun create(instructions: List<String>): Task = synchronized(lock) {
-        require(instructions.size in 1..MAX_STEPS) { "Task must have 1 to 12 steps" }
+        require(instructions.isNotEmpty()) { "A task needs a step" }
         require(instructions.all { it.isNotBlank() && it.length <= 4000 })
         val tasks = load().toMutableList()
         val task = Task(UUID.randomUUID().toString(), State.QUEUED,

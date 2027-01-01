@@ -527,7 +527,7 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 كلامك في الميكروفون: عند خدمة التعرّف على الكلام المثبّتة في هاتفك.	What you say to the microphone: at the speech service installed on your phone.	Ce que vous dites au micro : au service vocal installé sur votre téléphone.
 البحث والتطبيقات المرتبطة: متوقفة، لأن الوضع المحلي الصارم مفعّل.	Search and linked apps: off, because strict local mode is on.	Recherche et applications liées : arrêtées, car le mode local strict est activé.
 البحث والتطبيقات المرتبطة: عند الخدمة التي يستعملها الطلب.	Search and linked apps: at the service each request uses.	Recherche et applications liées : chez le service utilisé par chaque demande.
-المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة	The task needs 1 to 12 non-empty lines; 12 steps at most	La tâche demande de 1 à 12 lignes non vides ; 12 étapes au plus
+اكتب خطوة واحدة على الأقل.	Write at least one step.	Écrivez au moins une étape.
 كل خطوة يجب ألا تتجاوز 4000 حرف	A step cannot be longer than 4000 characters	Une étape ne peut pas dépasser 4000 caractères
 المهمة الخلفية	Background task	Tâche en arrière-plan
 الخطوة %s من %s	Step %s of %s	Étape %s sur %s
@@ -1495,7 +1495,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 لم يبقَ عمل ممكن هذه الليلة.	No more work it could do tonight.	Plus rien à faire cette nuit.
 تعذّر بدء العمل الباقي.	The remaining work could not be started.	Le travail restant n’a pas pu commencer.
 انتهى وقت عمل الليل عند %s.	The night hours closed at %s.	Les heures de nuit se sont terminées à %s.
-بلغ حد الأمان، وهو %s خطوة في الليلة.	It reached the safety limit of %s steps a night.	Limite de sécurité atteinte : %s étapes par nuit.
 أنت ضغطت «إيقاف».	You pressed Stop.	Vous avez appuyé sur Arrêter.
 أُطفئ عمل الليل.	Overnight work was switched off.	Le travail de nuit a été désactivé.
 كانت البطارية منخفضة.	The battery was low.	La batterie était faible.
@@ -1714,3 +1713,5 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 قد تحرّك هذه الضغطة مالك، ولا رجعة عنها بعد التنفيذ.	This press may move your money and cannot be undone.	Cet appui peut déplacer votre argent et ne peut pas être annulé.
 قد ترسل هذه الضغطة شيئاً أو تحذفه أو تؤكده، ولا رجعة عنها بعد التنفيذ.	This press may send, delete or confirm something and cannot be undone.	Cet appui peut envoyer, supprimer ou confirmer quelque chose et ne peut pas être annulé.
 Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permission
+قد تحرّك مالك. لا رجعة عن هذا بعد التنفيذ.	It may move your money. This cannot be undone.	Il peut déplacer votre argent. Irréversible après exécution.
+يقول الخادم إنها قد تحذف أو تغيّر ما لا يُستعاد.	The server says it may delete or change what cannot be recovered.	Le serveur dit qu’il peut supprimer ou changer ce qui ne se récupère pas.

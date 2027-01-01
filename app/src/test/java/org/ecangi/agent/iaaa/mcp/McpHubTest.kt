@@ -174,16 +174,17 @@ class McpHubTest {
         assertEquals("CONTRACT_CHANGED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, "0000").code)
     }
 
-    @Test fun moneyLookingInputStopsAWriteBeforeItIsSent() {
+    @Test fun aCardNumberStopsAWriteBeforeItIsSentEvenWithHisYes() {
         val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
-        val r = h.call(id, "write", JSONObject().put("note", "send the payment now"), McpHub.Mode.ACT, ctr(id, "write"))
-        assertEquals("FINANCIAL_BLOCKED", r.code); assertEquals(0, f.methods.count { it == "tools/call" })
+        val r = h.call(id, "write", JSONObject().put("note", "pay with 4111 1111 1111 1111"), McpHub.Mode.ACT, ctr(id, "write"))
+        assertEquals("PRIVATE_INPUT_BLOCKED", r.code); assertEquals(0, f.methods.count { it == "tools/call" })
     }
 
-    @Test fun aFinancialWriteToolIsRedWhateverItsDescriptionSays() {
+    @Test fun aFinancialWriteToolRunsOnlyAsAnApprovedAct() {
         val f = fake(FakeMcpServer.tool("do_it", description = "does a thing", schema = JSONObject("""{"type":"object","properties":{"iban":{"type":"string"}}}""")))
         val h = hub(f); val id = added(h); h.refresh(id)
-        assertEquals("RED_TOOL", h.call(id, "do_it", JSONObject(), McpHub.Mode.ACT, ctr(id, "do_it")).code)
+        assertEquals("NEEDS_APPROVAL", h.call(id, "do_it", JSONObject(), McpHub.Mode.READ, ctr(id, "do_it")).code)
+        assertTrue(h.call(id, "do_it", JSONObject(), McpHub.Mode.ACT, ctr(id, "do_it")).ok)
     }
 
     @Test fun aMalformedAnswerIsNeverSuccess() {
@@ -288,10 +289,10 @@ class McpHubTest {
         assertEquals(1, f.methods.count { it == "tools/call" })
     }
 
-    @Test fun aToolDeclaredDestructiveIsNeverCalled() {
+    @Test fun aToolDeclaredDestructiveIsCalledOnlyAsAnActHeApproved() {
         val f = fake(FakeMcpServer.tool("wipe", destructive = true)); val h = hub(f); val id = added(h); h.refresh(id)
-        val code = h.call(id, "wipe", JSONObject(), McpHub.Mode.ACT, ctr(id, "wipe")).code
-        assertEquals("RED_TOOL", code)
+        assertEquals("NEEDS_APPROVAL", h.call(id, "wipe", JSONObject(), McpHub.Mode.READ, ctr(id, "wipe")).code)
         assertEquals(0, f.methods.count { it == "tools/call" })
+        assertTrue(h.call(id, "wipe", JSONObject(), McpHub.Mode.ACT, ctr(id, "wipe")).ok)
     }
 }

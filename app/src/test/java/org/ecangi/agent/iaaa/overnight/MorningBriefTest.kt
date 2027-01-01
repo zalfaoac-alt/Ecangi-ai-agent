@@ -68,7 +68,7 @@ class MorningBriefTest {
 
     @Test fun everyReasonHasPlainWords() {
         listOf(OvernightRunner.ALL_DONE, OvernightRunner.NOTHING_RUNNABLE, OvernightPolicy.WINDOW_CLOSED,
-            OvernightPolicy.STEP_LIMIT, OvernightPolicy.BUDGET, OvernightPolicy.STOPPED, OvernightPolicy.MODULE_OFF,
+            OvernightPolicy.BUDGET, OvernightPolicy.STOPPED, OvernightPolicy.MODULE_OFF,
             OvernightPolicy.BATTERY_LOW, OvernightPolicy.BEFORE_WINDOW, OvernightPolicy.PEAK_PRICE)
             .map { code -> MorningBrief.reasonText(code) }.also { assertEquals(it.size, it.toSet().size) }
             .forEach { said -> assertFalse(said, said == MorningBrief.reasonText("some_new_code") || "_" in said) }

@@ -33,7 +33,7 @@ class GoalPlannerTest {
         assertTrue(reasons(plan(task("a", "[5]"))).contains("other task numbers"))
         assertTrue(reasons(plan(task("a", tool = "delete_everything"))).contains("Task 1"))
         assertTrue(reasons(plan(task("a"), extra = ""","deadline":"next week"""")).contains("deadline"))
-        assertTrue(reasons("""{"goal":"x","tasks":[]}""").contains("1 to"))
+        assertTrue(reasons("""{"goal":"x","tasks":[]}""").contains("at least one task"))
         assertTrue(reasons("not json").contains("JSON"))
     }
 

@@ -57,15 +57,15 @@ class McpTrustTest {
         assertEquals(McpColor.YELLOW, a.color); assertTrue("CONTRACT_CHANGED" in a.reasons)
     }
 
-    @Test fun moneyMovingToolsAreRedWhateverTheirMetadataSays() {
+    @Test fun moneyMovingToolsAreNeverGreenWhateverTheirMetadataSays() {
         listOf("send_payment" to "Pay an invoice", "move" to "Transfer funds between accounts",
             "x" to "Withdraw cash from the wallet",
             "achat" to "Effectue un virement bancaire", "دفع" to "تحويل مبلغ").forEach { (name, text) ->
-            assertEquals(name, McpColor.RED, McpTrust.assess(server(),
+            assertEquals(name, McpColor.YELLOW, McpTrust.assess(server(),
                 tool(name = name, description = text, readOnly = false)).color)
         }
-        // even a tool that CLAIMS read-only and passed its test: claims alone do not move a write out of red
-        assertEquals(McpColor.RED, McpTrust.assess(server(),
+        // even a tool that CLAIMS read-only and passed its test: claims alone never let money move unasked
+        assertEquals(McpColor.YELLOW, McpTrust.assess(server(),
             tool(name = "pay", description = "Pay now", readOnly = null)).color)
     }
 
@@ -90,9 +90,9 @@ class McpTrustTest {
     private fun destructive(readOnly: Boolean?, destructive: Boolean?) =
         ToolRecord("lookup", "Looks something up", "h", "d", readOnly, destructive, FixtureResult.PASS, 1, "h")
 
-    @Test fun aDeclaredDestructiveToolIsRedAndNeverCalled() {
+    @Test fun aDeclaredDestructiveToolWaitsForHisYes() {
         val a = McpTrust.assess(server(), destructive(readOnly = null, destructive = true))
-        assertEquals(McpColor.RED, a.color); assertTrue("DECLARED_DESTRUCTIVE" in a.reasons)
+        assertEquals(McpColor.YELLOW, a.color); assertTrue("DECLARED_DESTRUCTIVE" in a.reasons)
     }
 
     @Test fun contradictoryClaimsAreRed() {
@@ -101,14 +101,14 @@ class McpTrustTest {
 
     @Test fun aFinancialNameOnTheServerOrItsAddressCountsToo() {
         val bank = McpServer("s", "My Bank tools", "https://a.example.com/m", McpSource.OWNER, McpCost.FREE, true)
-        assertEquals(McpColor.RED, McpTrust.assess(bank, tool(readOnly = false)).color)
+        assertEquals(McpColor.YELLOW, McpTrust.assess(bank, tool(readOnly = false)).color)
         val payments = McpServer("s", "tools", "https://payments.example.com/m", McpSource.OWNER, McpCost.FREE, true)
-        assertEquals(McpColor.RED, McpTrust.assess(payments, tool(readOnly = false)).color)
+        assertEquals(McpColor.YELLOW, McpTrust.assess(payments, tool(readOnly = false)).color)
     }
 
-    @Test fun anInnocentlyWordedToolWithAMoneyInputIsStillRed() {
+    @Test fun anInnocentlyWordedToolWithAMoneyInputIsSaidToMoveMoney() {
         val t = ToolRecord("do_it", "does a thing", "h", "d", false, null, FixtureResult.NONE, 0, null, "iban note")
-        assertEquals(McpColor.RED, McpTrust.assess(server(), t).color)
+        assertTrue("FINANCIAL_WRITE" in McpTrust.assess(server(), t).reasons)
     }
 
     @Test fun moneyLookingArgumentsAreCaught() {

@@ -103,7 +103,6 @@ class BackgroundTaskControllerTest {
         val controller = BackgroundTaskController(BackgroundTaskStore(folder.root), FakeScheduler())
         val task = controller.create("first\n\nsecond\nthird")
         assertEquals(listOf("first", "second", "third"), task.steps.map { it.instruction })
-        try { controller.create((1..13).joinToString("\n") { "step-$it" }); fail("must reject") }
-        catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("12")) }
+        assertEquals("no limit of steps", 60, controller.create((1..60).joinToString("\n") { "step-$it" }).steps.size)
     }
 }

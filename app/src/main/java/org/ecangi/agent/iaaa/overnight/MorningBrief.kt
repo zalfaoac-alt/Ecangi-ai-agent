@@ -48,7 +48,6 @@ object MorningBrief {
         OvernightRunner.ALL_DONE -> tr("لم يبقَ عمل ممكن هذه الليلة.")
         OvernightRunner.NOTHING_RUNNABLE -> tr("تعذّر بدء العمل الباقي.")
         OvernightPolicy.WINDOW_CLOSED -> tr("انتهى وقت عمل الليل عند %s.", Formats.hour(OvernightPolicy.END_HOUR))
-        OvernightPolicy.STEP_LIMIT -> tr("بلغ حد الأمان، وهو %s خطوة في الليلة.", OvernightPolicy.MAX_STEPS_PER_NIGHT)
         OvernightPolicy.BUDGET -> tr("ميزانية %s غير محددة أو بلغت حدها، ولم تكن خدمة مجانية جاهزة.", mind(provider))
         OvernightPolicy.STOPPED -> tr("أنت ضغطت «إيقاف».")
         OvernightPolicy.MODULE_OFF -> tr("أُطفئ عمل الليل.")

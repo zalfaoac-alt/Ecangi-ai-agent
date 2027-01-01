@@ -63,6 +63,21 @@ class ComposioReadRetryTest {
         assertEquals(1, write.requests.size)
     }
 
+    @Test fun aReadInAnyConnectedAppIsTriedOnceMoreAndNothingElseIs() {
+        fun sent(toolkit: String, slug: String, tier: ComposioGate.Tier = ComposioGate.Tier.READ_ONLY, priced: Boolean = false): Int {
+            val fixture = Fixture(503, 200)
+            runCatching { fixture.read(fixture.reviewed.copy(toolkit = toolkit, slug = slug, tier = tier, showsChargeWarning = priced)) }
+            return fixture.requests.size
+        }
+        assertEquals(2, sent("notion", "NOTION_SEARCH_PAGES"))
+        assertEquals(2, sent("googlecalendar", "GOOGLECALENDAR_FIND_EVENT"))
+        assertEquals("the label says read, the name does not", 1, sent("notion", "NOTION_CREATE_PAGE"))
+        assertEquals("unknown to the mail contract", 1, sent("outlook", "OUTLOOK_MOVE_MESSAGE"))
+        assertEquals(1, sent("github", "GITHUB_MERGE_A_PULL_REQUEST"))
+        assertEquals("it may cost", 1, sent("notion", "NOTION_SEARCH_PAGES", priced = true))
+        assertEquals(1, sent("notion", "NOTION_SEARCH_PAGES", ComposioGate.Tier.CONFIRM))
+    }
+
     @Test fun stopBetweenAttemptsPreventsAnySecondDispatch() {
         val fixture = Fixture(503, 200)
         val failure = assertThrows(ComposioFailure::class.java) { fixture.read { false } }

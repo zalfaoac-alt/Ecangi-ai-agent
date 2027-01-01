@@ -48,7 +48,6 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     }
 
     companion object {
-        const val MAX_STEPS = 20
 
         /** How the note of a task begins that ended because an earlier one did not complete. */
         const val BLOCKED = "blocked:"
@@ -69,7 +68,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     /** A checked plan becomes a task (CREATED → PLANNED). */
     fun create(goal: String, ownerText: String, steps: List<Step>, goalId: String = "", priority: Int = TaskOrder.NORMAL,
                dependsOn: List<String> = emptyList(), deadline: Long? = null, project: String = ""): Task = synchronized(LOCK) {
-        require(steps.size in 1..MAX_STEPS) { "a task has 1 to $MAX_STEPS steps" }
+        require(steps.isNotEmpty()) { "a task needs a step" }
         val t = now()
         val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t,
             goalId = goalId, priority = priority, dependsOn = dependsOn, deadline = deadline, project = project)
@@ -106,7 +105,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      */
     fun replacePlan(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
                     goalMetadata: String = "", project: String = "", needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
-        require(specs.isNotEmpty() && specs.all { it.steps.size in 1..MAX_STEPS })
+        require(specs.isNotEmpty() && specs.all { it.steps.isNotEmpty() })
         val current = read()
         if (goalId.isNotBlank() && current.any { it.goalId == goalId && it.project != project }) return@synchronized null
         if (current.any { it.goalId == goalId && goalId.isNotBlank() && it.planVersion >= version }) return@synchronized null
@@ -223,7 +222,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
             val rows = input.nextValue() as? JSONArray ?: error("task store is not a task array")
             check(input.nextClean() == '\u0000') { "trailing data in task store" }
             val tasks = (0 until rows.length()).map { decode(rows.getJSONObject(it)) }
-            check(tasks.all { it.id.isNotBlank() && it.steps.size in 1..MAX_STEPS && it.next in 0..it.steps.size } &&
+            check(tasks.all { it.id.isNotBlank() && it.steps.isNotEmpty() && it.next in 0..it.steps.size } &&
                 tasks.map { it.id }.toSet().size == tasks.size) { "invalid or duplicate task rows" }
             tasks
         } catch (e: Exception) {

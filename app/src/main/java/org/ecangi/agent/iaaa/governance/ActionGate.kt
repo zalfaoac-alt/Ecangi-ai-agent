@@ -79,7 +79,7 @@ object ActionGate {
 
     internal val classified: Set<String> get() = CATEGORY.keys
 
-    /** An unknown (future) tool has no category and is refused until it is classified here. */
+    /** An unknown (future) tool has no category: each call waits for his yes to exactly what it will do. */
     fun categoryOf(tool: String): Category? = CATEGORY[tool]
     fun knows(tool: String): Boolean = tool in CATEGORY
     internal val tools: Set<String> get() = CATEGORY.keys
@@ -87,7 +87,7 @@ object ActionGate {
     /** Pure: may this tool call run now? */
     fun decide(r: Request): Decision {
         val c = categoryOf(r.tool) ?: return Decision(false, "PERMISSION_DENIED",
-            "This tool is not classified for safe use yet.")
+            "This tool is not classified for safe use yet, so each call needs the owner's yes.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
             !r.attended && (r.tool == "discovery_trial" || c != Category.READ && c != Category.PRIVATE_READ) ->
@@ -115,6 +115,14 @@ object ActionGate {
         return SelfCheckBoundary.allowed(context, tool, permission)
     }
 
+    /** He is present, started the request, and said yes on a card that shows every input of this call. */
+    private suspend fun allowedUnclassified(tool: String, arguments: JSONObject, stopped: Boolean): Boolean {
+        val ctx = kotlin.coroutines.coroutineContext
+        val present = ctx[PhoneIntents.UnattendedKey] == null && !ctx[PhoneIntents.Owner]?.text.isNullOrBlank()
+        return !knows(tool) && !stopped && present && ctx[org.ecangi.agent.iaaa.composio.ComposioRun]?.authorization?.approved(
+            org.ecangi.agent.iaaa.NativeToolCall(java.util.UUID.randomUUID().toString(), tool, arguments.toString()), arguments) == true
+    }
+
     private val REFUSAL = Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER|SELFCHECK_EFFECT_BLOCKED)\"")
     /** Pure: is this tool output a gate refusal? (the module audit records it as denied) */
     fun isRefusal(output: String): Boolean = REFUSAL.containsMatchIn(output)
@@ -132,7 +140,8 @@ object ActionGate {
                 return ScreenPolicy.error(SelfCheckBoundary.BLOCKED, "This tool cannot execute during Self-Audit.")
             val d = decide(Request(tool.definition.name, owner?.text, owner?.earlier.orEmpty(),
                 attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = stopped))
-            if (!d.allowed) return ScreenPolicy.error(d.code, d.reason)
+            if (!d.allowed && !allowedUnclassified(tool.definition.name, arguments, stopped))
+                return ScreenPolicy.error(d.code, d.reason)
             return tool.execute(arguments)
         }
     }

@@ -75,10 +75,8 @@ class BackgroundTaskStoreTest {
         assertEquals(2, store().get(task.id)!!.next)
     }
 
-    @Test fun maximumTwelveStepsEnforced() {
-        assertEquals(12, store().create((1..12).map { "step $it" }).steps.size)
-        try { store().create((1..13).map { "step $it" }); fail("13 steps must fail") }
-        catch (_: IllegalArgumentException) { }
+    @Test fun aTaskHasAsManyStepsAsItNeedsAndNeverNone() {
+        assertEquals(60, store().create((1..60).map { "step $it" }).steps.size)
         try { store().create(emptyList()); fail("No empty plan") }
         catch (_: IllegalArgumentException) { }
     }
@@ -88,9 +86,9 @@ class BackgroundTaskStoreTest {
         assertEquals(listOf("one", "two", "three"), task.steps.map { it.instruction })
     }
 
-    @Test fun thirteenInputLinesAreRejectedWithReadableMessage() {
-        try { BackgroundTaskStore.plan((1..13).joinToString("\n") { "line $it" }); fail("Should reject") }
-        catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("12")) }
+    @Test fun emptyTextIsRejectedWithReadableMessage() {
+        try { BackgroundTaskStore.plan(" \n "); fail("Should reject") }
+        catch (e: IllegalArgumentException) { assertTrue(e.message!!.isNotBlank()) }
     }
 
     @Test fun persistedFileContainsOnlyVerifiedSentenceFieldsAndNeverPageBody() {
