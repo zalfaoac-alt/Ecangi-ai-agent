@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.foresight
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sqrt
+import org.ecangi.agent.iaaa.diag.Stamp
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,10 +25,15 @@ data class Forecast(
     val earlier: List<Said> = emptyList(),
     val end: End = End.OPEN, val settledAt: Long = 0, val proof: String = "",
     /** Looks at the result that brought no proof, and when to look again. */
-    val misses: Int = 0, val lookAt: Long = due
+    val misses: Int = 0, val lookAt: Long = due,
+    /** The day as it was named (a date is that whole day) and the place whose clock counts: a journey does not move it. */
+    val day: String = "", val zone: String = ""
 ) {
     enum class End { OPEN, YES, NO, UNCLEAR }
     data class Said(val at: Long, val chance: Double)
+
+    /** When it is decided, in words; an older forecast knows only the instant. */
+    val decides: String get() = decides(day, zone, due)
 
     val decided: Boolean get() = end == End.YES || end == End.NO
 
@@ -49,6 +55,7 @@ data class Forecast(
 
     companion object {
         const val DAY = 86_400_000L
+        fun decides(day: String, zone: String, due: Long) = if (day.isEmpty()) Stamp.full(due) else day.replace('T', ' ') + " ($zone)"
         private const val LOOKS = 7
     }
 }
@@ -106,6 +113,7 @@ internal object ForecastCodec {
         .put("wouldChange", f.wouldChange).put("estimates", JSONArray(f.estimates))
         .put("earlier", JSONArray(f.earlier.map { JSONObject().put("at", it.at).put("chance", it.chance) }))
         .put("end", f.end.name).put("settledAt", f.settledAt).put("proof", f.proof).put("misses", f.misses).put("lookAt", f.lookAt)
+        .put("day", f.day).put("zone", f.zone)
 
     /** Throws on anything malformed: a copy of his memory is checked whole before a line of it is written. */
     fun decode(rows: JSONArray): List<Forecast> = (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
@@ -114,7 +122,8 @@ internal object ForecastCodec {
             o.getJSONArray("estimates").let { a -> (0 until a.length()).map { chance(a.getDouble(it)) } },
             o.getJSONArray("earlier").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
                 .map { Forecast.Said(it.getLong("at"), chance(it.getDouble("chance"))) },
-            Forecast.End.valueOf(o.getString("end")), o.getLong("settledAt"), o.getString("proof"), o.getInt("misses"), o.getLong("lookAt"))
+            Forecast.End.valueOf(o.getString("end")), o.getLong("settledAt"), o.getString("proof"), o.getInt("misses"), o.getLong("lookAt"),
+            o.optString("day"), o.optString("zone"))
     }.also { all -> require(all.map { it.id }.toSet().size == all.size && all.all { it.id.isNotBlank() && it.question.isNotBlank() }) { "invalid forecast" } }
 
     private fun chance(raw: Double) = raw.also { require(it in 0.0..1.0) { "invalid chance" } }

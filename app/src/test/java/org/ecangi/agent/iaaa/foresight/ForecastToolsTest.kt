@@ -83,4 +83,26 @@ class ForecastToolsTest {
         assertEquals(emptyList<Forecast.Said>(), store.all().single().earlier)
         assertEquals(70, run(ForecastTools.MAKE, good.replace("{\"question\"", "{\"id\":\"$id\",\"question\"")).getInt("chance_percent"))
     }
+
+    /** GPT G6-01: the day he named stays that day wherever the phone is, and is shown as he named it. */
+    @Test fun theDayIsTheOneThatWasNamedWhereverThePhoneIs() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            for (home in listOf("Asia/Beirut", "UTC", "America/New_York")) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(home))
+                val made = run(ForecastTools.MAKE, good.replace("2999-01-01", "2999-03-31"))
+                assertEquals("2999-03-31 ($home)", made.getString("due"))
+                val end = java.time.LocalDate.of(2999, 4, 1).atStartOfDay(java.time.ZoneId.of(home)).toInstant().toEpochMilli()
+                assertEquals(end, store.get(made.getString("id"))!!.due)
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Pacific/Auckland"))
+                val later = run(ForecastTools.MAKE, """{"id":"${made.getString("id")}","due":"2999-03-31","facts":"new"}""")
+                assertEquals("2999-03-31 ($home)", later.getString("due"))
+                assertEquals(end, store.get(made.getString("id"))!!.due)
+            }
+            val there = run(ForecastTools.MAKE, good.replace("\"2999-01-01\"", "\"2999-03-31T17:00\",\"zone\":\"America/New_York\""))
+            assertEquals("2999-03-31 17:00 (America/New_York)", there.getString("due"))
+            assertTrue(run(ForecastTools.MAKE, good.replace("\"2999-01-01\"", "\"2999-03-31\",\"zone\":\"Nowhere\"")).toString().contains("INVALID_ARGUMENT"))
+            assertEquals(store.all(), ForecastStore(File(temp.root, ForecastStore.FILE_NAME)).all())
+        } finally { java.util.TimeZone.setDefault(before) }
+    }
 }

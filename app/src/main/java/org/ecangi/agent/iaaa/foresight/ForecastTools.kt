@@ -36,7 +36,7 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
             "outcomes make one forecast for each. To change a forecast after new facts pass its id with the new facts only: its question, yes_when and day stay, " +
             "and another question is another forecast. In your reply give the chance, the strongest reason " +
             "on each side, and what would change your mind; never a bare number.",
-            """{"type":"object","properties":{"question":{"type":"string"},"yes_when":{"type":"string"},"due":{"type":"string","description":"Local date, or date and time, that decides it"},"facts":{"type":"string","description":"Everything found that bears on it, with dates and sources"},"reasons_for":{"type":"array","items":{"type":"string"}},"reasons_against":{"type":"array","items":{"type":"string"}},"would_change_my_mind":{"type":"string"},"id":{"type":"string"}},"required":["facts"]}""", ::make),
+            """{"type":"object","properties":{"question":{"type":"string"},"yes_when":{"type":"string"},"due":{"type":"string","description":"The date that decides it (that whole day), or a date and time: 2027-03-31 or 2027-03-31T17:00"},"zone":{"type":"string","description":"Only when the clock of another place counts, e.g. America/New_York; otherwise his phone's"},"facts":{"type":"string","description":"Everything found that bears on it, with dates and sources"},"reasons_for":{"type":"array","items":{"type":"string"}},"reasons_against":{"type":"array","items":{"type":"string"}},"would_change_my_mind":{"type":"string"},"id":{"type":"string"}},"required":["facts"]}""", ::make),
         tool(LIST, "The forecasts made for him: open ones, decided ones with what happened, and how accurate they really were. Use it before you speak of your own accuracy.",
             """{"type":"object","properties":{}}""") { _ ->
             val all = store().all()
@@ -56,23 +56,25 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
         val old = a.optString("id").trim().let { id -> if (id.isEmpty()) null else store().get(id) ?: return wrong("unknown id") }
         val question = a.optString("question").trim().ifEmpty { old?.question.orEmpty() }
         val yesWhen = a.optString("yes_when").trim().ifEmpty { old?.yesWhen.orEmpty() }
-        val due = if (a.has("due")) day(a.optString("due").trim()) else old?.due
+        val zone = a.optString("zone").trim().ifEmpty { old?.zone.orEmpty() }.ifEmpty { ZoneId.systemDefault().id }
+        val named = if (a.has("due")) a.optString("due").trim() else old?.day.orEmpty()
+        val due = if (a.has("due") || a.has("zone")) day(named, zone) else old?.due
         val why = when {
             old != null && old.end != Forecast.End.OPEN -> "this forecast is already decided; make a new one"
             question.isEmpty() || yesWhen.isEmpty() -> "question and yes_when are needed"
             old != null && (question != old.question || yesWhen != old.yesWhen || due != old.due) -> "a forecast keeps its question, yes_when and day, or its earlier " +
                 "chances would be measured against something else; pass only its id and the new facts, or make a new forecast without id"
-            due == null || due <= now() -> "due must be a future local date, e.g. 2027-03-31"
+            due == null || due <= now() -> "due must be a future date, e.g. 2027-03-31, and zone a place such as Asia/Beirut"
             else -> null
         }
         if (why != null) return wrong(why)
-        val seen = ForecastMind.estimates(mind(), question, yesWhen, checkNotNull(due), a.optString("facts"), now())
+        val seen = ForecastMind.estimates(mind(), question, yesWhen, Forecast.decides(named, zone, checkNotNull(due)), a.optString("facts"), now())
         if (seen.isEmpty()) return JSONObject(ScreenPolicy.error("UNAVAILABLE", "No estimate came back from the model service. Say so; do not invent a chance."))
         val each = seen.map { it.chance }
         val chance = Estimates.joined(each)
         fun words(key: String) = a.optJSONArray(key)?.let { r -> (0 until r.length()).map { r.optString(it).trim() }.filter(String::isNotEmpty) }.orEmpty()
         val kept = if (old == null) store().add { id -> Forecast(id, question, yesWhen, chance, now(), due, words("reasons_for"), words("reasons_against"),
-            a.optString("would_change_my_mind").trim(), each) }
+            a.optString("would_change_my_mind").trim(), each, day = named, zone = zone) }
         else checkNotNull(store().update(old.id) { it.revised(chance, each, now()).copy(
             reasonsFor = words("reasons_for").ifEmpty { it.reasonsFor }, reasonsAgainst = words("reasons_against").ifEmpty { it.reasonsAgainst },
             wouldChange = a.optString("would_change_my_mind").trim().ifEmpty { it.wouldChange }) })
@@ -85,7 +87,7 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
     }
 
     private fun row(f: Forecast) = JSONObject().put("id", f.id).put("question", f.question).put("yes_when", f.yesWhen)
-        .put("chance_percent", ForecastScore.percent(f.chance)).put("said", Stamp.full(f.said)).put("due", Stamp.full(f.due))
+        .put("chance_percent", ForecastScore.percent(f.chance)).put("said", Stamp.full(f.said)).put("due", f.decides)
         .put("reasons_for", JSONArray(f.reasonsFor)).put("reasons_against", JSONArray(f.reasonsAgainst)).put("would_change_my_mind", f.wouldChange)
         .put("earlier", JSONArray(f.earlier.map { Stamp.full(it.at) + ": " + ForecastScore.percent(it.chance) + "%" }))
         .put("outcome", f.end.name.lowercase(java.util.Locale.ROOT)).put("proof", f.proof)
@@ -99,8 +101,9 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
 
     private fun short(v: Double) = Math.round(v * ROUND) / ROUND
 
-    private fun day(text: String): Long? = runCatching { LocalDateTime.parse(text) }
-        .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrNull()?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+    /** A date alone is decided when that day is over there. */
+    private fun day(text: String, zone: String): Long? = runCatching { runCatching { LocalDateTime.parse(text) }
+        .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrThrow().atZone(ZoneId.of(zone)).toInstant().toEpochMilli() }.getOrNull()
 
     companion object {
         const val MAKE = "forecast_make"

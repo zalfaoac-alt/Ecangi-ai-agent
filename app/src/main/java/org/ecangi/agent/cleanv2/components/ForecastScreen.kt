@@ -37,7 +37,7 @@ internal object ForecastWords {
         tr("الاحتمال: %s%، قيل في %s", ForecastScore.percent(f.chance), Stamp.full(f.said)),
         if (f.estimates.size in 1 until ForecastMind.VIEWS) tr("بُني على %s من %s آراء فقط؛ الباقي لم يصل.", f.estimates.size, ForecastMind.VIEWS) else null,
         f.earlier.lastOrNull()?.let { tr("كان قبلها: %s%", ForecastScore.percent(it.chance)) },
-        tr("يُحسم في: %s", Stamp.full(f.due)),
+        tr("يُحسم في: %s", f.decides),
         f.reasonsFor.firstOrNull()?.let { tr("معه: %s", it) }, f.reasonsAgainst.firstOrNull()?.let { tr("ضده: %s", it) },
         f.wouldChange.ifEmpty { null }?.let { tr("يغيّر رأيي: %s", it) },
         when (f.end) {

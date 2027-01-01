@@ -20,11 +20,11 @@ class ForecastMindTest {
 
     @Test fun theSameFactsAreWeighedFromThreeSidesThatDoNotSeeEachOther() = runBlocking {
         val mind = says("""{"chance":20,"why":"a"}""", """{"chance":80,"why":"b"}""", "broken")
-        val found = ForecastMind.estimates(mind, "q", "yes", 100, "THE FACTS", 1)
+        val found = ForecastMind.estimates(mind, "q", "yes", "2999-03-31 (UTC)", "THE FACTS", 1)
         assertEquals(listOf(0.2, 0.8), found.map { it.chance }.sorted())
         assertEquals(3, mind.asked.toSet().size)
         assertTrue(mind.asked.all { "THE FACTS" in it && "\\\"a\\\"" !in it })
-        assertEquals(emptyList<Any>(), ForecastMind.estimates(says("""{"chance":120}"""), "q", "yes", 100, "", 1))
+        assertEquals(emptyList<Any>(), ForecastMind.estimates(says("""{"chance":120}"""), "q", "yes", "2999-03-31 (UTC)", "", 1))
     }
 
     private fun judged(reply: String, answer: AgentAnswer = AgentAnswer("x", listOf(LibraryFixture.read()), 1)) =
