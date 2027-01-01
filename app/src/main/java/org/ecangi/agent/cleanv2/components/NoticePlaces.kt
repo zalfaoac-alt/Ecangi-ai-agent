@@ -60,6 +60,7 @@ internal fun noticePlaces() {
         NoticePlace.TASK -> LongTasksDialog(now.about, close)
         NoticePlace.RADAR -> radarScreen(close)
         NoticePlace.BACKUP -> recoveryScreen(close)
+        NoticePlace.LIBRARY -> libraryScreen(close)
         NoticePlace.MORNING -> textDialog(tr("ما ينتظرك اليوم"), tr("لا شيء ينتظرك الآن."), close) {
             Proactive.today(it).joinToString("\n")
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -38,6 +39,11 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     var showSources by remember { mutableStateOf(false) }
     if (showSources) {
         SourceLedgerDialog(ledger, onDismiss = { showSources = false })
+        return
+    }
+    var showLibrary by remember { mutableStateOf(false) }
+    if (showLibrary) {
+        libraryScreen { showLibrary = false }
         return
     }
     val scope = rememberMainScope()
@@ -74,6 +80,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
                 Row {
                     TextButton(onClick = { view = MemoryView.ENTRIES }) { Text(tr("المحفوظ")) }
                     TextButton(onClick = { view = MemoryView.TRASH }) { Text(tr("السلة")) }
+                    TextButton(onClick = { showLibrary = true }, modifier = Modifier.testTag("memory-library")) { Text(tr("مكتبة البحوث")) }
                 }
                 val shown = if (view == MemoryView.ENTRIES) entries else trashed
                 if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) tr("لا شيء محفوظ هنا بعد. قل لـ Eagle: تذكّر، ثم ما تريد حفظه.") else tr("السلة فارغة."))

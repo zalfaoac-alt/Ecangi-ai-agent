@@ -1639,3 +1639,45 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 أرسل	Send	Envoyer
 رسالة عن العمل الطويل كل %s	A message about long work every %s	Un message sur le travail long toutes les %s
 يبحث في مكتبة بحوثه…	Looking in its research library…	Recherche dans sa bibliothèque…
+كل بحوث المكتبة	All researches in the library	Toutes les recherches de la bibliothèque
+مكتبة البحوث	Research library	Bibliothèque de recherches
+مكتبة البحوث (%s)	Research library (%s)	Bibliothèque de recherches (%s)
+البحوث	Researches	Recherches
+النسخ والمساحة	Copies and space	Copies et espace
+تعذّرت قراءة المكتبة أو تغييرها. حاول مرة أخرى.	The library could not be read or changed. Try again.	La bibliothèque n'a pas pu être lue ou modifiée. Réessayez.
+ابحث في بحوثك	Search your researches	Chercher dans vos recherches
+لا بحوث هنا بعد. كل بحث يجريه Eagle يُحفظ هنا وحده.	No researches here yet. Every research Eagle does is kept here by itself.	Aucune recherche ici pour l'instant. Chaque recherche d'Eagle est conservée ici automatiquement.
+لا شيء مطابق.	Nothing matches.	Aucun résultat.
+لم يكتمل كله	not all of it was completed	pas entièrement terminée
+افتح	Open	Ouvrir
+حُفظت صفحات الإنترنت فقط، لأن الجواب حمل كلاماً من بريدك أو تطبيقاتك.	Only the web pages were kept, because the answer held words from your mail or apps.	Seules les pages web ont été conservées, car la réponse contenait des mots de vos e-mails ou applications.
+ما يستند إليه	What it rests on	Ce sur quoi elle s'appuie
+مساحة الهاتف تضيق	Phone space is running short	L'espace du téléphone se réduit
+مكتبة بحوثي تأخذ %s. أستطيع تنظيف ما لم تستعمله منذ زمن إذا وافقت. لن أحذف شيئاً قبل ذلك.	My research library takes %s. I can clean what you have not used for a long time if you agree. I delete nothing before that.	Ma bibliothèque de recherches occupe %s. Je peux nettoyer ce que vous n'utilisez plus depuis longtemps si vous êtes d'accord. Je ne supprime rien avant.
+أقل من 1 ميغابايت	less than 1 MB	moins de 1 Mo
+لا نسخة للمكتبة بعد: ضع أولاً كلمة سر للنسخ من «الذاكرة والنسخ الاحتياطي».	No copy of the library yet: first set a backup passphrase in "Memory and backup".	Pas encore de copie de la bibliothèque : définissez d'abord un mot de passe dans « Mémoire et sauvegarde ».
+لم تكتمل آخر نسخة لأن المكان ممتلئ. آخر نسخة سليمة باقية.	The last copy did not finish because the place is full. The last good copy is still there.	La dernière copie n'a pas abouti car l'emplacement est plein. La dernière bonne copie est toujours là.
+لم تكتمل آخر نسخة. آخر نسخة سليمة باقية، وسأحاول من جديد.	The last copy did not finish. The last good copy is still there, and I will try again.	La dernière copie n'a pas abouti. La dernière bonne copie est toujours là et je réessaierai.
+لم تُنسخ المكتبة بعد. تُنسخ وحدها كل 12 ساعة.	The library has not been copied yet. It is copied by itself every 12 hours.	La bibliothèque n'a pas encore été copiée. Elle est copiée automatiquement toutes les 12 heures.
+آخر نسخة: %s، في المجلد الذي اخترته. عدد ملفاتها: %s.	Last copy: %s, in the folder you chose. Number of files: %s.	Dernière copie : %s, dans le dossier choisi. Nombre de fichiers : %s.
+آخر نسخة: %s، لكنها داخل Eagle فقط وتضيع إذا حُذف التطبيق. اختر مجلداً من «الذاكرة والنسخ الاحتياطي».	Last copy: %s, but only inside Eagle, and it is lost if the app is removed. Choose a folder in "Memory and backup".	Dernière copie : %s, mais seulement dans Eagle ; elle est perdue si l'application est supprimée. Choisissez un dossier dans « Mémoire et sauvegarde ».
+لم تُجرَّب استعادتها بعد.	Restoring it has not been tried yet.	Sa restauration n'a pas encore été essayée.
+جُرّبت استعادتها كاملة: %s	A full restore was tried: %s	Restauration complète essayée : %s
+التجربة ناجحة: عادت كل البحوث (%s) حرفاً بحرف.	The trial succeeded: all researches (%s) came back word for word.	Essai réussi : toutes les recherches (%s) sont revenues mot pour mot.
+عاد %s من %s. اضغط «انسخ الآن» ثم جرّب من جديد، وتأكد من كلمة السر.	%s of %s came back. Press "Copy now", try again, and check the passphrase.	%s sur %s sont revenues. Appuyez sur « Copier maintenant », réessayez et vérifiez le mot de passe.
+لا نسخة مكتبة هنا تُفتح بهذه الكلمة.	No library copy here opens with this passphrase.	Aucune copie de la bibliothèque ici ne s'ouvre avec ce mot de passe.
+عاد %s من البحوث، وكان %s معك أصلاً، و%s من الملفات تالف لم يُفتح.	%s researches came back, %s were already here, and %s files are damaged and did not open.	%s recherches sont revenues, %s étaient déjà là et %s fichiers endommagés ne se sont pas ouverts.
+عاد %s من البحوث، وكان %s معك أصلاً.	%s researches came back; %s were already here.	%s recherches sont revenues ; %s étaient déjà là.
+حذف نصوص صفحات لم تُستعمل منذ 3 أشهر (%s بحث، %s). تبقى التقارير واقتباساتها.	Delete page texts not used for 3 months (%s researches, %s). Reports and their quotes stay.	Supprimer les textes de pages inutilisés depuis 3 mois (%s recherches, %s). Les rapports et leurs citations restent.
+نقل بحوث لم تُفتح منذ سنة إلى السلة (%s بحث، %s).	Move researches not opened for a year to the trash (%s researches, %s).	Mettre à la corbeille les recherches non ouvertes depuis un an (%s recherches, %s).
+لم يتم. حاول مرة أخرى.	It was not done. Try again.	Cela n'a pas été fait. Réessayez.
+اكتب كلمة السر أولاً	Type the passphrase first	Saisissez d'abord le mot de passe
+انسخ الآن	Copy now	Copier maintenant
+كلمة سر النسخة أو رمز الاستعادة	Backup passphrase or recovery code	Mot de passe de sauvegarde ou code de récupération
+جرّب الاستعادة دون تغيير شيء	Try the restore without changing anything	Essayer la restauration sans rien modifier
+استعد المكتبة من مجلد	Restore the library from a folder	Restaurer la bibliothèque depuis un dossier
+استعد المكتبة من النسخة داخل Eagle	Restore the library from the copy inside Eagle	Restaurer la bibliothèque depuis la copie dans Eagle
+المساحة	Space	Espace
+تأخذ المكتبة %s من الهاتف. لا حدّ أعلى لها، ولا يُحذف منها شيء دون موافقتك.	The library takes %s of the phone. It has no upper limit, and nothing is deleted from it without your consent.	La bibliothèque occupe %s du téléphone. Elle n'a pas de limite et rien n'y est supprimé sans votre accord.
+هل توافق؟	Do you agree?	Êtes-vous d'accord ?
+أوافق	I agree	J'accepte

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Key
@@ -156,6 +157,7 @@ private fun privacy() {
         AppLock.setEnabled(context, it); locked = it
     }
     opens(tr("الذاكرة والنسخ الاحتياطي"), Icons.Default.Memory, "settings-memory") { DeepMemoryScreen(it) }
+    opens(tr("مكتبة البحوث"), Icons.AutoMirrored.Filled.LibraryBooks, "settings-library") { libraryScreen(it) }
     dataControls()
     PhoneTransferControls()
 }
