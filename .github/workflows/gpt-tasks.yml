@@ -73,7 +73,7 @@ jobs:
           EAGLE_EXAM_SHARD: ${{ matrix.shard }}/10
           EAGLE_SHA: f25d2b2
         run: |
-          gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.tasks.GptTasksTest' -i 2>&1 | grep -E "GPT TASK|FAILED|BUILD|Exception" | cut -c1-600
+          gradle --no-daemon :app:testDebugUnitTest --rerun --tests 'org.ecangi.agent.tasks.GptTasksTest' -i 2>&1 | grep -E "GPT TASK|FAILED|BUILD|Exception" | cut -c1-600
           test -s app/build/eagle-exam/gpt-${{ matrix.shard }}.json
       - name: The raw record
         if: always()
