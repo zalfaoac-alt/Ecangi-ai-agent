@@ -23,4 +23,19 @@ class TopicContextTest {
         assertNull(TopicContext.block("x", listOf(flat.within(emptySet())), "a"))
         assertTrue(TopicContext.text(card("4", "t", "x", "a", 1, done = true)).contains("now settled"))
     }
+
+    /** Dot M23, M25, M27. */
+    @Test fun threeMatchingTopicsOpenTheLatestOfThisChatLeadsAndTheDateIsTheLatest() {
+        val many = (1..3).map { card("$it", "رحلة إسطنبول $it", "موعد الطائرة", "c$it", it.toLong()) }
+        assertEquals(3, TopicContext.pick("موعد رحلة إسطنبول", many, "x").first.size)
+        val older = flat.copy(chats = mapOf("z" to 5L)); val newer = trip.copy(chats = mapOf("z" to 9L))
+        assertEquals("2", TopicContext.pick("مرحبا", listOf(newer, older), "z").first.first().id)
+        val day = 86_400_000L
+        val line = Line("l", Kind.OPEN, "x", "a", 10 * day, 2 * day)
+        assertTrue("1970-01-11" in TopicContext.text(flat.copy(lines = listOf(line)), java.time.ZoneOffset.UTC))
+    }
+
+    /** Dot M24. */
+    @Test fun theOtherTopicsAreNamedNewestFirst() =
+        assertEquals(listOf("3", "2", "1"), TopicContext.pick("مرحبا", listOf(flat, car, trip), "x").second.map { it.id })
 }

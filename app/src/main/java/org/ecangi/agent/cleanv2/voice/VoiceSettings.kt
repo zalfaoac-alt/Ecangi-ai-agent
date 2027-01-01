@@ -11,6 +11,7 @@ import org.ecangi.agent.cleanv2.AppLanguage
 internal object VoiceSettings {
     private const val LANGUAGE = "dictation_language"
     private const val KEEP = "keep_dictated_drafts"
+    private const val OVER_SPEAKER = "interrupt_over_speaker"
 
     private fun store(context: Context) = context.getSharedPreferences(VoiceOutput.PREFS, Context.MODE_PRIVATE)
 
@@ -33,6 +34,11 @@ internal object VoiceSettings {
         store(context).edit().putBoolean(KEEP, keep).apply()
         draftRule++
     }
+
+    /** May his voice interrupt a reading from the loudspeaker too; with headphones it always may. */
+    fun overSpeaker(context: Context): Boolean = store(context).getBoolean(OVER_SPEAKER, false)
+
+    fun setOverSpeaker(context: Context, on: Boolean) = store(context).edit().putBoolean(OVER_SPEAKER, on).apply()
 }
 
 /** Which speech services are used. Null, always outside the device tests: the phone's own. */

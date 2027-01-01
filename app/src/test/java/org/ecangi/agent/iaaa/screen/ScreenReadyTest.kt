@@ -25,4 +25,14 @@ class ScreenReadyTest {
         assertFalse(await { clock })
         assertTrue(clock - 10_000L in ScreenReady.LONGEST_MS..ScreenReady.LONGEST_MS + 100)
     }
+
+    @Test fun aScreenReadWhileItChangesSaysSo() {
+        assertTrue(ScreenReady.moving(1_000, 900))
+        assertFalse(ScreenReady.moving(1_000, 1_000 - ScreenReady.QUIET_MS))
+        assertFalse("nothing was ever seen to change", ScreenReady.moving(100, 0))
+        val still = org.json.JSONObject(ScreenPolicy.toJson("app", emptyList()))
+        val moving = org.json.JSONObject(ScreenPolicy.toJson("app", emptyList(), moving = true))
+        assertFalse(still.has("still_changing"))
+        assertTrue(moving.getBoolean("still_changing") && moving.getString("note").contains("read it again"))
+    }
 }

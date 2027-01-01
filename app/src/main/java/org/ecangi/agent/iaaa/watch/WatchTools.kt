@@ -71,7 +71,8 @@ internal class WatchTools(private val store: () -> WatchStore, private val plan:
                             tellWhen = if (a.has("tell_when")) a.optString("tell_when").trim() else w.tellWhen,
                             everyMinutes = every ?: w.everyMinutes, until = if (a.has("until")) until else w.until,
                             on = true, nextAt = now(), misses = 0, turn = w.turn + 1, known = w.known.takeUnless { fresh },
-                            told = w.told.takeUnless { fresh }, history = if (fresh) emptyList() else w.history)
+                            told = w.told.takeUnless { fresh }, history = if (fresh) emptyList() else w.history,
+                            changes = if (fresh) 0 else w.changes)
                     }
                 plan()
                 receipt(START, checkNotNull(saved).id)
@@ -89,8 +90,8 @@ internal class WatchTools(private val store: () -> WatchStore, private val plan:
         .put("every_minutes", w.everyMinutes).put("on", w.on).put("state_now", w.known?.words ?: "not looked at yet")
         .put("last_look", if (w.lookedAt == 0L) "" else Stamp.full(w.lookedAt)).put("looks_without_evidence", w.misses)
         .put("until", if (w.until == 0L) "" else Stamp.full(w.until))
-        .put("changes_in_all", w.history.size)
-        .put("changes", JSONArray(w.history.takeLast(shown).map { Stamp.full(it.at) + ": " + it.words }))
+        .put("changes_in_all", w.changes).put("states_kept", w.history.size)
+        .put("states_first_look_included", JSONArray(w.history.takeLast(shown).map { Stamp.full(it.at) + ": " + it.words }))
 
     private fun end(text: String): Long? = runCatching { LocalDateTime.parse(text) }
         .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrNull()

@@ -45,8 +45,8 @@ internal class ComposioKey(context: Context) {
     private fun accounts() = ComposioAccounts({ runCatching { credentials.read() }.getOrDefault("") })
 
     /** null: no Composio key yet, so there is no directory to ask. */
-    fun directory(search: String): AppDirectory.Found? =
-        if (runCatching { credentials.read() }.getOrDefault("").isBlank()) null else accounts().directory(search)
+    fun directory(search: String, from: String? = null): AppDirectory.Found? =
+        if (runCatching { credentials.read() }.getOrDefault("").isBlank()) null else accounts().directory(search, from)
 
     /** The accounts as Composio has them now; null when there is no Composio key, so there is nothing to ask. */
     fun linked(): List<ComposioAccounts.Row>? =

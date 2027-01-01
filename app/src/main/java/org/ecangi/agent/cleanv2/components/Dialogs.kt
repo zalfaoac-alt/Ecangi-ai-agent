@@ -73,7 +73,9 @@ fun ToolApprovalDialog(
                         modifier = Modifier.named(tr("اسمح دائمًا بهذه الأداة لهذا الحساب")))
                     Text(tr("اسمح دائمًا بهذه الأداة لهذا الحساب"))
                 }
-                spokenAnswer(request.id, ready = connector == null || account != null) { yes -> if (yes) approve() else onDecision(request.id, false) }
+                spokenAnswer(request.id, ready = connector == null || account != null, aloud = listOfNotNull(titleText, bodyText,
+                    ActionLogWords.after(request.after), ApprovalText.of(request, arabic).whole,
+                    tr("لا رجعة عن هذا بعد التنفيذ.").takeIf { connector?.strict == true }).joinToString("\n")) { yes -> if (yes) approve() else onDecision(request.id, false) }
             }
         },
         confirmButton = {

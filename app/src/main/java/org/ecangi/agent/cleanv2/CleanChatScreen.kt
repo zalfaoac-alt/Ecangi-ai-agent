@@ -14,7 +14,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.ecangi.agent.cleanv2.voice.DictatedWords
+import org.ecangi.agent.cleanv2.voice.TalkChat
+import org.ecangi.agent.cleanv2.voice.TalkTurn
 import org.ecangi.agent.cleanv2.voice.VoiceSettings
+import org.ecangi.agent.cleanv2.voice.talkPanel
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.promises.CommitmentOpen
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -118,19 +121,19 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris -> takeFiles(uris) }
-    fun sendMessage(retry: SendPlan.Failed? = null) {
+    fun sendMessage(retry: SendPlan.Failed? = null, spoken: String? = null) {
         if (busy) return
         if (retry == null && intake.receiving) { error = tr("انتظر حتى يكتمل استلام الملفات، أو أوقفه"); return }
-        val from = ChatBranches.indexOf(messages, editing.takeIf { retry == null })   // the message he edited, if any
+        val from = ChatBranches.indexOf(messages, editing.takeIf { retry == null && spoken == null })   // the message he edited, if any
         val before = if (from == null) messages else messages.take(from)
         val plan = if (retry != null) SendPlan.retry(messages, retry)
-            else SendPlan.fresh(before, input, attached) ?: return
+            else SendPlan.fresh(before, spoken ?: input, attached) ?: return
         val prompt = plan.prompt; val previous = if (retry != null) plan.previous else ChatFiles.recent(AnswerVersions.context(before, versions))
         if (from != null) { branches = ChatBranches.edited(ChatBranches.Thread(messages, branches), from, plan.user).branches; versions.clear() }
-        editing = null; findWords = ""
+        if (spoken == null) editing = null; findWords = ""
         if (retry != null) versions.clear()
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
-        if (retry == null) { attached = emptyList(); input = ""; DictatedWords.current.forget() }
+        if (retry == null) { attached = emptyList(); if (spoken == null) { input = ""; DictatedWords.current.forget() } }
         failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
@@ -210,6 +213,8 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 else projectBar(project())
                 editingBar(editing != null) { editing = null; input = ""; letGo(attached); attached = emptyList() }
+                talkPanel(currentSessionId, TalkTurn(busy, { messages.lastOrNull()?.takeIf { it.role == "assistant" }?.let { VisualBlock.inWords(it.content) } }, failedSend != null, error, pending != null),
+                    TalkChat({ words -> sendMessage(spoken = words); busy }) { stopController.stopAll() })
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },

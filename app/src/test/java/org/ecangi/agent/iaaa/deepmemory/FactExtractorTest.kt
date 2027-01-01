@@ -61,4 +61,17 @@ class FactExtractorTest {
         val f = FactExtractor.apply(store, ops, said = "أعطني المصادر دائماً").single()
         assertEquals("pref:sources", f.slot); assertEquals("أعطني المصادر دائماً", f.text); assertEquals(FactStore.Status.CONFIRMED, f.status)
     }
+
+    /** GPT, phase 3: the end of a long message is read like its beginning. */
+    @Test fun aLongMessageIsReadToItsEnd() {
+        val long = (1..900).joinToString(" ") { "Sentence number $it says something." } + " The flight is on 12 May."
+        val parts = FactExtractor.parts(long)
+        assertTrue(parts.size > 1)
+        assertEquals("nothing is lost", long.filterNot { it.isWhitespace() }, parts.joinToString("").filterNot { it.isWhitespace() })
+        assertTrue(parts.dropLast(1).all { it.endsWith(".") })
+        assertTrue("12 May" in FactExtractor.messages(parts.last(), emptyList(), "2027-01-01").toString())
+        assertEquals(listOf("no, Tuesday"), FactExtractor.parts(" no, Tuesday "))
+        assertEquals(emptyList<String>(), FactExtractor.parts("  "))
+        assertEquals(15_000, FactExtractor.parts("x".repeat(15_000)).sumOf { it.length })
+    }
 }

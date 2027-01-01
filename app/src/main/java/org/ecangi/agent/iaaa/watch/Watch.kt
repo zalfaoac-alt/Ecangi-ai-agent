@@ -27,7 +27,9 @@ data class Watch(
     /** Grows each time he changes or stops it: a look begun before that says nothing any more. */
     val turn: Int = 0,
     /** News that Android refused to show: said at the next look. */
-    val owed: String = ""
+    val owed: String = "",
+    /** How often it really changed since the first look, also when the middle of [history] is no longer kept. */
+    val changes: Int = 0
 ) {
     companion object {
         const val DAY = 24 * 60
@@ -69,7 +71,7 @@ data class Watch(
         val different = told == null || !state.sameKind(told) || state.value != told.value
         // With a wish of his, the message follows the wish; without one, every real change is a message.
         val say = if (tellWhen.isBlank()) changed else look.tell && (changed || different)
-        val kept = if (changed) seen.copy(known = state, history = (history + state).let { all -> if (all.size <= HISTORY) all else all.take(1) + all.takeLast(HISTORY - 1) }) else seen
+        val kept = if (changed) seen.copy(known = state, changes = changes + 1, history = (history + state).let { all -> if (all.size <= HISTORY) all else all.take(1) + all.takeLast(HISTORY - 1) }) else seen
         return Step(if (say) kept.copy(told = state) else kept, if (say) Say.CHANGE else Say.NOTHING, look.news)
     }
 }
@@ -81,7 +83,7 @@ internal object WatchCodec {
 
     private fun json(w: Watch) = JSONObject().put("id", w.id).put("subject", w.subject).put("tellWhen", w.tellWhen)
         .put("every", w.everyMinutes).put("created", w.created).put("until", w.until).put("on", w.on)
-        .put("nextAt", w.nextAt).put("lookedAt", w.lookedAt).put("misses", w.misses).put("turn", w.turn).put("owed", w.owed)
+        .put("nextAt", w.nextAt).put("lookedAt", w.lookedAt).put("misses", w.misses).put("turn", w.turn).put("owed", w.owed).put("changes", w.changes)
         .put("known", w.known?.let(::state) ?: JSONObject.NULL).put("told", w.told?.let(::state) ?: JSONObject.NULL)
         .put("history", JSONArray(w.history.map(::state)))
 
@@ -92,7 +94,7 @@ internal object WatchCodec {
         o.getLong("created"), o.getLong("until"), o.getBoolean("on"), o.getLong("nextAt"), o.getLong("lookedAt"),
         o.optJSONObject("known")?.let(::state), o.optJSONObject("told")?.let(::state),
         o.getJSONArray("history").let { h -> (0 until h.length()).map { state(h.getJSONObject(it)) } }, o.getInt("misses"), o.getInt("turn"),
-        o.getString("owed"))
+        o.getString("owed"), o.optInt("changes", (o.getJSONArray("history").length() - 1).coerceAtLeast(0)))
 
     private fun state(o: JSONObject) = WatchState(o.getString("words"), if (o.isNull("value")) null else o.getDouble("value"),
         o.getString("unit"), o.getLong("at"))

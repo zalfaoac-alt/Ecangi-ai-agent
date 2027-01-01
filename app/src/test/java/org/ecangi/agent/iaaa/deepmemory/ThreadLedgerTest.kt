@@ -71,9 +71,64 @@ class ThreadLedgerTest {
         val copy = ThreadLedger.decode(ThreadLedger.encode(ledger.all()))
         val first = card.lines.first()
         ledger.write(card.id, first.id, first.kind, "أحدث"); ledger.drop(card.id, card.lines.last().id)
-        assertEquals(1, ledger.mergeFrom(copy)); assertEquals(0, ledger.mergeFrom(copy))
+        assertEquals("what he deleted stays deleted", 0, ledger.mergeFrom(copy))
         assertEquals("أحدث", ledger.all().single().lines.first { it.id == first.id }.text)
+        val lost = ThreadLedger(File(tmp.root, "lost.json"))
+        assertEquals("what was lost without his word comes back, once", listOf(2, 0), List(2) { lost.mergeFrom(copy) })
+        assertEquals(card.lines.map { it.text }, lost.all().single().lines.map { it.text })
         assertThrows(Exception::class.java) { ThreadLedger.decode(org.json.JSONArray("""[{"id":"a","title":"t","lines":[{"id":"l","kind":"NOPE","text":"x"}]}]""")) }
         assertThrows(Exception::class.java) { ThreadLedger.decode(org.json.JSONArray("""[{"id":"","title":"t","lines":[]}]""")) }
+    }
+
+    @Test fun aLineThatIsNoLongerThereIsNotCalledSaved() {
+        val card = start()
+        val line = card.lines.first().id
+        assertTrue(ledger.drop(card.id, line))
+        val before = file.readBytes()
+        assertFalse(ledger.write(card.id, line, Kind.GOAL, "نص جديد"))
+        assertFalse(ledger.settle(card.id, line, true))
+        assertFalse(ledger.drop(card.id, line))
+        assertArrayEquals("nothing was written", before, file.readBytes())
+    }
+
+    @Test fun anOlderCopyDoesNotBringBackWhatHeDeleted() {
+        val card = start()
+        val other = ledger.keep(Note(null, "سفر", listOf(Kind.GOAL to "رحلة إلى روما")), "", "c1", 1)!!
+        val copy = ThreadLedger.decode(ThreadLedger.encode(ledger.all()))
+        ledger.drop(card.id, card.lines.first().id)
+        assertTrue(ledger.delete(other.id))
+        assertEquals(0, ledger.mergeFrom(copy))
+        assertEquals(1, ledger.all().single().lines.size)
+        assertFalse("the words themselves are gone", ThreadLedger.encode(copy.take(0)).toString().contains("روما"))
+        assertFalse(ledger.delete(other.id))
+        assertEquals("a new phone takes the whole copy", 3, ThreadLedger(File(tmp.root, "new.json")).mergeFrom(copy))
+    }
+
+    @Test fun theTopicGoesWithAChatHeMovesToAnotherProject() {
+        val card = start()
+        ledger.follow("c1", "سكن")
+        val moved = ledger.visible("سكن").single()
+        assertEquals(card.copy(project = "سكن"), moved)
+        assertTrue(ledger.visible("").isEmpty())
+    }
+
+    @Test fun ofASharedTopicOnlyTheWordsOfTheMovedChatGo() {
+        val card = start()
+        ledger.keep(Note(card.id, "", listOf(Kind.DECISION to "الميزانية 90 ألف")), "", "c2", 300, 400)
+        ledger.write(card.id, null, Kind.DECISION, "قراري")
+        ledger.follow("c2", "سكن", 500)
+        assertEquals(listOf("الميزانية 90 ألف"), ledger.visible("سكن").single().lines.map { it.text })
+        assertEquals(setOf("شراء شقة", "كم سعر المتر؟", "قراري"), ledger.visible("").single().lines.map { it.text }.toSet())
+        ledger.follow("c2", "سكن", 600)
+        assertEquals("once", 2, ledger.all().size)
+    }
+
+    /** Dot M32, M33. */
+    @Test fun anAddedLineMovesTheDateAndTheSameWordsAreWrittenOnce() {
+        val card = start()
+        Thread.sleep(3)
+        val after = ledger.keep(Note(card.id, "", listOf(Kind.GOAL to "  شراء   شقة ", Kind.DECISION to "الميزانية 90 ألف")), "", "c1", 300, 400)!!
+        assertEquals(3, after.lines.size)
+        assertTrue(after.updated > card.updated)
     }
 }

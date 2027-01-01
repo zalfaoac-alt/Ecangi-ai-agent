@@ -19,7 +19,9 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 internal class VoiceTarget(
     val current: () -> String, val dictated: DictatedWords = DictatedWords(),
     /** A whole sentence was heard, by itself: for a question that is answered by voice. */
-    val finished: (String) -> Unit = {}, val write: (String) -> Unit
+    val finished: (String) -> Unit = {},
+    /** The microphone is closed, by whoever closed it. */
+    val ended: () -> Unit = {}, val write: (String) -> Unit
 )
 
 /**
@@ -30,16 +32,22 @@ internal class VoiceTarget(
 class VoiceInput(private val context: Context) {
     private var session: DictationSession? = null
     private var release: () -> Unit = {}
+    private var overReading = false
 
     val available: Boolean get() = PhoneRecognizer.exists(context)
     val listening: Boolean get() = session?.active == true
 
-    /** [lang] is the language of the notices; the dictation language is his own choice. */
-    internal fun start(lang: String, box: VoiceTarget) {
+    /**
+     * [lang] is the language of the notices; the dictation language is his own choice. False when it may not open.
+     * He speaks now, and Eagle's own voice must not be written as his words, so a reading ends, unless the caller
+     * tells the two apart and wants to hear him [whileReading].
+     */
+    internal fun start(lang: String, box: VoiceTarget, whileReading: Boolean = false): Boolean {
         holder?.cancel()
-        VoiceOutput.stop()  // he speaks now, and Eagle's own voice must not be written as his words
+        if (!whileReading) VoiceOutput.stop()
+        overReading = whileReading
         val refusal = VoiceGate.refusal(gate())
-        if (refusal != null) { VoiceControls.fail(refusal, lang); return }
+        if (refusal != null) { VoiceControls.fail(refusal, lang); return false }
         val text = DictationText(box.current())
         box.dictated.begin(box.current())
         val tag = SpeechLanguages.pick(VoiceText.recognitionTag(VoiceSettings.language(context)), SpeechLanguages.known)
@@ -50,6 +58,7 @@ class VoiceInput(private val context: Context) {
         session = created
         release = hold()
         created.start()
+        return true
     }
 
     /** His second tap: the microphone closes now and the last words are still written. */
@@ -76,6 +85,7 @@ class VoiceInput(private val context: Context) {
             session = null
             if (holder === this@VoiceInput) holder = null
             if (problem != null) VoiceControls.fail(problem, lang)
+            box.ended()
         }
     }
 
@@ -100,7 +110,7 @@ class VoiceInput(private val context: Context) {
         val stopped: (Boolean) -> Unit = { stop -> if (stop) main.post { cancel() } }
         ScreenPolicy.addStopListener(stopped)
         // The recognizer may ask for the sound itself, so losing it is no reason to stop listening.
-        val quiet = VoiceSound.take(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) {}
+        val quiet = if (overReading) null else VoiceSound.take(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) {}
         return {
             runCatching { context.unregisterReceiver(screenOff) }
             ScreenPolicy.removeStopListener(stopped)
@@ -113,6 +123,9 @@ class VoiceInput(private val context: Context) {
         private var holder: VoiceInput? = null
         /** The way that worked last; tests forget it, so that one does not decide how the next one starts. */
         @androidx.annotation.VisibleForTesting internal var lastWay: Attempt? = null
+
+        /** The microphone is open beside a reading, whose sound the phone's recognizer may ask for. */
+        internal val besideReading: Boolean get() = holder?.overReading == true
 
         /** Closes the microphone wherever it is open: a sent message is never followed by late words. */
         fun closeAll() { holder?.cancel() }

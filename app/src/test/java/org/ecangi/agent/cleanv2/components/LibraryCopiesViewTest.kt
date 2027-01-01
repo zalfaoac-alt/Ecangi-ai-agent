@@ -34,6 +34,8 @@ class LibraryCopiesViewTest {
 
     @Test fun anEmptyLibraryProvesNothingAndAnIncompleteCopyIsNamed() {
         assertFalse("succeeded" in LibraryCopyWords.trial(0, 0))
-        assertTrue("incomplete" in LibraryCopyWords.restored(LibraryBackup.Restored(1, 2, 0, partial = true)))
+        val partial = LibraryCopyWords.restored(LibraryBackup.Restored(11, 22, 0, partial = true))
+        assertTrue("incomplete" in partial)
+        assertTrue("what came back is named before what was there: $partial", partial.indexOf("11") in 0 until partial.indexOf("22"))   // Dot M14
     }
 }

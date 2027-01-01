@@ -14,7 +14,7 @@ class StoreCatalogTest {
     private fun constant(text: String, id: String) =
         Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
     // Generic suffixes, the trash companion and the files inside the library's and the meaning folder are not store names.
-    private val ignored = setOf(".json", "_trash.json", ".pages.json", "index.json", "learnt.json")
+    private val ignored = setOf(".json", "_trash.json", ".pages.json", "index.json", "learnt.json", "write.ahead.json")
 
     private fun sourceNames(): Set<String> {
         val root = File("src/main/java")

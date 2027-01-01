@@ -110,4 +110,18 @@ class AnswerLanguageTest {
         // Nothing stated: the script he wrote in.
         assertNotNull(AnswerLanguage.correctionFor(null, "The capital is Beirut.", "ما عاصمة لبنان؟"))
     }
+
+    /** Dot M37, M38. */
+    @Test fun aDeclaredFrenchAnswerStaysFrenchAndEightWordsAreEnoughToTell() {
+        val french = "Le prix de la maison est dans les documents du notaire."
+        assertNull(AnswerLanguage.correctionFor("fr", french, "x"))
+        assertNotNull(AnswerLanguage.correctionFor("fr", "The price of the house is in the papers.", "x"))
+        assertNotNull("eight words", AnswerLanguage.correctionFor("en", "Le prix est dans les papiers du notaire", "x"))
+    }
+
+    /** Dot M40. */
+    @Test fun anAnswerDeclaredArabicAndWrittenInArabicStands() {
+        assertNull(AnswerLanguage.correctionFor("ar", "الاجتماع صار نهار الثلاثاء في الساعة العاشرة صباحاً.", "x"))
+        assertNotNull(AnswerLanguage.correctionFor("ar", "The meeting has been moved to Tuesday at ten in the morning.", "x"))
+    }
 }

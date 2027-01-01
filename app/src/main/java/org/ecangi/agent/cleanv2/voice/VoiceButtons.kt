@@ -90,6 +90,7 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
         onClick = {
             when {
                 voice.listening -> voice.stop()
+                TalkSwitch.on.value -> { TalkSwitch.off(); begin() }
                 VoiceInput.permitted(context) -> begin()
                 else -> { VoiceOutput.stop(); ask.launch(Manifest.permission.RECORD_AUDIO) }
             }
@@ -114,6 +115,7 @@ internal fun readAloudButton(messageId: String, markdown: String) {
             onLongClickLabel = VoiceText.text(VoiceText.Key.SPEED, lang),
             role = androidx.compose.ui.semantics.Role.Button,
             onClick = {
+                TalkSwitch.off()
                 VoiceInput.closeAll()
                 VoiceControls.typed()
                 if (mine) VoiceOutput.stop()

@@ -23,5 +23,6 @@ class AppDirectoryDialogTest {
     @Test fun noListIsExplainedByItsRealCause() {
         val said = listOf(AppDirectoryWords.none(true, true), AppDirectoryWords.none(false, false), AppDirectoryWords.none(false, true))
         assertEquals(3, said.toSet().size)
+        assertTrue(AppDirectoryWords.cut(40, 900).startsWith("Showing 40 of 900"))   // Dot M22
     }
 }

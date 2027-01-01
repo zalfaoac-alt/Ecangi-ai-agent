@@ -210,6 +210,7 @@ class NativeToolOrchestrator(
                 })
             if (reply.reasoningContent != null) assistant.put("reasoning_content", reply.reasoningContent)
             messages.put(assistant)
+            coroutineContext[org.ecangi.agent.iaaa.mind.LimitsReading]?.before(request, reply.toolCalls)
             val together = ReadsTogether.run(ReadsTogether.of(reply.toolCalls, seenReadCalls, policy, permits)) { executeOne(it, policy) }
             for (proposal in reply.toolCalls) {
                 val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1,

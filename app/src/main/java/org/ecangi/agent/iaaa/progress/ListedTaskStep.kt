@@ -48,7 +48,10 @@ internal object ListedTaskStep {
         val quotes = reply.cited?.validCitations?.values.orEmpty().mapNotNull { c ->
             val (quote, source) = c.quote.orEmpty() to c.sourceId.orEmpty()
             if (quote.isBlank() || source.isBlank()) null else BackgroundTaskStore.Citation(quote, quote, source)
-        }.distinct()
+        }.plus(reply.lines.orEmpty().mapNotNull { line ->   // the older list of claims, each with its own sentence
+            if (line.status != AnswerSourceFlow.Status.SUPPORTED) null
+            else line.quote?.let { quote -> line.sourceId?.let { BackgroundTaskStore.Citation(quote, quote, it) } }
+        }).distinct()
         return BackgroundTaskStore.Verified(quotes, 0, reply.message.content, reply.message.verification) to answer
     }
 

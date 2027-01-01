@@ -97,6 +97,7 @@ internal fun voiceBar(busy: Boolean) {
     val phase by VoiceControls.phase.collectAsState(Dispatchers.Main.immediate)
     val problem by VoiceControls.problem.collectAsState(Dispatchers.Main.immediate)
     val now by VoiceOutput.now.collectAsState(Dispatchers.Main.immediate)
+    val talking by TalkSwitch.on.collectAsState(Dispatchers.Main.immediate)  // its panel says all this already
     LaunchedEffect(busy) { if (busy) VoiceOutput.stop() }  // a new question: the old answer is not read on top of it
     val screen = LocalLifecycleOwner.current
     DisposableEffect(screen) {  // behind the app lock nothing private is read aloud
@@ -109,7 +110,7 @@ internal fun voiceBar(busy: Boolean) {
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         now?.let { readingLine(it) }
-        if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.labelMedium,
+        if (note.isNotBlank() && (!talking || problem != null)) Text(note, style = MaterialTheme.typography.labelMedium,
             color = if (problem == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(horizontal = 8.dp).testTag("eagle-voice-note")
                 .semantics { liveRegion = LiveRegionMode.Polite })

@@ -121,7 +121,9 @@ object VoiceOutput {
     /** Pauses other sound for the reading; a call, unplugged headphones or Eagle's Stop ends it. */
     private fun hold(context: Context): Boolean {
         val app = context.applicationContext
-        val giveBack = VoiceSound.take(app, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) { stop() } ?: return false
+        val giveBack = VoiceSound.take(app, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) {
+            if (!VoiceInput.besideReading || VoiceSound.inCall(app)) stop()
+        } ?: return false
         val unplugged = object : BroadcastReceiver() {
             override fun onReceive(receiver: Context?, intent: Intent?) = stop()
         }

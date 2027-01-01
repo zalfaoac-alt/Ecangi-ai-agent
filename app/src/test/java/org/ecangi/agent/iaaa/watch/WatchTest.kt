@@ -75,6 +75,15 @@ class WatchTest {
         assertTrue(watch.copy(until = 1000, nextAt = 1001).finished(1000))
     }
 
+    /** GPT, phase 3: a look that began in time and came back after the end is still told; then it is over. */
+    @Test fun aLookThatBeganInTimeStillCounts() {
+        val begun = watch.then(look(1000.0)).watch.copy(until = 1000, nextAt = 1000)
+        assertFalse(begun.finished(1000))
+        val late = begun.then(look(900.0), 5000)
+        assertEquals(Say.CHANGE, late.say)
+        assertTrue("no further look", late.watch.finished(5001))
+    }
+
     @Test fun everyFieldSurvivesTheStore() {
         val full = watch.copy(tellWhen = "أقل", until = 9, on = false, misses = 2, turn = 4, owed = "x").then(look(900.5)).watch
             .copy(owed = "y", told = WatchState("كلام", null, "", 3))
@@ -85,5 +94,8 @@ class WatchTest {
         var w = watch
         repeat(2100) { w = w.then(look(it.toDouble()), it + 1L).watch }
         assertEquals(listOf(0.0, 2099.0), listOf(w.history.first(), w.history.last()).map { it.value })
+        assertEquals("the count is of all that happened, not of what is kept", 2099, w.changes)
+        assertEquals(2000, w.history.size)
+        assertEquals(2099, WatchCodec.decode(WatchCodec.encode(listOf(w))).single().changes)
     }
 }

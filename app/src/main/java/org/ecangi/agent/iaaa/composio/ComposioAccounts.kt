@@ -38,8 +38,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
     private val accounts = "https://backend.composio.dev/api/v3.1/connected_accounts".toHttpUrl()
 
     /** The apps he can connect; only his search words are sent. */
-    fun directory(search: String): AppDirectory.Found {
-        val (code, body) = send(Request.Builder().url(AppDirectory.address(search)))
+    fun directory(search: String, from: String? = null): AppDirectory.Found {
+        val (code, body) = send(Request.Builder().url(AppDirectory.address(search, from)))
         if (code !in OK) throw refused(code)
         return AppDirectory.read(parsed(body)) ?: stop()
     }

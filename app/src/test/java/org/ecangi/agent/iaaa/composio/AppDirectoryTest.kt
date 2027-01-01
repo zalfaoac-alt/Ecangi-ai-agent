@@ -38,4 +38,29 @@ class AppDirectoryTest {
         assertEquals(900, read(row("a"), total = 900).total)
         assertNull(AppDirectory.read(JSONObject("""{"error":"x"}""")))
     }
+
+    @Test fun theListGoesOnToItsEnd() {
+        val first = AppDirectory.read(JSONObject("""{"items":[${row("a")},${row("b")}],"total_items":3,"next_cursor":"abc"}"""))!!
+        assertEquals("abc", AppDirectory.address("x", first.next).queryParameter("cursor"))
+        val whole = first.with(read(row("b"), row("c"), total = 3))
+        assertEquals(listOf("a", "b", "c"), whole.apps.map { it.slug })
+        assertNull("the end", whole.next)
+        assertNull(AppDirectory.address("x").queryParameter("cursor"))
+    }
+
+    /** Dot M17, M18, M20. */
+    @Test fun theMostUsedComeFirstTwoOfOneNameStayTwoAndADescriptionIsWhole() {
+        assertEquals("usage", AppDirectory.address("x").queryParameter("sort_by"))
+        val same = AppDirectory.read(JSONObject("""{"items":[{"slug":"a","name":"Mail","meta":{}},{"slug":"b","name":"Mail","meta":{}}],"total_items":2}"""))!!
+        assertEquals(listOf("a", "b"), same.apps.map { it.slug })
+        val about = "w".repeat(AppDirectory.MOST_ABOUT)
+        assertEquals(about, read(row("a", meta = "\"description\":\"$about\"")).apps.single().about)
+    }
+
+    /** Dot M16, M21. */
+    @Test fun theWholeSearchIsSentAndAnAppWithoutANameIsShownByItsSlug() {
+        val long = "w".repeat(200)
+        assertEquals(long, AppDirectory.address(" ".repeat(90) + long).queryParameter("search"))
+        assertEquals("notion", AppDirectory.read(JSONObject("""{"items":[{"slug":"notion","meta":{}}],"total_items":1}"""))!!.apps.single().name)
+    }
 }

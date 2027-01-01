@@ -81,4 +81,36 @@ class ResearchLibraryTest {
     @Test fun anIdNeverLeadsOutOfTheLibrary() {
         assertThrows(IllegalArgumentException::class.java) { library.item("../x") }
     }
+
+    /** GPT, phase 3: cut off at any of the files, the library holds one whole version: the earlier or the new one. */
+    @Test fun aWriteThatWasCutOffLeavesOneWholeVersion() {
+        val old = LibraryFixture.item("a") to listOf(LibraryFixture.page())
+        val new = LibraryFixture.item("a", at = 9, report = "Now 800.") to listOf(LibraryFixture.page("newer"))
+        library.keep(old.first, old.second)
+        val files = listOf("write.ahead.json" to LibraryCodec.pair(new.first, new.second), "a.json" to LibraryCodec.item(new.first),
+            "a.pages.json" to LibraryCodec.pages(new.second))
+        for (done in 1..files.size) {
+            val dir = tmp.newFolder()
+            ResearchLibrary(dir).keep(old.first, old.second)
+            files.take(done).forEach { (name, text) -> File(dir, name).writeText(text) }
+            val again = ResearchLibrary(dir)
+            assertEquals("after file $done", new, again.whole("a"))
+            assertEquals(9L, again.all().single().at)
+            assertFalse(File(dir, "write.ahead.json").exists())
+        }
+        val dir = tmp.newFolder()
+        ResearchLibrary(dir).keep(old.first, old.second)
+        File(dir, "write.ahead.json").writeText("{\"item\":")
+        assertEquals("a note that never became whole changes nothing", old, ResearchLibrary(dir).whole("a"))
+    }
+
+    @Test fun aNoteThatCannotBePutAwayIsReadFromTheNoteAndGoesWithItsChat() {
+        val dir = tmp.newFolder()
+        val new = LibraryFixture.item("a", chat = "c") to listOf(LibraryFixture.page())
+        File(dir, "write.ahead.json").writeText(LibraryCodec.pair(new.first, new.second))
+        File(dir, "a.json/x").mkdirs()   // nothing can be written at that place
+        assertEquals(new, ResearchLibrary(dir).whole("a"))
+        ResearchLibrary(dir).forget("c", emptySet())
+        assertFalse(File(dir, "write.ahead.json").exists())
+    }
 }

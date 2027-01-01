@@ -19,6 +19,8 @@ class ExamHarnessTest {
     private class Scripted(private val turns: List<ModelTurn>) : LLMProvider {
         val seen = mutableListOf<JSONArray>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            // The separate reading of his limits is not part of the script.
+            if ("limits HOW the assistant may work" in messages.getJSONObject(0).optString("content")) return ModelTurn("""{"limits":[]}""")
             seen += JSONArray(messages.toString())
             return turns.getOrNull(seen.size - 1) ?: throw java.io.IOException("script ended")
         }

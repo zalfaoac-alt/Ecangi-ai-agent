@@ -74,6 +74,7 @@ internal object MemoryContextComposition {
         if (ownWords) relevant.removeAll(::guess)
         fun line(f: FactStore.Fact) = KnowledgeAuthority.line(f, f.id in conflictIds, f.id in res.possible, replaced[f.id])
         val (likes, about) = core.filterNot { ownWords && guess(it) }.partition(Preferences::isOne)
+            .let { (ways, rest) -> ways.sortedBy { it.updated } to rest }
         val profile = about.map(::line)
         val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map(::line)
         val shownNotes = notes.filterNot { n -> n.substringBefore(" [note:").let { plain -> (profile + lines + likes.map(::line)).any { it.contains(plain) } } }
@@ -111,7 +112,7 @@ internal object MemoryContextComposition {
     fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList(),
               likes: List<String> = emptyList()): String = buildString {
         if (likes.isNotEmpty()) appendLine("HOW HE LIKES YOU TO WORK (give every answer and every work this form; a line marked unverified is " +
-            "only what you noticed; what he says now wins):\n" + likes.joinToString("\n") { "- $it" })
+            "only what you noticed; oldest first: where two of them cannot both hold, the later one is his wish; what he says now wins):\n" + likes.joinToString("\n") { "- $it" })
         if (profile.isNotEmpty()) appendLine("OWNER PROFILE (data from your memory; use it, do not recite it):\n" + profile.joinToString("\n") { "- $it" })
         if (facts.isNotEmpty()) appendLine("REMEMBERED FACTS that may matter here:\n" + facts.joinToString("\n") { "- $it" })
         if (notes.isNotEmpty()) appendLine("SAVED NOTES the owner asked you to remember:\n" + notes.joinToString("\n") { "- $it" })

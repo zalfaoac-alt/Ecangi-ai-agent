@@ -324,6 +324,27 @@ class VoiceAcceptanceTest : InstrumentationBase() {
         await("it listens in Arabic") { log().any { it.startsWith("listen ar-LB") } }
     }
 
+    /** The whole circle of a conversation by voice: he speaks, it is sent after a breath, he hears the answer, it listens again. */
+    @Test fun aConversationGoesRoundByVoiceAlone() {
+        useFake(FakeModelProvider.Mode.PLAIN_PROSE)
+        compose.onNodeWithTag("eagle-talk").performClick()
+        await("the panel is there") { compose.onAllNodesWithTag("eagle-talk-panel").fetchSemanticsNodes().isNotEmpty() }
+        listening()
+        tell("final", "hello Eagle")
+        await("he hears the answer") { spoken().any { "how can I help you today" in it } }
+        EmulatorEvidence.capture("voice_conversation")
+        await("it is his turn again") { VoiceOutput.now.value == null && tell("log").getBoolean("listening") }
+        assertEquals("his words were sent once, as one message", 1, compose.onAllNodesWithTag("eagle-chat-message-0").fetchSemanticsNodes().size)
+        tell("length", "20000")
+        tell("final", "and again")
+        await("the second answer is read") { VoiceOutput.now.value?.speaking == true }
+        compose.onNodeWithTag("eagle-talk-tap").performClick()
+        await("his tap silences it and it listens") { VoiceOutput.now.value == null && tell("log").getBoolean("listening") }
+        compose.onNodeWithTag("eagle-talk-end").performClick()
+        await("the microphone is closed") { compose.onAllNodesWithTag("eagle-talk-panel").fetchSemanticsNodes().isEmpty() &&
+            !tell("log").getBoolean("listening") }
+    }
+
     private fun state(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 
     private companion object {

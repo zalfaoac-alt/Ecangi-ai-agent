@@ -26,7 +26,7 @@ class MeaningModelTest {
         known.forEach { (ids, text) -> assertArrayEquals(text, ids.split(" ").map { it.toLong() }.toLongArray(), cut.encode(text)) }
         val started = System.nanoTime()
         MeaningModel(File(dir, MeaningFiles.MODEL), File(dir, MeaningFiles.PIECES)).use { model ->
-            val memory = MeaningMemory(MeaningIndex(File.createTempFile("m", ".json").apply { delete() }), { model }, later = { it() })
+            val memory = MeaningMemory(MeaningIndex(File.createTempFile("meaning", ".json").apply { delete() }), { model }, later = { it() })
             memory.index.want(kept); memory.learn()
             HybridRetriever.near = memory
             try {

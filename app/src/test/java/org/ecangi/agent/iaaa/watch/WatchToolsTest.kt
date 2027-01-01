@@ -61,4 +61,12 @@ class WatchToolsTest {
         assertFalse(proven("watch_stop", made))
         assertFalse(proven("watch_start", run("watch_start")))
     }
+
+    /** Dot M15. */
+    @Test fun theListSaysHowManyChangesThereWereAndHowManyAreKept() {
+        val id = run("watch_start", "subject" to "gold").getString("id")
+        store.update(id) { it.copy(known = WatchState("3"), history = listOf(WatchState("2"), WatchState("3")), changes = 7) }
+        val row = run("watch_list").getJSONArray("watches").getJSONObject(0)
+        assertEquals(listOf(7, 2), listOf(row.getInt("changes_in_all"), row.getInt("states_kept")))
+    }
 }

@@ -156,7 +156,7 @@ object ChatTurn {
         var found: org.ecangi.agent.iaaa.mind.CompletionJudge.Finding? = null
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         val answer = try { kotlinx.coroutines.withContext(
-            org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData(reasoningContext)) { NativeToolOrchestrator(
+            org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData(reasoningContext) + org.ecangi.agent.iaaa.mind.LimitsReading(provider)) { NativeToolOrchestrator(
             provider,
             tools,
             mapOf(
@@ -182,7 +182,7 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.deepmemory.MemorySwitch.off(context) == memoryOff &&
                 org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation == memoryGeneration &&
                 (reasonFacts.isEmpty() || !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context)) }
-        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true) }
+        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(org.ecangi.agent.cleanv2.voice.SpokenTurn.hinted(system), previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true) }
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
@@ -256,15 +256,10 @@ object ChatTurn {
         val malformed = nonEmptyResponse && !AnswerEnvelopeParser.isLegacyClaimsArray(raw)
         if (malformed && AnswerEnvelopeParser.looksLikeEnvelope(raw) &&
             parsed is AnswerEnvelopeParser.Parsed.Invalid) {
-            val recovered = recoverAnswer(raw)
-            val plain = recovered ?: raw.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
-            val safe = if (recovered == null)
-                when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
-                    "ar" -> "تعذّر استخراج الإجابة."
-                    "fr" -> "Impossible de récupérer la réponse."
-                    else -> "Unable to recover the answer."
-                } else plain
-            val display = safe.lineSequence().filterNot { it.trim().startsWith("```") }
+            // Nothing readable came: he is told so in plain words, and there is no answer to call unverified.
+            val recovered = recoverAnswer(raw) ?: return Reply(ChatMessage("assistant",
+                ChatInternalText.notShown("json_parse_failed", ToolLimitEnding.languageOf(question.ifBlank { raw })), rawReply = raw), null, null)
+            val display = recovered.lineSequence().filterNot { it.trim().startsWith("```") }
                 .joinToString("\n") { CitedAnswerVerifier.stripMarkers(it) }.trim()
             val label = when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
                 "ar" -> "غير موثّق"

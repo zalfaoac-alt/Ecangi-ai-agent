@@ -70,6 +70,9 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         else -> null
     }
 
+    /** Whether any limit of his could stand in the way of [tool]; what he ordered himself by name needs no second look. */
+    internal fun couldForbid(tool: String): Boolean = tool !in orders && (tool in WEB || tool == "think_deeply" || !harmless(tool))
+
     /** A study on the web may start only if none of his limits speaks against it. */
     fun mayStudy(): Boolean = kept.isEmpty()
 

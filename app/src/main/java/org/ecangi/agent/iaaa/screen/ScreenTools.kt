@@ -103,7 +103,8 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
             val elements = s.readScreen(permit)
             refusal(permit, service() === s, s.currentPackage)?.let { return@withContext it }
             ScreenPolicy.toJson(s.currentPackage, if (!permit.money(s.currentPackage)) elements else
-                elements.map { it.copy(text = org.ecangi.agent.iaaa.deepmemory.SecretFilter.mask(it.text)) })
+                elements.map { it.copy(text = org.ecangi.agent.iaaa.deepmemory.SecretFilter.mask(it.text)) },
+                moving = ScreenReady.moving(SystemClock.uptimeMillis(), s.lastChange))
         }
 
     private fun tool(name: String, description: String, schema: String,

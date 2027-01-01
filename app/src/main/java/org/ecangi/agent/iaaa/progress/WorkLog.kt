@@ -21,7 +21,9 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
     data class Order(val at: Long, val wish: Wish, val words: String)
     data class Said(val at: Long, val text: String)
     data class State(val events: List<Event> = emptyList(), val orders: List<Order> = emptyList(),
-                     val said: Said? = null, val closed: Boolean = false) {
+                     val said: Said? = null, val closed: Boolean = false,
+                     /** The earlier record could not be read: what it held is unknown, which is not the same as nothing. */
+                     val lost: Boolean = false) {
         val started: Long get() = events.firstOrNull()?.at ?: 0
     }
 
@@ -71,7 +73,11 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
         SecureJson.write(file, encode(state))
     }
 
-    private fun read(): State = runCatching { SecureJson.text(file)?.let(::decode) }.getOrNull() ?: State()
+    private fun read(): State {
+        var found: State? = null
+        val status = runCatching { SecureJson.readWithStatus(file) { found = decode(it) } }.getOrNull()
+        return found ?: State(lost = status != SecureJson.ReadStatus.ABSENT)
+    }
 
     companion object {
         private const val LONGEST = 2000
@@ -100,7 +106,7 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
             .put("orders", JSONArray(s.orders.map { o -> JSONObject().put("at", o.at).put("wish", o.wish.name)
                 .put("words", o.words) }))
             .put("said", s.said?.let { JSONObject().put("at", it.at).put("text", it.text) } ?: JSONObject.NULL)
-            .put("closed", s.closed).toString()
+            .put("closed", s.closed).put("lost", s.lost).toString()
 
         internal fun decode(raw: String): State {
             val o = requireNotNull(StrictJson.objectOrNull(raw))
@@ -108,7 +114,8 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
                 Kind.entries.firstOrNull { it.name == e.optString("kind") }?.let {
                     Event(e.getLong("at"), it, e.getString("key"), e.getString("text"), e.optBoolean("major")) }
             }, rows(o, "orders").map { Order(it.getLong("at"), Wish.valueOf(it.getString("wish")), it.getString("words")) },
-                o.optJSONObject("said")?.let { Said(it.getLong("at"), it.getString("text")) }, o.optBoolean("closed"))
+                o.optJSONObject("said")?.let { Said(it.getLong("at"), it.getString("text")) }, o.optBoolean("closed"),
+                o.optBoolean("lost"))
         }
 
         private fun rows(o: JSONObject, key: String) = (o.optJSONArray(key) ?: JSONArray()).let { all ->

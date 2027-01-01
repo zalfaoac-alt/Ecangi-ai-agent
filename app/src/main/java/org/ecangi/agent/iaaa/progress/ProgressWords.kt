@@ -30,7 +30,7 @@ internal object ProgressWords {
         val since = state.said?.at ?: 0
         val found = state.events.filter { it.kind == Kind.FOUND && it.text.isNotBlank() }
         val best = found.lastOrNull { it.major } ?: found.lastOrNull()
-        return listOfNotNull(head,
+        return listOfNotNull(head, unread(state),
             if (planned.isEmpty()) null else searched(state, done, planned.size),
             when {
                 best == null -> tr("لم أجد بعد ما يجيب عن سؤالك.")
@@ -43,6 +43,9 @@ internal object ProgressWords {
             state.events.lastOrNull { it.at > since && it.kind == Kind.CHANGED }?.let { tr("غيّرتُ الاتجاه كما طلبت: %s", short(it.text)) },
             doing(state), remaining(state, now)).joinToString("\n")
     }
+
+    private fun unread(state: WorkLog.State): String? =
+        if (state.lost) tr("تعذّرت قراءة سجل ما سبق من هذا العمل، فهذه الأرقام لما بعده فقط.") else null
 
     /** One line for the lasting notice. */
     fun line(state: WorkLog.State): String {

@@ -17,6 +17,32 @@ import org.ecangi.agent.iaaa.deepmemory.TextIndex
 internal class ResearchLibrary(private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
     /** Keeps or renews one research. True only when it is really on the phone's storage. */
     fun keep(item: LibraryItem, pages: List<LibraryPage>): Boolean = synchronized(LOCK) {
+        settle()
+        // Written ahead as one: if the phone goes off in between, the three files below are brought to one version later.
+        SecureJson.write(ahead, LibraryCodec.pair(item, pages))
+        put(item, pages)
+        check(away(ahead)) { "the note of a finished write is still here" }
+        true
+    }
+
+    private val ahead get() = File(dir, AHEAD)
+
+    /** A write that was cut off is finished before anything is read; one that never became whole leaves the earlier version. */
+    private fun settle(): Pair<LibraryItem, List<LibraryPage>>? {
+        if (!ahead.exists()) return null
+        val (item, pages) = (try { read(ahead)?.let(LibraryCodec::pair) } catch (e: SecureJson.Damaged) {
+            if (DeviceKey.onPhone && DeviceKey.get() == null) throw e
+            null
+        } catch (_: org.json.JSONException) { null }) ?: run { away(ahead); return null }
+        // No room even now: this research is read from the note until there is some.
+        if (runCatching { put(item, pages) }.isFailure) return item to pages
+        away(ahead)
+        return null
+    }
+
+    private inline fun <T> held(work: (Pair<LibraryItem, List<LibraryPage>>?) -> T): T = synchronized(LOCK) { work(settle()) }
+
+    private fun put(item: LibraryItem, pages: List<LibraryPage>) {
         val known = index()
         val earlier = known.firstOrNull { it.id == item.id }
         val body = LibraryCodec.item(item)
@@ -25,20 +51,19 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
         if (pages.isEmpty()) check(away(pagesFile(item.id))) { "old pages are still here" } else SecureJson.write(pagesFile(item.id), texts)
         save(known.filterNot { it.id == item.id } + row(item, body.length, if (pages.isEmpty()) 0 else texts.length)
             .copy(usedAt = earlier?.usedAt ?: 0, uses = earlier?.uses ?: 0, part = earlier?.part ?: 0))
-        true
     }
 
     /** Newest first; what lies in the trash only on request. */
-    fun all(trash: Boolean = false): List<LibraryRow> = synchronized(LOCK) { index() }
+    fun all(trash: Boolean = false): List<LibraryRow> = held { index() }
         .filter { (it.trashedAt > 0) == trash }.sortedByDescending { it.at }
 
-    fun item(id: String): LibraryItem? = synchronized(LOCK) { read(file(id))?.let(LibraryCodec::item) }
+    fun item(id: String): LibraryItem? = held { late -> late?.first?.takeIf { it.id == id } ?: read(file(id))?.let(LibraryCodec::item) }
 
     fun pages(id: String): List<LibraryPage> =
-        synchronized(LOCK) { read(pagesFile(id))?.let(LibraryCodec::pages).orEmpty() }
+        held { late -> late?.takeIf { it.first.id == id }?.second ?: read(pagesFile(id))?.let(LibraryCodec::pages).orEmpty() }
 
     /** One research with its pages as they stand at one moment: never the new report beside the old pages. */
-    fun whole(id: String): Pair<LibraryItem, List<LibraryPage>>? = synchronized(LOCK) { item(id)?.let { it to pages(id) } }
+    fun whole(id: String): Pair<LibraryItem, List<LibraryPage>>? = held { item(id)?.let { it to pages(id) } }
 
     /** What he asked before that bears on [query], best first. */
     fun find(query: String, most: Int, project: String? = null): List<LibraryRow> =
@@ -56,13 +81,13 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     fun part(ids: Set<String>, part: Int) = change(ids) { it.copy(part = part) }
 
     /** Only the page texts go; the report and its quotes stay, so the knowledge stays. */
-    fun dropPages(ids: Set<String>) = synchronized(LOCK) {
+    fun dropPages(ids: Set<String>) = held {
         val gone = ids.filter { away(pagesFile(it)) }.toSet()
         change(gone) { it.copy(pageChars = 0) }
     }
 
     /** For good, and only what already lies in the trash. */
-    fun erase(ids: Set<String>): Int = synchronized(LOCK) {
+    fun erase(ids: Set<String>): Int = held {
         val rows = index()
         val gone = rows.filter { it.id in ids && it.trashedAt > 0 }
             .filter { row -> listOf(pagesFile(row.id), file(row.id)).all(::away) }
@@ -72,19 +97,20 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     }
 
     /** What was made out of a deleted chat goes with it, wherever it lies. */
-    fun forget(chat: String, tasks: Set<String>): Unit = synchronized(LOCK) {
+    fun forget(chat: String, tasks: Set<String>): Unit = held { late ->
+        if (late != null && (late.first.id in tasks || chat.isNotEmpty() && late.first.chat == chat)) check(away(ahead)) { "a deleted research is still noted" }
         val gone = index().filter { it.id in tasks || (chat.isNotEmpty() && it.chat == chat) }.mapTo(HashSet()) { it.id }
         if (gone.isEmpty()) return
         trash(gone)
         check(erase(gone) == gone.size) { "a research of a deleted chat is still here" }
     }
 
-    fun empty(): Boolean = synchronized(LOCK) { index().isEmpty() }
+    fun empty(): Boolean = held { index().isEmpty() }
 
     /** What the library takes on the phone. */
     fun bytes(): Long = dir.listFiles().orEmpty().sumOf { it.length() }
 
-    private fun change(ids: Set<String>, edit: (LibraryRow) -> LibraryRow) = synchronized(LOCK) {
+    private fun change(ids: Set<String>, edit: (LibraryRow) -> LibraryRow) = held {
         val rows = index()
         if (rows.any { it.id in ids }) save(rows.map { if (it.id in ids) edit(it) else it })
     }
@@ -125,6 +151,7 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     companion object {
         const val FOLDER = "research-library"
         private const val INDEX = "index.json"
+        private const val AHEAD = "write.ahead.json"
         private const val WORDS = 1500
         private val LOCK = Any()
         private val ID = Regex("[A-Za-z0-9-]{1,64}")

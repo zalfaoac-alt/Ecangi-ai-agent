@@ -10,6 +10,9 @@ internal object ScreenReady {
     const val LONGEST_MS = 8_000L
     private const val STEP_MS = 50L
 
+    /** The screen was still changing at the moment it was read, so what was read may be half a picture. */
+    fun moving(now: Long, lastChange: Long): Boolean = lastChange > 0 && now - lastChange < QUIET_MS
+
     /** [lastChange] and [now] share one clock. True when the screen rested, false when the longest wait ended. */
     suspend fun await(first: Long, now: () -> Long, lastChange: () -> Long, pause: suspend (Long) -> Unit): Boolean {
         val start = now()

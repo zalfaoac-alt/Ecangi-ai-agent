@@ -56,6 +56,11 @@ internal object LibraryCodec {
     fun pages(all: JSONArray): List<LibraryPage> =
         each(all) { LibraryPage(it.getString("sourceId"), it.getString("url"), it.getString("text"), it.getLong("at")) }
 
+    fun pair(item: LibraryItem, pages: List<LibraryPage>): String =
+        JSONObject().put("item", json(item)).put("pages", pagesJson(pages)).toString()
+
+    fun pair(raw: String): Pair<LibraryItem, List<LibraryPage>> = JSONObject(raw).let { item(it.getJSONObject("item")) to pages(it.getJSONArray("pages")) }
+
     fun rows(rows: List<LibraryRow>): String = JSONArray(rows.map { r ->
         JSONObject().put("id", r.id).put("at", r.at).put("question", r.question).put("words", r.words)
             .put("complete", r.complete).put("project", r.project).put("chat", r.chat).put("personal", r.personal).put("chars", r.chars).put("pageChars", r.pageChars)

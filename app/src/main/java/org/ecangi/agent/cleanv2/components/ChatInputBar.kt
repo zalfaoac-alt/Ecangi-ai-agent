@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.cleanv2.voice.VoiceControls
 import org.ecangi.agent.cleanv2.voice.VoiceInput
+import org.ecangi.agent.cleanv2.voice.talkButton
 import org.ecangi.agent.cleanv2.voice.voiceBar
 import org.ecangi.agent.cleanv2.voice.voiceMicButton
 
@@ -91,7 +92,8 @@ fun ChatInputBar(
                     )
                 ) { Icon(Icons.Default.Stop, contentDescription = tr("إيقاف الرد")) }
             } else {
-                if (input.isNotBlank() || attachments.isNotEmpty()) PressIconButton(
+                if (input.isBlank() && attachments.isEmpty()) talkButton(Modifier.padding(bottom = 4.dp))
+                else PressIconButton(
                     onClick = { VoiceInput.closeAll(); onSend() },
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp).why(WhyNot.answering(busy)),

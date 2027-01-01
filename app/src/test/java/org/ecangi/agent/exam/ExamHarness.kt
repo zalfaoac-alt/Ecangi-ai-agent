@@ -161,7 +161,7 @@ class ExamHarness(
             val (outcome, detail) = try {
                 // Mirrors ChatTurn: the owner's own words of this turn are in the context (lessons record them).
                 val response = withTimeout(turnTimeoutMs) {
-                    kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text)) {
+                    kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text) + limitsReading(provider)) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
@@ -212,6 +212,11 @@ class ExamHarness(
     /** Core tools added after the version the exam compares with: taken by name, so the same exam runs on both. */
     private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool", "org.ecangi.agent.iaaa.scam.LinkTool").mapNotNull {
         runCatching { Class.forName(it).getDeclaredConstructor().newInstance() as NativeTool }.getOrNull() }
+
+    /** The second reading of his limits, in the versions that have it. */
+    private fun limitsReading(provider: LLMProvider): kotlin.coroutines.CoroutineContext = runCatching {
+        Class.forName("org.ecangi.agent.iaaa.mind.LimitsReading").getDeclaredConstructor(LLMProvider::class.java).newInstance(provider)
+            as kotlin.coroutines.CoroutineContext }.getOrDefault(kotlin.coroutines.EmptyCoroutineContext)
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
                              log: MutableList<JSONObject>, question: String): NativeToolOrchestrator {

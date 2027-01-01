@@ -162,8 +162,9 @@ object DeepMemory {
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 val topics = try {
                     val live = sessions.filterNot { it.trashed }.mapTo(HashSet()) { it.id }
-                    TopicContext.block(question, ThreadLedger.of(context).visible(chatProject).map { it.within(live) },
-                        kotlin.coroutines.coroutineContext[ChatProject]?.chat.orEmpty())
+                    val chat = kotlin.coroutines.coroutineContext[ChatProject]?.chat.orEmpty()
+                    val cards = ThreadLedger.of(context).apply { if (chatProject != null) follow(chat, chatProject) }
+                    TopicContext.block(question, cards.visible(chatProject).map { it.within(live) }, chat)
                 } catch (_: Exception) { unreadable += "topic cards"; null }
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
                 var reasonFacts = emptyList<String>()
@@ -225,8 +226,9 @@ object DeepMemory {
                 if (ScreenPolicy.stopped.get()) return@withLock
                 // Chats are backed up below even when the turn's learning permit was revoked.
                 if (memoryPermit.holds()) rememberWords(app, question)
-                val cloud = memoryPermit.holds() && cloudExtraction(app) && TextIndex.tokens(question).size >= 3
-                if (cloud) runCatching { extract(app, question, reply, previous) }
+                val cloud = memoryPermit.holds() && cloudExtraction(app) && question.any(Char::isLetterOrDigit)
+                // All of a long message, and a short one too: "no, Tuesday" can be the correction that matters.
+                if (cloud) FactExtractor.parts(question).forEach { part -> runCatching { extract(app, part, reply, previous) } }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 if (memoryPermit.holds()) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
                     ConversationIdentity.match(ChatProject.reminded(ChatHistoryManager.loadSessions(app), project), previous, RECENT)

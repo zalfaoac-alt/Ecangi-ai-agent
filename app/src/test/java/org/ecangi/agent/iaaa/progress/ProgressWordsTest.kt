@@ -69,4 +69,14 @@ class ProgressWordsTest {
         val one = state(*closed, Event(at(3), Kind.FOUND, "g2", "شركتان"), said = 0)
         assertTrue("ما يفيد في 1 منها" in ProgressWords.line(one))
     }
+
+    /** Dot M03, M07. */
+    @Test fun theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp() {
+        val two = state(Event(at(1), Kind.FOUND, "g1", "older", major = true), Event(at(2), Kind.FOUND, "g2", "newer", major = true),
+            Event(at(3), Kind.FOUND, "g3", "small"), said = 0)
+        val text = ProgressWords.message("x", two, at(4))
+        assertTrue(text, "newer" in text && "older" !in text && "small" !in text)
+        assertEquals(ProgressWords.minutes(2 * minute), ProgressWords.minutes(minute + minute / 2))
+        assertEquals(ProgressWords.minutes(minute), ProgressWords.minutes(minute + minute / 2 - 1))
+    }
 }

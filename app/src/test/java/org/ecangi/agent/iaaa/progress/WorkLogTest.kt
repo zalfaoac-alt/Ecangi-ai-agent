@@ -72,4 +72,16 @@ class WorkLogTest {
         assertTrue(log().order(WorkLog.Wish.CHANGE, words))
         assertEquals(words, log().state().orders.single().words)
     }
+
+    /** GPT, phase 3: what cannot be read is unknown, never "nothing was done". */
+    @Test fun aRecordThatCannotBeReadIsNotShownAsNothingDone() {
+        val file = File(folder.root, "a")
+        file.writeText("{broken")
+        val log = log()
+        assertTrue(log.state().lost)
+        log.note(WorkLog.Kind.PLANNED, "first")
+        assertTrue("also after the next start", log().state().lost)
+        assertTrue("could not be read" in ProgressWords.message("x", log.state().copy(said = WorkLog.Said(1, "s")), 200))
+        assertFalse(log("new").state().lost)
+    }
 }

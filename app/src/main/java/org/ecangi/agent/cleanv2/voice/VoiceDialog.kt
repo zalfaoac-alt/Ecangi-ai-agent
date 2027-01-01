@@ -117,6 +117,7 @@ private fun dictationChoices(context: Context) {
     var language by remember { mutableStateOf(VoiceSettings.chosenLanguage(context)) }
     var known by remember { mutableStateOf(SpeechLanguages.known) }
     var keep by remember { mutableStateOf(VoiceSettings.keepsDrafts(context)) }
+    var over by remember { mutableStateOf(VoiceSettings.overSpeaker(context)) }
     LaunchedEffect(Unit) { SpeechLanguages.ask(context) { known = it } }
     title(tr("لغة الإملاء"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,6 +130,16 @@ private fun dictationChoices(context: Context) {
     }
     VoiceDialog.unknown(language ?: AppLanguage.current(context), known)
         ?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced()) }
+    title(tr("الحديث المتواصل"))
+    Row(Modifier.fillMaxWidth().testTag("voice-over-speaker").toggleable(over, role = Role.Switch) {
+        over = it
+        VoiceSettings.setOverSpeaker(context, it)
+    }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Text(tr("قاطع Eagle بصوتك ولو كان يتكلّم من مكبّر الهاتف"), Modifier.weight(1f))
+        Switch(checked = over, onCheckedChange = null)
+    }
+    Text(tr("مع سماعة الأذن تستطيع مقاطعته بصوتك دائماً. ومن مكبّر الهاتف قد يسمع نفسه أحياناً. اللمسة تقاطعه في كل حال."),
+        style = MaterialTheme.typography.bodySmall)
     title(tr("خصوصية الإملاء"))
     Row(Modifier.fillMaxWidth().testTag("voice-keep").toggleable(keep, role = Role.Switch) {
         keep = it
@@ -137,7 +148,7 @@ private fun dictationChoices(context: Context) {
         Text(tr("احفظ ما أمليته قبل إرساله"), Modifier.weight(1f))
         Switch(checked = keep, onCheckedChange = null)
     }
-    Text(tr("لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة."),
+    Text(tr("لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة. وفي الحديث المتواصل يبقى يعمل دوراً بعد دور حتى تنهيه."),
         style = MaterialTheme.typography.bodySmall)
 }
 

@@ -38,6 +38,8 @@ import org.ecangi.agent.iaaa.governance.StrictLocal
 
 /** What the directory says instead of a list, and about one app. */
 internal object AppDirectoryWords {
+    fun cut(shown: Int, total: Int): String = tr("يظهر %s من %s. اطلب المزيد، أو اكتب اسماً لتضييق القائمة.", shown, total)
+
     fun none(strict: Boolean, key: Boolean): String = when {
         strict -> tr("الوضع المحلي الصارم مشغّل، فلا يسأل Eagle أي خدمة خارجية.")
         !key -> tr("أضف مفتاح Composio من «مفاتيح الخدمات» أولاً، ثم اختر التطبيقات هنا.")
@@ -93,6 +95,15 @@ internal fun appDirectory(live: List<ComposioAccounts.Row>?, onClose: () -> Unit
                             scope.launch { try { said = renew(context, app.slug) } finally { busy = false } }
                         }
                     }
+                    found?.takeIf { it.next != null }?.let { shown -> item {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)).testTag("app-directory-more"), onClick = {
+                            busy = true
+                            scope.launch { try {
+                                val (list, words) = ask(context, search, shown)
+                                if (found === shown) { if (list != null) found = list; said = words }
+                            } finally { busy = false } }
+                        }) { Text(tr("أظهر المزيد")) }
+                    } }
                 }
             }
         })
@@ -118,14 +129,14 @@ private fun appRow(context: Context, app: AppDirectory.App, live: List<ComposioA
 }
 
 /** The list and the words beside it; a failure is said as one, never as "no such app". */
-private suspend fun ask(context: Context, search: String): Pair<AppDirectory.Found?, String> = offMain {
+private suspend fun ask(context: Context, search: String, before: AppDirectory.Found? = null): Pair<AppDirectory.Found?, String> = offMain {
     if (StrictLocal.on()) return@offMain null to AppDirectoryWords.none(strict = true, key = true)
     try {
-        val found = ComposioKey(context).directory(search)
+        val found = ComposioKey(context).directory(search, before?.next)?.let { before?.with(it) ?: it }
         found to when {
             found == null -> AppDirectoryWords.none(strict = false, key = false)
             found.apps.isEmpty() -> AppDirectoryWords.none(strict = false, key = true)
-            found.total > found.apps.size -> tr("يظهر %s من %s. اكتب اسماً لتضييق القائمة.", found.apps.size, found.total)
+            found.total > found.apps.size -> AppDirectoryWords.cut(found.apps.size, found.total)
             else -> ""
         }
     } catch (_: ComposioFailure) {

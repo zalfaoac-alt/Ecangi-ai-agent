@@ -1727,7 +1727,7 @@ Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permi
 الوصل يجري عبر حسابك في Composio. وقد يطلب التطبيق نفسه اشتراكاً؛ سعره في صفحته الرسمية.	Linking goes through your Composio account. The app itself may ask for a subscription; its price is on its official page.	La liaison passe par votre compte Composio. L’application peut demander un abonnement ; son prix est sur sa page officielle.
 صِل	Connect	Connecter
 الصفحة الرسمية	Official page	Page officielle
-يظهر %s من %s. اكتب اسماً لتضييق القائمة.	Showing %s of %s. Type a name to narrow the list.	%s sur %s affichées. Écrivez un nom pour réduire la liste.
+يظهر %s من %s. اطلب المزيد، أو اكتب اسماً لتضييق القائمة.	Showing %s of %s. Ask for more, or type a name to narrow the list.	%s sur %s affichées. Demandez la suite, ou écrivez un nom pour réduire la liste.
 تعذّر فتح الدليل الآن. تحقق من الإنترنت ومن مفتاح Composio.	The directory could not be opened now. Check the internet and the Composio key.	Impossible d’ouvrir le répertoire. Vérifiez Internet et la clé Composio.
 الحفظ بالمعنى: بعد الجواب يقرأ العقل نفسه رسالتك ويدوّن ما يهم	Save by meaning: after the answer, the same model reads your message and notes what matters	Mémoriser par le sens : après la réponse, le même modèle lit votre message et note l'essentiel
 ما ثبت	Established	Établi
@@ -1821,3 +1821,23 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 نزّله على بيانات الهاتف أيضاً	Use mobile data as well	Utiliser aussi les données mobiles
 أوقفه وأزل النموذج	Turn it off and remove the model	Désactiver et supprimer le modèle
 طلب تنزيل نموذج الذاكرة مرة واحدة	One request to download the memory model	Une demande de téléchargement du modèle de mémoire
+أسمعك، تكلّم.	I am listening, speak.	Je vous écoute, parlez.
+أتكلّم الآن.	I am speaking now.	Je parle maintenant.
+أنتظر إذنك: نعم أو لا.	I am waiting for your permission: yes or no.	J'attends votre accord : oui ou non.
+الحديث متوقف، والميكروفون مغلق.	The conversation is paused and the microphone is closed.	La conversation est en pause et le micro est fermé.
+أرسل الآن	Send now	Envoyer maintenant
+أغلق الميكروفون	Close the microphone	Fermer le micro
+أوقف العمل وتكلّم	Stop the work and speak	Arrêter le travail et parler
+قاطع وتكلّم	Interrupt and speak	Interrompre et parler
+تابع الحديث	Go on talking	Reprendre la conversation
+لم يصل جواب. أعد سؤالك.	No answer came. Ask again.	Aucune réponse n'est arrivée. Reposez votre question.
+أعمل على طلبك.	I am working on it.	J'y travaille.
+ما زلت أعمل على طلبك منذ %s دقائق.	I have been working on it for %s minutes.	J'y travaille depuis %s minutes.
+تحدّث مع Eagle بالصوت	Talk with Eagle	Parler avec Eagle
+أنهِ الحديث	End the conversation	Terminer la conversation
+الحديث المتواصل	Conversation by voice	Conversation vocale
+قاطع Eagle بصوتك ولو كان يتكلّم من مكبّر الهاتف	Interrupt Eagle with your voice even when it speaks through the loudspeaker	Interrompre Eagle avec la voix même quand il parle par le haut-parleur
+مع سماعة الأذن تستطيع مقاطعته بصوتك دائماً. ومن مكبّر الهاتف قد يسمع نفسه أحياناً. اللمسة تقاطعه في كل حال.	With headphones you can always interrupt it with your voice. Through the loudspeaker it may sometimes hear itself. A tap interrupts it in every case.	Avec des écouteurs, vous pouvez toujours l'interrompre avec la voix. Par le haut-parleur, il peut parfois s'entendre lui-même. Un toucher l'interrompt dans tous les cas.
+لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة. وفي الحديث المتواصل يبقى يعمل دوراً بعد دور حتى تنهيه.	Your voice is never stored. The microphone opens only with your tap, and closes when you tap again or leave the screen. In a conversation by voice it goes on turn after turn until you end it.	Votre voix n'est jamais enregistrée. Le micro s'ouvre seulement quand vous le touchez, et se ferme quand vous touchez de nouveau ou quittez l'écran. Dans une conversation vocale, il continue tour après tour jusqu'à ce que vous y mettiez fin.
+أظهر المزيد	Show more	Afficher plus
+تعذّرت قراءة سجل ما سبق من هذا العمل، فهذه الأرقام لما بعده فقط.	The earlier record of this work could not be read, so these figures cover only what came after.	Le journal précédent de ce travail est illisible : ces chiffres ne couvrent que la suite.

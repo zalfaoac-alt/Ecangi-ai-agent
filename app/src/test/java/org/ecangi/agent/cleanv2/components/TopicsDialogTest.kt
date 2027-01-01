@@ -12,4 +12,12 @@ class TopicsDialogTest {
         assertTrue(topicSource(line.copy(chat = ""), emptyMap()).startsWith("Written here"))
         assertEquals(Kind.entries.size, Kind.entries.map(::topicKind).toSet().size)
     }
+
+    /** Dot M34. */
+    @Test fun theDateIsThatOfTheLatestEdit() {
+        val day = 86_400_000L
+        val line = Line("l", Kind.DECISION, "x", "", 40 * day, 2 * day)
+        assertEquals(topicSource(line.copy(message = 40 * day), emptyMap()), topicSource(line, emptyMap()))
+        assertNotEquals(topicSource(line.copy(at = 2 * day, message = 2 * day), emptyMap()), topicSource(line, emptyMap()))
+    }
 }

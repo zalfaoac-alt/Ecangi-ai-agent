@@ -20,7 +20,11 @@ class ThreadLedger(private val file: File) {
                     val at: Long = 0, val his: Boolean = false, val done: Boolean = false, val was: List<String> = emptyList())
 
     data class Card(val id: String, val title: String, val project: String, val updated: Long, val lines: List<Line>,
-                    /** When each chat last touched this topic. */ val chats: Map<String, Long> = emptyMap()) {
+                    /** When each chat last touched this topic. */ val chats: Map<String, Long> = emptyMap(),
+                    /** The lines he deleted himself, by id alone: an older copy does not bring them back. */
+                    val dropped: Set<String> = emptySet(),
+                    /** He deleted the whole card; only its id is kept, for the same reason. */
+                    val gone: Boolean = false) {
         /** The same card without what came from a chat that is not in [live] (deleted, or in the trash). */
         fun within(live: Set<String>): Card = copy(lines = lines.filter { it.chat.isEmpty() || it.chat in live },
             chats = chats.filterKeys { it in live })
@@ -33,7 +37,9 @@ class ThreadLedger(private val file: File) {
     private val lock = org.ecangi.agent.iaaa.StorageRecovery.lockOf(file)
 
     /** Throws when the cards cannot be read: they are never shown as empty by mistake. */
-    fun all(): List<Card> = synchronized(lock) {
+    fun all(): List<Card> = stored().filterNot { it.gone }
+
+    private fun stored(): List<Card> = synchronized(lock) {
         var out = emptyList<Card>()
         SecureJson.read(file) { out = decode(JSONArray(it)) }
         out
@@ -41,11 +47,12 @@ class ThreadLedger(private val file: File) {
 
     private fun write(cards: List<Card>) = SecureJson.write(file, encode(cards).toString())
 
-    private fun edit(id: String, now: Long, change: (Card) -> Card): Boolean = synchronized(lock) {
-        val cards = all()
-        if (cards.none { it.id == id }) return false
-        write(cards.map { if (it.id == id) change(it).copy(updated = now) else it })
-        true
+    /** [change] gives null when what he touched is no longer there: then nothing is written, and it is not called saved. */
+    private fun edit(id: String, now: Long, change: (Card) -> Card?): Boolean = synchronized(lock) {
+        val cards = stored()
+        val old = cards.firstOrNull { it.id == id && !it.gone } ?: return false
+        val new = change(old)
+        if (new == null) false else { write(cards.map { if (it.id == id) new.copy(updated = now) else it }); true }
     }
 
     /** The cards a chat may see: those of its own project, or those outside projects. null = every card. */
@@ -53,8 +60,8 @@ class ThreadLedger(private val file: File) {
 
     /** Keeps one note of the mind. Returns the card, or null when there was nothing to keep. */
     fun keep(note: Note, project: String, chat: String, message: Long, now: Long = System.currentTimeMillis()): Card? = synchronized(lock) {
-        val cards = all()
-        val old = cards.firstOrNull { it.id == note.topic && it.project == project }
+        val cards = stored()
+        val old = cards.firstOrNull { it.id == note.topic && it.project == project && !it.gone }
         val title = clean(note.title)
         val new = note.add.mapNotNull { (kind, text) -> clean(text).takeIf { it.isNotEmpty() }?.let { kind to it } }
         if (old == null && (title.isEmpty() || new.isEmpty())) return null
@@ -86,27 +93,53 @@ class ThreadLedger(private val file: File) {
         if (words.isEmpty()) return false
         return edit(card, now) { c ->
             if (line == null) c.copy(lines = c.lines + Line(UUID.randomUUID().toString(), kind, words, at = now, his = true))
-            else c.copy(lines = c.lines.map { if (it.id != line) it else
-                it.copy(text = words, was = it.was + it.text, his = true, at = now) })
+            else c.line(line) { it.copy(text = words, was = it.was + it.text, his = true, at = now) }
         }
     }
 
     fun settle(card: String, line: String, done: Boolean, now: Long = System.currentTimeMillis()): Boolean =
-        edit(card, now) { c -> c.copy(lines = c.lines.map { if (it.id == line) it.copy(done = done) else it }) }
+        edit(card, now) { c -> c.line(line) { it.copy(done = done) } }
 
     fun drop(card: String, line: String, now: Long = System.currentTimeMillis()): Boolean =
-        edit(card, now) { c -> c.copy(lines = c.lines.filterNot { it.id == line }) }
+        edit(card, now) { c ->
+            if (c.lines.none { it.id == line }) null else c.copy(lines = c.lines.filterNot { it.id == line }, dropped = c.dropped + line) }
+
+    private fun Card.line(id: String, change: (Line) -> Line): Card? =
+        if (lines.none { it.id == id }) null else copy(lines = lines.map { if (it.id == id) change(it) else it })
 
     fun delete(card: String): Boolean = synchronized(lock) {
-        val cards = all()
-        cards.any { it.id == card }.also { if (it) write(cards.filterNot { c -> c.id == card }) }
+        val cards = stored()
+        cards.any { it.id == card && !it.gone }.also { found ->
+            if (found) write(cards.map { if (it.id == card) Card(card, "", "", it.updated, emptyList(), gone = true) else it })
+        }
+    }
+
+    /**
+     * He put [chat] in another project: what was said in it goes with it. A card that only this chat touched moves
+     * whole, with its history; of a card shared with other chats only the lines of this chat go, into a card of their own.
+     */
+    fun follow(chat: String, project: String, now: Long = System.currentTimeMillis()) = synchronized(lock) {
+        if (chat.isEmpty()) return@synchronized
+        val cards = stored()
+        val moved = cards.flatMap { c ->
+            when {
+                c.gone || c.project == project || chat !in c.chats -> listOf(c)
+                c.chats.size == 1 -> listOf(c.copy(project = project))
+                else -> {
+                    val (its, others) = c.lines.partition { it.chat == chat }
+                    listOfNotNull(c.copy(lines = others, chats = c.chats - chat), Card(UUID.randomUUID().toString(), c.title, project, now,
+                        its, mapOf(chat to c.chats.getValue(chat))).takeIf { its.isNotEmpty() })
+                }
+            }
+        }
+        if (moved != cards) write(moved)
     }
 
     /** Only what came from a chat in [live] stays, with what he wrote here himself; a card left without lines goes. */
     private fun only(keep: (String) -> Boolean) = synchronized(lock) {
-        val cards = all()
+        val cards = stored()
         val left = cards.map { c -> c.copy(lines = c.lines.filter { it.chat.isEmpty() || keep(it.chat) }, chats = c.chats.filterKeys(keep)) }
-            .filter { it.lines.isNotEmpty() }
+            .filter { it.gone || it.lines.isNotEmpty() }
         if (left != cards) write(left)
     }
 
@@ -114,14 +147,14 @@ class ThreadLedger(private val file: File) {
     fun forget(chat: String) = only { it != chat }
     fun sweep(live: Set<String>) = only { it in live }
 
-    /** A restore adds the cards and the lines this phone lacks, and changes nothing that is here. */
+    /** A restore adds the cards and the lines this phone lacks, never one he deleted here, and changes nothing that is here. */
     fun mergeFrom(other: List<Card>): Int = synchronized(lock) {
-        val mine = all()
+        val mine = stored()
         val byId = mine.associateBy { it.id }
         var added = 0
         val merged = mine.map { c ->
-            val seen = c.lines.mapTo(HashSet()) { it.id }
-            val more = other.filter { it.id == c.id }.flatMap { it.lines }.filter { seen.add(it.id) }
+            val seen = c.lines.mapTo(HashSet()) { it.id }.apply { addAll(c.dropped) }
+            val more = if (c.gone) emptyList() else other.filter { it.id == c.id }.flatMap { it.lines }.filter { seen.add(it.id) }
             added += more.size
             if (more.isEmpty()) c else c.copy(lines = c.lines + more)
         } + other.filter { it.id !in byId }.onEach { added += it.lines.size }
@@ -143,6 +176,7 @@ class ThreadLedger(private val file: File) {
         fun encode(cards: List<Card>): JSONArray = JSONArray().apply { cards.forEach { c ->
             put(JSONObject().put("id", c.id).put("title", c.title).put("project", c.project).put("updated", c.updated)
                 .put("chats", JSONObject().apply { c.chats.forEach { (k, v) -> put(k, v) } })
+                .apply { if (c.gone) put("gone", true); if (c.dropped.isNotEmpty()) put("dropped", JSONArray(c.dropped)) }
                 .put("lines", JSONArray().apply { c.lines.forEach { l ->
                     put(JSONObject().put("id", l.id).put("kind", l.kind.name).put("text", l.text).put("chat", l.chat)
                         .put("message", l.message).put("at", l.at).put("his", l.his).put("done", l.done).put("was", JSONArray(l.was)))
@@ -161,7 +195,8 @@ class ThreadLedger(private val file: File) {
                     Line(l.getString("id"), Kind.valueOf(l.getString("kind")), clean(l.getString("text")), l.optString("chat"),
                         l.optLong("message"), l.optLong("at"), l.optBoolean("his"), l.optBoolean("done"),
                         (0 until was.length()).map { clean(was.getString(it)) })
-                }, chats.keys().asSequence().associateWith { chats.getLong(it) })
+                }, chats.keys().asSequence().associateWith { chats.getLong(it) },
+                c.optJSONArray("dropped")?.let { d -> (0 until d.length()).mapTo(LinkedHashSet()) { d.getString(it) } }.orEmpty(), c.optBoolean("gone"))
         }.also { all -> require(all.distinctBy { it.id }.size == all.size) { "the same topic twice" } }
     }
 }
