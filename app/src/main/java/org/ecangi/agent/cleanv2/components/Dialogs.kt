@@ -16,6 +16,7 @@ import org.ecangi.agent.R
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.cleanv2.voice.spokenAnswer
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.SourceLedger
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,6 @@ fun ToolApprovalDialog(
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val connector = request.connector
     var account by remember(request.id) { mutableStateOf(connector?.accounts?.singleOrNull()?.first) }
-    var typed by remember(request.id) { mutableStateOf("") }
     var allowAlways by remember(request.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val specialLabels = if (request.tool == "overnight_add")
@@ -43,6 +43,9 @@ fun ToolApprovalDialog(
         else whatsAppApprovalResources(request.tool, secure)
     val titleText = specialLabels?.first?.let(context::getString) ?: approvalTitleIn(request.tool, arabic)
     val bodyText = specialLabels?.second?.let(context::getString) ?: approvalBodyIn(request.tool, arabic)
+    fun approve() {
+        if (connector == null) onDecision(request.id, true) else account?.let { connector.submit(it, allowAlways) }
+    }
     fun label(id: Int, usual: String) = if (specialLabels != null) context.getString(id) else usual
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
@@ -63,21 +66,18 @@ fun ToolApprovalDialog(
                         Text(accountName(label, id))
                     }
                 }
-                if (connector?.strict == true)
-                    OutlinedTextField(typed, { typed = it }, singleLine = true,
-                        label = { Text(tr("اكتب CONFIRM للتأكيد")) })
+                if (connector?.strict == true) Text(tr("لا رجعة عن هذا بعد التنفيذ."), color = EaglePalette.Amber)
                 if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it },
                         modifier = Modifier.named(tr("اسمح دائمًا بهذه الأداة لهذا الحساب")))
                     Text(tr("اسمح دائمًا بهذه الأداة لهذا الحساب"))
                 }
+                spokenAnswer(request.id, ready = connector == null || account != null) { yes -> if (yes) approve() else onDecision(request.id, false) }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (connector == null) onDecision(request.id, true)
-                else account?.let { connector.submit(it, typed, allowAlways) }
-            }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")), modifier = Modifier.why(WhyNot.first((connector != null && account == null) to tr("اختر الحساب أولاً."), (connector?.strict == true && typed != "CONFIRM") to tr("اكتب CONFIRM أولاً."))),
+            Button(onClick = ::approve, enabled = connector == null || account != null,
+                modifier = Modifier.why(tr("اختر الحساب أولاً.").takeIf { connector != null && account == null }),
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
                     contentColor = EaglePalette.Abyss)) { Text(label(R.string.wa_approve, tr("نفّذ"))) }
         },

@@ -98,12 +98,12 @@ class OwnerProtocolTest {
         assertEquals(listOf("dial"), auth.asked)
     }
 
-    @Test fun moneyIsSwitchedOffEntirely() = runBlocking {
+    @Test fun moneyMovesOnlyWithHisOwnYes() = runBlocking {
         val auth = Recording()
         val answer = run("ادفع الفاتورة", listOf(call("payment", args = JSONObject().put("amount", 10))),
             mapOf("payment" to ToolPermission.READ_ONLY), auth)
-        assertEquals("FINANCIAL_ACTIONS_DISABLED", answer.toolResults.single().output)
-        assertFalse(answer.toolResults.single().success)
+        assertEquals("asked about that exact payment", listOf("payment"), auth.asked)
+        assertEquals(1, answer.toolResults.size)
     }
 
     @Test fun preparingAWhatsAppMessageIsAllowedWhateverTheVerb() {

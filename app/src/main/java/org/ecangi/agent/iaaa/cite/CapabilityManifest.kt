@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.cite
 /** Built from what is really registered and enabled, so the agent never invents abilities — or denies real ones. */
 object CapabilityManifest {
     /** Abilities Eagle has nothing for at all. Every new module batch must update this list and its test. */
-    val NOT_YET_AVAILABLE = listOf("reading text messages (SMS)", "making payments or purchases")
+    val NOT_YET_AVAILABLE = listOf("reading text messages (SMS)")
 
     /** Abilities that depend on a tool being offered in this conversation. */
     private val DEPENDENT = listOf("read_notifications" to "reading notifications",

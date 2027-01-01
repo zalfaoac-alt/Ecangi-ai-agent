@@ -20,28 +20,28 @@ class ComposioGateTest {
             ComposioGate.tier(meta("[]", """{"supported":false}"""), setOf("documents")))
     }
 
-    @Test fun nothingThatChangesAMoneyAppCanRunEvenWithApproval() {
+    @Test fun everyChangeInAMoneyAppNeedsHisYesEachTime() {
         for (category in listOf("payments", "payment-processing", "banking", "crypto", "shopping-checkout", "ecommerce",
             "billing", "invoicing", "accounting", "finance")) {
             for (tags in listOf("""["createHint"]""", """["updateHint"]""", "[]",
                 """["readOnlyHint","destructiveHint"]"""))
-                assertEquals("$category $tags", ComposioGate.Tier.HUMAN_ONLY,
+                assertEquals("$category $tags", ComposioGate.Tier.MONEY,
                     ComposioGate.tier(meta(tags, """{"supported":false}"""), setOf(category)))
             // A catalog entry that calls a payment "read" does not open it.
-            assertEquals(ComposioGate.Tier.HUMAN_ONLY, ComposioGate.tier(
+            assertEquals(ComposioGate.Tier.MONEY, ComposioGate.tier(
                 meta("""["readOnlyHint"]""", "null").put("slug", "STRIPE_CREATE_PAYMENT_INTENT"), setOf(category)))
             assertEquals(ComposioGate.Tier.STRICT, ComposioGate.tier(
                 meta("""["readOnlyHint"]""", "null").put("slug", "STRIPE_LIST_PAYMENTS"), setOf(category)))
         }
     }
 
-    @Test fun aPaymentInsideAnyOtherAppIsRefusedToo() {
+    @Test fun aPaymentInsideAnyOtherAppIsAskedAsMoneyToo() {
         for (catalog in listOf(ComposioGate.Tier.CONFIRM, ComposioGate.Tier.STRICT))
             for (slug in listOf("TRAVEL_PAY_BOOKING", "CRM_CREATE_CHECKOUT", "CHAT_REFUND_ORDER", "GAME_BUY_ITEM"))
-                assertEquals(slug, ComposioGate.Tier.HUMAN_ONLY, ComposioGate.effectiveTier("other", slug, catalog))
+                assertEquals(slug, ComposioGate.Tier.MONEY, ComposioGate.effectiveTier("other", slug, catalog))
         assertEquals("looking at payments stays possible, with his approval each time", ComposioGate.Tier.STRICT,
             ComposioGate.effectiveTier("stripe", "STRIPE_LIST_PAYMENTS", ComposioGate.Tier.STRICT))
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY,
+        assertEquals(ComposioGate.Tier.MONEY,
             ComposioGate.effectiveTier("other", "OTHER_GET_AND_PAY_INVOICE", ComposioGate.Tier.STRICT))
         assertEquals(ComposioGate.Tier.CONFIRM,
             ComposioGate.effectiveTier("notion", "NOTION_CREATE_PAGE", ComposioGate.Tier.CONFIRM))
@@ -59,7 +59,7 @@ class ComposioGateTest {
                 setOf("documents")))
         assertEquals(ComposioGate.Tier.STRICT,
             ComposioGate.tier(meta("""["createHint"]""", "null"), setOf("documents")))
-        assertFalse(ComposioGate.Tier.STRICT.canRemember)
+        assertFalse(ComposioGate.Tier.STRICT.canRemember || ComposioGate.Tier.MONEY.canRemember)
     }
 
     @Test fun gmailSendReplyAndOtherMutationsCannotUseReadOrRememberedApproval() {
@@ -73,14 +73,14 @@ class ComposioGateTest {
         for (slug in listOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG, GmailReadSummary.THREAD_SLUG))
             assertEquals(ComposioGate.Tier.READ_ONLY, ComposioGate.effectiveTier("gmail", slug,
                 ComposioGate.Tier.READ_ONLY))
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY, ComposioGate.effectiveTier("gmail", "GMAIL_SEND_EMAIL",
-            ComposioGate.Tier.HUMAN_ONLY))
+        assertEquals(ComposioGate.Tier.MONEY, ComposioGate.effectiveTier("gmail", "GMAIL_SEND_EMAIL",
+            ComposioGate.Tier.MONEY))
     }
 
-    @Test fun githubConnectorRemainsReadOnly() {
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY,
+    @Test fun everyChangeInGithubNeedsHisYes() {
+        assertEquals(ComposioGate.Tier.STRICT,
             ComposioGate.effectiveTier("github", "GITHUB_CREATE_ISSUE", ComposioGate.Tier.CONFIRM))
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY,
+        assertEquals(ComposioGate.Tier.STRICT,
             ComposioGate.effectiveTier("github", "GITHUB_CREATE_ISSUE", ComposioGate.Tier.STRICT))
         assertEquals(ComposioGate.Tier.READ_ONLY,
             ComposioGate.effectiveTier("github", "GITHUB_GET_ISSUE", ComposioGate.Tier.READ_ONLY))

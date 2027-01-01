@@ -48,7 +48,7 @@ internal object ComposioMoney {
         val pays = fields.any { it in instruments }
         val changesMoneyApp = moneyApp == true && (!read || acts(tool.optString("slug")))
         return when {
-            changesMoneyApp || (pays && (!read || moneyApp == null)) -> ComposioGate.Tier.HUMAN_ONLY
+            changesMoneyApp || (pays && (!read || moneyApp == null)) -> ComposioGate.Tier.MONEY
             pays || fields.count { it in prices } > 1 -> ComposioGate.Tier.STRICT
             // Called a read but its name does something, or it hands something over: he is asked each time.
             read && doesFirst(tool.optString("slug")) || "TRANSFER" in words(tool.optString("slug")) ->

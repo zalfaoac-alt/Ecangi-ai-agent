@@ -9,7 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComposioExecutionToolTest {
-    @Test fun strictApprovalRequiresExactSelectedAccountAndTypedConfirmation() = runBlocking {
+    @Test fun strictApprovalRequiresOneOfTheAccountsShownAndIsNeverRemembered() = runBlocking {
         val approvals = SessionToolApproval()
         val answer = async {
             approvals.confirmConnector("Example", "May incur a charge.", listOf("coup_a" to "A", "coup_b" to "B"),
@@ -19,12 +19,11 @@ class ComposioExecutionToolTest {
         val card = checkNotNull(pending.connector)
         assertFalse(card.allowRemember)
         approvals.decide(pending.id, true)
-        card.submit("coup_b", "yes", false)
-        card.submit("coup_b", "CONFIRM", true)
-        card.submit("coup_x", "CONFIRM", false)
+        card.submit("coup_b", true)
+        card.submit("coup_x", false)
         kotlinx.coroutines.yield()
         assertFalse(answer.isCompleted)
-        card.submit("coup_b", "CONFIRM", false)
+        card.submit("coup_b", false)
         assertEquals("coup_b", answer.await()?.account)
         assertNull(approvals.pending.value)
     }
@@ -41,10 +40,10 @@ class ComposioExecutionToolTest {
         assertNull(first.await())
         val second = ask()
         val card = approvals.pending.filterNotNull().first()
-        oldCard.connector?.submit("coup_a", "", true)
+        oldCard.connector?.submit("coup_a", true)
         kotlinx.coroutines.yield()
         assertFalse(second.isCompleted)
-        card.connector?.submit("coup_a", "", true)
+        card.connector?.submit("coup_a", true)
         assertTrue(second.await()?.remember == true)
     }
 }

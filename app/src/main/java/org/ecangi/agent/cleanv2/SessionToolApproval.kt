@@ -28,11 +28,12 @@ data class PendingToolApproval(val id: String, val tool: String, val target: Str
 data class ConnectorSelection(val account: String, val remember: Boolean)
 data class ConnectorReview(
     val accounts: List<Pair<String, String>>, val strict: Boolean, val allowRemember: Boolean,
-    val submit: (account: String, typedConfirmation: String, remember: Boolean) -> Unit
+    val submit: (account: String, remember: Boolean) -> Unit
 )
 
 /**
- * Approval is bound to a single pending tool call and cannot be inferred from chat text.
+ * Approval is bound to a single pending tool call and cannot be inferred from chat text. He gives it on the card, by
+ * touch or by voice; nothing has to be typed (his rule of 1 Jan 2027).
  * The dialog always shows exactly what will happen: the whole text to save, the memory entries to
  * delete (looked up before asking), or the full URL to open.
  */
@@ -142,10 +143,10 @@ open class SessionToolApproval(
         if (preview.length > PREVIEW_LIMIT || accounts.isEmpty() ||
             accounts.map { it.first }.distinct().size != accounts.size) return null
         val id = UUID.randomUUID().toString()
-        val input = ConnectorReview(accounts, strict, allowRemember && !strict) { account, typed, remember ->
+        val input = ConnectorReview(accounts, strict, allowRemember && !strict) { account, remember ->
             val active = waiting.get()
             if (active?.id == id && active.connectorOnly && accounts.any { it.first == account } &&
-                (!strict || typed == "CONFIRM") && (!remember || (allowRemember && !strict)))
+                (!remember || (allowRemember && !strict)))
                 active.decision.complete(Decision(true, ConnectorSelection(account, remember)))
         }
         return withTimeoutOrNull(60_000) {

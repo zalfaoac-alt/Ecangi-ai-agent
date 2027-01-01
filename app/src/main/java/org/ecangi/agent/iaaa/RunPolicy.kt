@@ -76,7 +76,7 @@ class RunPolicy(prompt: String) {
         unattended: Boolean = false): String? = when {
         lookup(name, arguments, unattended) != null -> lookup(name, arguments, unattended)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
-            org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(name)
+            org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name,
                 outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended)) ASK else null

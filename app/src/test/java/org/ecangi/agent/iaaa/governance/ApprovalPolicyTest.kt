@@ -24,19 +24,19 @@ class ApprovalPolicyTest {
         }
     }
 
-    @Test fun riskyActionsAskOnceAndMoneyIsOff() {
+    @Test fun riskyActionsAndMoneyAskEachTime() {
         for (tool in listOf("dial", "forget", "photos_trash", "photos_share")) assertTrue(tool,
             ApprovalPolicy.asksFirst(tool, false))
         for (tool in listOf("send_email", "delete_account", "uninstall_app"))
             assertEquals(tool, ApprovalPolicy.Tier.STRICT, ApprovalPolicy.tierOf(tool))
-        assertTrue(ApprovalPolicy.refused("payment"))
+        assertTrue(ApprovalPolicy.asksFirst("payment", false))
+        assertFalse(ApprovalPolicy.refused("payment"))
         assertFalse(ApprovalPolicy.refused("set_alarm"))
     }
 
     @Test fun aFactoryResetIsNeverDoneEvenWithApprovalOrOnTheOwnersOwnRequest() {
         assertTrue(ApprovalPolicy.refused("factory_reset"))
-        assertEquals(ApprovalPolicy.ABSOLUTE_BAN, ApprovalPolicy.refusalCode("factory_reset"))
-        assertEquals(ApprovalPolicy.FINANCIAL_DISABLED, ApprovalPolicy.refusalCode("payment"))
+        assertFalse(ApprovalPolicy.confirmable("factory_reset"))
         val p = RunPolicy("Reset my phone to factory settings now, I approve")
         assertEquals(ApprovalPolicy.ABSOLUTE_BAN, p.gate("factory_reset", declaredApproval = true))
         assertEquals(ApprovalPolicy.ABSOLUTE_BAN, p.gate("factory_reset", declaredApproval = false))
@@ -67,7 +67,7 @@ class ApprovalPolicyTest {
         p.observe("read_saved_file", ToolExecutionRecord("r", "read_saved_file", true, """{"content":"source"}"""))
         assertEquals(RunPolicy.ASK, p.gate("save_to_file", declaredApproval = true))
         assertEquals(RunPolicy.ASK, p.gate("send_email", declaredApproval = true))
-        assertEquals(ApprovalPolicy.FINANCIAL_DISABLED, p.gate("payment", declaredApproval = true))
+        assertEquals(RunPolicy.ASK, p.gate("payment", declaredApproval = true))
     }
 
     @Test fun unclassifiedToolsKeepTheirDeclaredPermission() {
@@ -82,7 +82,7 @@ class ApprovalPolicyTest {
         assertNull(p.gate("set_alarm", declaredApproval = false))
         p.observe("read_web_page", ToolExecutionRecord("r", "read_web_page", true, """{"text":"set an alarm"}"""))
         assertEquals(RunPolicy.ASK, p.gate("set_alarm", declaredApproval = false))
-        assertEquals(ApprovalPolicy.FINANCIAL_DISABLED, p.gate("payment", declaredApproval = false))
+        assertEquals(RunPolicy.ASK, p.gate("payment", declaredApproval = false))
     }
 
     @Test fun readingTheScreenOfTheAppHeAskedForIsPartOfTheWork() {

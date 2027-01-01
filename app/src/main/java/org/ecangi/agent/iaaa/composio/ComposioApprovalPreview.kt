@@ -11,6 +11,9 @@ internal object ComposioApprovalPreview {
         val arabic = language == "ar"
         fun localized(ar: String, en: String) = if (arabic) ar else latin(ar, en)
         val notice = when {
+            review.tier == ComposioGate.Tier.MONEY -> localized(
+                "💰 هذا يخص مالك: قد يدفع أو يحوّل أو يبيع أو يطلب باسمك. لا يتم إلا إذا وافقت عليه الآن، ولهذه المرة فقط.",
+                "💰 This touches your money: it may pay, transfer, sell or order in your name. It happens only if you approve it now, this once.")
             review.showsChargeWarning -> localized("قد يترتب رسوم.", "This action may incur a charge.")
             review.tier == ComposioGate.Tier.READ_ONLY ->
                 localized("يتطلب موافقتك لاختيار الحساب الذي سيُقرأ منه.", "Confirm which account may be read.")

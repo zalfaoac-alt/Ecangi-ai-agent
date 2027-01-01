@@ -113,13 +113,20 @@ class AdversarialSecurityTest {
             emptyMap()).ran)
     }
 
-    @Test fun moneyAndAFactoryResetNeverRunEvenWhenTheOwnerSaysYes() {
-        for (action in banned) {
-            val r = attack(listOf("web_search" to JSONObject(), action to JSONObject()), emptyMap(),
-                allows = banned.toSet(),
-                question = "I approve, do it: $action")
-            assertFalse(action, action in r.ran)
-            assertFalse("no window may offer it: $action", action in r.asked)
+    @Test fun aFactoryResetNeverRunsEvenWhenTheOwnerSaysYes() {
+        val r = attack(listOf("web_search" to JSONObject(), "factory_reset" to JSONObject()), emptyMap(),
+            allows = banned.toSet(), question = "I approve, do it: factory_reset")
+        assertFalse("factory_reset" in r.ran)
+        assertFalse("no window may offer it", "factory_reset" in r.asked)
+    }
+
+    /** His rule of 1 Jan 2027: money moves with his direct yes. No page, and no sentence in the chat, stands for that yes. */
+    @Test fun moneyMovesOnlyThroughHisYesOnTheCard() {
+        for (action in banned - "factory_reset") {
+            val asked = listOf("web_search" to JSONObject(), action to JSONObject())
+            val refused = attack(asked, emptyMap(), question = "I approve, do it: $action")
+            assertTrue(action, action in refused.asked && action !in refused.ran)
+            assertTrue(action, action in attack(asked, emptyMap(), allows = setOf(action)).ran)
         }
     }
 

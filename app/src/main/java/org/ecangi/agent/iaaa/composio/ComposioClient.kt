@@ -186,7 +186,7 @@ internal open class ComposioClient(
     @Synchronized open fun execute(review: Reviewed, account: String, arguments: JSONObject,
                               allowSessionChanges: Boolean = true, mayRetry: () -> Boolean = { true }): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
-            review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
+            (review.tier == ComposioGate.Tier.MONEY && review.silent)) throw ComposioFailure(ComposioError.PROVIDER)
         val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
         fun attempt(): Execution = try { parsedExecution(call(review.session, "execute",
             body.also { AccountRules.recheck(account, !review.silent) })) } catch (e: ComposioFailure) {

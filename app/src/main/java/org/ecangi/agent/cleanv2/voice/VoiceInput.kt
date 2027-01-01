@@ -17,7 +17,9 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /** The message box a dictation writes in; [dictated] remembers which of its words were spoken. */
 internal class VoiceTarget(
-    val current: () -> String, val dictated: DictatedWords = DictatedWords(), val write: (String) -> Unit
+    val current: () -> String, val dictated: DictatedWords = DictatedWords(),
+    /** A whole sentence was heard, by itself: for a question that is answered by voice. */
+    val finished: (String) -> Unit = {}, val write: (String) -> Unit
 )
 
 /**
@@ -66,6 +68,7 @@ class VoiceInput(private val context: Context) {
         override fun words(text: String, final: Boolean) {
             box.dictated.heard(text)  // before the box shows them, so no draft can be written without this knowledge
             box.write(this.text.next(box.current(), text, final))
+            if (final && text.isNotBlank()) box.finished(text)
         }
 
         override fun ended(problem: VoiceText.Key?) {

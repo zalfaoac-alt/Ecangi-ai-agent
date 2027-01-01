@@ -58,7 +58,7 @@ class ComposioDispatchProofTest {
                 val turn = ComposioRun(approval).also { it.foundText(found) }
                 val answers = launch { approval.pending.filterNotNull().collect { card ->
                     cards += card.preview
-                    if (yes) card.connector!!.submit("coup_fixture", "", false) else approval.decide(card.id, false)
+                    if (yes) card.connector!!.submit("coup_fixture", false) else approval.decide(card.id, false)
                 } }
                 val tool = ComposioExecutionTool({ client }, Files.createTempDirectory("proof").toFile(), { "en" },
                     stopped = { false })

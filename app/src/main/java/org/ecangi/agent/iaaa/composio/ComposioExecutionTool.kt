@@ -97,8 +97,9 @@ internal class ComposioExecutionTool(
             val unboundCursor = args.has("page_token") && promise?.account == null
             if (promise != null && (!promise.isReadAllowed(review) || unboundCursor))
                 return refused("GMAIL_SCAN_READ_NOT_ALLOWED")
-            if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
-            val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
+            if (review.tier == ComposioGate.Tier.MONEY && org.ecangi.agent.iaaa.mcp.McpFinancial.privateInput(args))
+                return refused("PRIVATE_INPUT_BLOCKED") // his card and account numbers never leave the phone
+            val strict = ComposioGate.asksEachTime(review.tier) // Gmail writes are forced STRICT by catalog review.
             if (attaching && (review.toolkit != "gmail" || !strict)) return refused("ATTACHMENT_REVIEW_UNSAFE")
             if (source != null) {
                 if (!review.attachmentFields.containsAll(setOf("attachment", "thread_id", "recipient_email",

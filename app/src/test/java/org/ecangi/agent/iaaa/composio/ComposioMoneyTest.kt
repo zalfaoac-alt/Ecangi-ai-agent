@@ -19,17 +19,17 @@ class ComposioMoneyTest {
 
     @Test fun aPaymentHiddenBehindAnInnocentNameAndCategoryIsRefusedByWhatItAsksFor() {
         for (field in listOf("card_number", "iban", "paymentMethodId", "bank_account", "wallet_address"))
-            assertEquals(field, Tier.HUMAN_ONLY, tier(tool("TRAVEL_FINISH", """["createHint"]""", field), "travel"))
+            assertEquals(field, Tier.MONEY, tier(tool("TRAVEL_FINISH", """["createHint"]""", field), "travel"))
         val nested = JSONObject("""{"slug":"TRAVEL_FINISH","tags":["createHint"],"input_parameters":{"properties":
             {"booking":{"type":"object","properties":{"payment":{"properties":{"card_token":{}}}}}}}}""")
-        assertEquals(Tier.HUMAN_ONLY, tier(nested, "travel"))
-        assertEquals(Tier.HUMAN_ONLY, tier(tool("X_CHECK", """["readOnlyHint"]""", "iban"), null))
+        assertEquals(Tier.MONEY, tier(nested, "travel"))
+        assertEquals(Tier.MONEY, tier(tool("X_CHECK", """["readOnlyHint"]""", "iban"), null))
     }
 
     @Test fun aPaymentWronglyTaggedAsAReadIsRefused() {
-        assertEquals(Tier.HUMAN_ONLY, tier(tool("TRAVEL_PAY_BOOKING", """["readOnlyHint"]"""), "travel"))
-        assertEquals(Tier.HUMAN_ONLY, tier(tool("FOOD_PLACE_ORDER", """["readOnlyHint"]"""), "food"))
-        assertEquals(Tier.HUMAN_ONLY, tier(tool("APP_TRANSFER_FUNDS", """["updateHint"]"""), "productivity"))
+        assertEquals(Tier.MONEY, tier(tool("TRAVEL_PAY_BOOKING", """["readOnlyHint"]"""), "travel"))
+        assertEquals(Tier.MONEY, tier(tool("FOOD_PLACE_ORDER", """["readOnlyHint"]"""), "food"))
+        assertEquals(Tier.MONEY, tier(tool("APP_TRANSFER_FUNDS", """["updateHint"]"""), "productivity"))
     }
 
     @Test fun pricesAskEveryTimeAndOrdinaryToolsKeepTheirTier() {
@@ -50,7 +50,7 @@ class ComposioMoneyTest {
             "X_SUBSCRIBE_PLAN", "X_RENT_NUMBER", "X_VOID_INVOICE"))
             assertEquals(slug, Tier.STRICT, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
         for (slug in listOf("COINBASE_TRADE_ASSET", "X_TIP_CREATOR", "X_TOPUP_BALANCE"))
-            assertEquals(slug, Tier.HUMAN_ONLY, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
+            assertEquals(slug, Tier.MONEY, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
         for (slug in listOf("LIBRARY_GET_BOOK", "CRM_LIST_DEALS"))
             assertEquals(slug, Tier.READ_ONLY, tier(tool(slug, """["readOnlyHint"]"""), "productivity"))
     }

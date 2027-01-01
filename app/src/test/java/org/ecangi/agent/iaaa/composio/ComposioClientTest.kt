@@ -189,7 +189,7 @@ class ComposioClientTest {
             assertTrue(card.preview.contains("id: r3"))
             assertEquals(4, f.calls.size)
             assertFalse(card.connector!!.allowRemember)
-            card.connector.submit("coup_b", "CONFIRM", false)
+            card.connector.submit("coup_b", false)
             val receipt = JSONObject(first.await())
             assertTrue(receipt.getBoolean("success"))
             assertEquals("coup_b", f.body(8).getString("account"))
@@ -236,7 +236,7 @@ class ComposioClientTest {
             }
         }
 
-    @Test fun aWriteInAPaymentAppIsRefusedWithoutEvenAskingTheOwner() = kotlinx.coroutines.runBlocking {
+    @Test fun aPaymentWaitsForHisYesOnACardThatSpeaksOfHisMoney() = kotlinx.coroutines.runBlocking {
         val root = java.nio.file.Files.createTempDirectory("composio-payment").toFile()
         try {
             val f = Fake()
@@ -254,12 +254,14 @@ class ComposioClientTest {
                     "proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
             val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Pay this", "")
-            val answer = kotlinx.coroutines.withContext(ComposioRun(approvals) + owner) {
-                ComposioExecutionTool({ c }, root, stopped = { false }).execute(
-                    JSONObject().put("tool_slug", "MAIL_SEND").put("arguments", JSONObject().put("amount", "5")))
-            }
-            assertEquals("OWNER_MUST_COMPLETE", JSONObject(answer).getJSONObject("error").getString("code"))
-            assertNull(approvals.pending.value)
+            val tool = ComposioExecutionTool({ c }, root, stopped = { false })
+            fun order(args: JSONObject) = JSONObject().put("tool_slug", "MAIL_SEND").put("arguments", args)
+            val answer = async(ComposioRun(approvals) + owner) { tool.execute(order(JSONObject().put("amount", "5"))) }
+            val card = approvals.pending.filterNotNull().first()
+            assertTrue(card.preview, card.preview.contains("This touches your money") && card.preview.contains("amount: 5"))
+            assertTrue(card.connector!!.strict && !card.connector.allowRemember)
+            approvals.decide(card.id, false)
+            assertEquals("DENIED_OR_TIMED_OUT", JSONObject(answer.await()).getJSONObject("error").getString("code"))
             assertEquals("reviewed only, never dispatched", 4, f.calls.size)
         } finally { root.deleteRecursively() }
     }

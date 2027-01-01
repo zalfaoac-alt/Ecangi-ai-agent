@@ -171,7 +171,6 @@
 نتيجة متحقّق منها	Checked result	Résultat vérifié
 مخرجات الأداة، لا تثبت اكتمال الخطوة	Tool output; it does not prove the step is complete	Sortie de l’outil ; ne prouve pas que l’étape est terminée
 آخر حدث: %s	Latest event: %s	Dernier événement : %s
-اكتب CONFIRM للتأكيد	Type CONFIRM to confirm	Saisissez CONFIRM pour confirmer
 اسمح دائمًا بهذه الأداة لهذا الحساب	Always allow this tool for this account	Toujours autoriser cet outil pour ce compte
 نفّذ	Approve	Approuver
 لا، وأوقف الطلب	No, and stop the request	Non, et arrêter la demande
@@ -1016,7 +1015,6 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 هذه أول نسخة.	This is the first version.	C’est la première version.
 هذه آخر نسخة.	This is the last version.	C’est la dernière version.
 اختر الحساب أولاً.	Choose the account first.	Choisissez d’abord le compte.
-اكتب CONFIRM أولاً.	Type CONFIRM first.	Tapez d’abord CONFIRM.
 هذه أول صفحة.	This is the first page.	C’est la première page.
 هذه آخر صفحة.	This is the last page.	C’est la dernière page.
 اكتب السؤال أولاً.	Write the question first.	Écrivez d’abord la question.
@@ -1703,3 +1701,7 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 كل التغيّرات (%s)	All changes (%s)	Tous les changements (%s)
 اكتب ما تريد أولاً	Write what you want first	Écrivez d'abord ce que vous voulez
 يرتّب فهمه لطلبك…	Understanding your request…	Comprend votre demande…
+لا رجعة عن هذا بعد التنفيذ.	This cannot be undone once it is done.	Ceci est irréversible une fois fait.
+أسمعك: قل نعم أو لا	Listening: say yes or no	Je vous écoute : dites oui ou non
+أجب بصوتك: نعم أو لا	Answer by voice: yes or no	Répondez à voix haute : oui ou non
+سمعت: «%s». لم أفهمها نعم أو لا، فلم يحدث شيء.	I heard: “%s”. It was neither yes nor no, so nothing happened.	J’ai entendu : « %s ». Ce n’était ni oui ni non, donc rien n’a été fait.

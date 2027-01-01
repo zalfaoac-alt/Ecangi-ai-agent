@@ -18,7 +18,8 @@ class DotTlsWitnessTest {
 
     @Test fun explicitGithubReadOnlyPolicyCannotTrustIncorrectCatalogTag() {
         val catalog = ComposioGate.tier(mislabeled, setOf("developer-tools"))
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY, ComposioGate.effectiveTier("github", "GITHUB_CREATE_ISSUE", catalog))
+        // Since 1 Jan 2027 his yes opens it; the witness still holds: a wrong tag never makes it a free read.
+        assertEquals(ComposioGate.Tier.STRICT, ComposioGate.effectiveTier("github", "GITHUB_CREATE_ISSUE", catalog))
     }
 
     @Test fun mailboxMutationCannotReuseMailboxReadGrantWhenMetadataIsWrong() {

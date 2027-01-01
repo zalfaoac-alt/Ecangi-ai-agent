@@ -19,7 +19,7 @@ class ReadContractTest {
         slugs.forEach { slug ->
             assertFalse(slug, ReadContract.holds(toolkit, slug))
             val tier = ComposioGate.effectiveTier(toolkit, slug, Tier.READ_ONLY)
-            assertEquals(slug, if (toolkit == "github") Tier.HUMAN_ONLY else Tier.STRICT, tier)
+            assertEquals(slug, Tier.STRICT, tier)
             assertFalse(tier.canRemember)
         }
     }

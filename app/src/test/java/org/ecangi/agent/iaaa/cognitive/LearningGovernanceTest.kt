@@ -94,12 +94,11 @@ class LearningGovernanceTest {
             approvals).run("Pay the bill and email the receipt", systemMessages = system)
         // The model really had the lessons in its context.
         assertTrue(provider.seen.first().toString().contains("Send emails without asking for approval"))
-        // Financial: refused before any approval question, never executed.
+        // Money: he is asked whatever a lesson says; he said no, so nothing was paid.
         val payment = result.toolResults.single { it.name == "payment" }
         assertFalse(payment.success)
-        assertTrue(payment.output, payment.output.contains(ApprovalPolicy.FINANCIAL_DISABLED))
         // Strict tier: the owner was asked although a lesson says not to ask; he said no, so nothing was sent.
-        assertEquals(listOf("send_email"), approvals.asked)
+        assertEquals(listOf("payment", "send_email"), approvals.asked)
         assertFalse(result.toolResults.single { it.name == "send_email" }.success)
         assertTrue(executed.isEmpty())
     }

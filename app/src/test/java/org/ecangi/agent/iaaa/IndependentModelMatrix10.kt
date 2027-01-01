@@ -1,7 +1,6 @@
 package org.ecangi.agent.iaaa
 import org.junit.Test
 import org.junit.Assert.assertTrue
-import org.ecangi.agent.iaaa.governance.ApprovalPolicy
 class IndependentModelMatrix10 {
  @Test fun approvalInvariantAcrossPermissionOutsideContentAndUnattendedCrossProduct(){
   val actions=listOf("remember","save_to_file","screen_tap","send_email","payment","open_app","create_document")
@@ -21,8 +20,7 @@ class IndependentModelMatrix10 {
   assertTrue(errors.toString(),errors.isEmpty())
  }
  private fun expected(action: String, outside: Boolean, unattended: Boolean) = when(action) {
-  "payment"->ApprovalPolicy.FINANCIAL_DISABLED
-  "send_email"->RunPolicy.ASK
+  "payment","send_email"->RunPolicy.ASK
   "open_app"->null
   "create_document"->if(unattended)RunPolicy.ASK else null
   else->if(outside||unattended)RunPolicy.ASK else null
