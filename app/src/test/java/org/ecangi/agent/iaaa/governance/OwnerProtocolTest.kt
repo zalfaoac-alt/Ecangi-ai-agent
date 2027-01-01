@@ -135,21 +135,22 @@ class OwnerProtocolTest {
         assertEquals("DENIED_BY_OWNER", pending.await())
     }
 
-    // Audit CLAUDE-AUD-01: in a scheduled run nobody watches, so lasting actions ask and are refused there.
-    @Test fun aScheduledRunCannotSaveOrRememberSilently() = runBlocking {
+    // His rule of 1 Jan 2027: what stays inside the phone runs in his absence; what leaves it, costs or deletes waits for him.
+    @Test fun aScheduledRunDoesWhatStaysInsideAndAsksForTheRest() = runBlocking {
         val auth = Recording()
         kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
             run("كل يوم احفظ ملخص الطقس", listOf(
                 call("save_to_file", "f", JSONObject().put("filename", "w.txt").put("content", "x")),
-                call("remember", "m", JSONObject().put("key", "k").put("value", "v"))),
-                mapOf("save_to_file" to ToolPermission.APPROVAL_REQUIRED,
+                call("remember", "m", JSONObject().put("key", "k").put("value", "v")),
+                call("forget", "d", JSONObject().put("id", "x"))),
+                mapOf("forget" to ToolPermission.APPROVAL_REQUIRED, "save_to_file" to ToolPermission.APPROVAL_REQUIRED,
                 "remember" to ToolPermission.APPROVAL_REQUIRED), auth)
         }
-        assertEquals(listOf("save_to_file", "remember"), auth.asked)
+        assertEquals(listOf("forget"), auth.asked)
         val denied = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
-            run("كل يوم احفظ ملخص الطقس", listOf(call("remember",
-                args = JSONObject().put("key", "k").put("value", "v"))),
-                mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), org.ecangi.agent.iaaa.DenyAllAuthorizations())
+            run("كل يوم احفظ ملخص الطقس", listOf(call("forget",
+                args = JSONObject().put("id", "x"))),
+                mapOf("forget" to ToolPermission.APPROVAL_REQUIRED), org.ecangi.agent.iaaa.DenyAllAuthorizations())
         }
         assertFalse(denied.toolResults.single().success)
     }

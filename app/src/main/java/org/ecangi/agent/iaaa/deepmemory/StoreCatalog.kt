@@ -37,6 +37,7 @@ object StoreCatalog {
         Entry("incidents.json", Class.EXCLUDED, "diagnostics tied to this phone's builds; misleading elsewhere"),
         Entry("tool-failures.json", Class.EXCLUDED, "sanitized tool-failure history tied to this phone and its builds"),
         Entry("services.json", Class.EXCLUDED, "when each service last answered this phone; stale on another"),
+        Entry("waiting_actions.json", Class.EXCLUDED, "acts prepared in his absence; never carried out from another phone"),
         Entry("actions.json", Class.EXCLUDED, "record of what was done from this phone; stays with it"),
         Entry("pace.json", Class.EXCLUDED, "speed, battery and network counts of this phone; meaningless on another"),
         Entry("agent_modules.json", Class.EXCLUDED, "enabling a module grants tools; the owner re-confirms on a new phone"),

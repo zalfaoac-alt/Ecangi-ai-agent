@@ -90,9 +90,10 @@ object ActionGate {
             "This tool is not classified for safe use yet, so each call needs the owner's yes.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
-            !r.attended && (r.tool == "discovery_trial" || c != Category.READ && c != Category.PRIVATE_READ) ->
+            !r.attended && !ApprovalPolicy.runsAlone(r.tool) &&
+                (r.tool == "discovery_trial" || c != Category.READ && c != Category.PRIVATE_READ) ->
                 Decision(false, "PERMISSION_DENIED",
-                    "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
+                    "Nobody is watching this run (a scheduled task): it may read, answer and do what stays inside the phone.")
             r.ownerText.isNullOrBlank() && c != Category.READ ->
                 Decision(false, "PERMISSION_DENIED", "No message from the owner started this request.")
             // Owner protocol: his wording is free. Whether he is asked first is the risk tier's decision

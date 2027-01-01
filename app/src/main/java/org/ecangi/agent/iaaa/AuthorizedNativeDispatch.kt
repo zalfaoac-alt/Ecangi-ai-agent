@@ -28,8 +28,13 @@ internal class AuthorizedNativeDispatch(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val input = ToolInput.read(call.arguments, tool.definition.parameters)
         val args = input.arguments ?: return ToolExecutionRecord(call.id, call.name, false, input.refusal)
+        val request = coroutineContext[org.ecangi.agent.iaaa.mind.OwnerRequest]
+        val before = policy.readBefore()
+        if (before.isNotEmpty()) request?.readFromOutside()
+        val ordered = request?.ordered(call.name) == true
+        if (!ordered) coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.after = before
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
-            coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
+            coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null, ordered)) { null -> Unit
             RunPolicy.ASK -> TraceRuntime.observedApproval(authorization, call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
                 false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.

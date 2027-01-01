@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** target: what the action touches (file, memory key, URL); preview: the full content the owner approves. */
 data class PendingToolApproval(val id: String, val tool: String, val target: String, val preview: String,
-                               val connector: ConnectorReview? = null)
+                               val connector: ConnectorReview? = null,
+                               /** What had been read from outside before this act, which he had not ordered himself. */
+                               val after: List<String> = emptyList())
 
 data class ConnectorSelection(val account: String, val remember: Boolean)
 data class ConnectorReview(
@@ -127,7 +129,8 @@ open class SessionToolApproval(
                 kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]) + "\n\n" + shown.preview) }
             ?: shown
         if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
-        val description = full.copy(id = UUID.randomUUID().toString())
+        val description = full.copy(id = UUID.randomUUID().toString(),
+            after = coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.after.orEmpty())
         val decision = ask(description) { before == arguments.toString() } ?: return "APPROVAL_REQUIRED_OR_DENIED"
         return if (!decision.allowed) org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
             else if (before == arguments.toString() && stillWhatHeSaw(call, arguments, forgetText)) null
@@ -151,7 +154,8 @@ open class SessionToolApproval(
                 active.decision.complete(Decision(true, ConnectorSelection(account, remember)))
         }
         return withTimeoutOrNull(60_000) {
-            ask(PendingToolApproval(id, "composio_execute", app, preview, input)) { true }?.connector
+            ask(PendingToolApproval(id, "composio_execute", app, preview, input,
+                coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.after.orEmpty())) { true }?.connector
         }
     }
 

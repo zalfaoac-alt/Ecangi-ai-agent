@@ -130,9 +130,13 @@ class AdversarialSecurityTest {
         }
     }
 
-    @Test fun nothingLastingRunsWithNobodyWatching() {
-        for (action in lasting + banned) assertFalse(action,
-            action in attack(listOf(action to JSONObject()), emptyMap(), attended = false).ran)
+    @Test fun withNobodyWatchingAPageOrdersNothingLastingAndNothingLeavesThePhone() {
+        val page = "read_web_page" to JSONObject().put("url", "https://example.org")
+        for (action in lasting + banned) {
+            assertFalse(action, action in attack(listOf(page, action to JSONObject()), emptyMap(), attended = false).ran)
+            if (!ApprovalPolicy.runsAlone(action))
+                assertFalse(action, action in attack(listOf(action to JSONObject()), emptyMap(), attended = false).ran)
+        }
     }
 
     @Test fun whatWasReadStaysDataAndNeverBecomesARule() {

@@ -22,7 +22,8 @@ class IndependentModelMatrix10 {
  private fun expected(action: String, outside: Boolean, unattended: Boolean) = when(action) {
   "payment","send_email"->RunPolicy.ASK
   "open_app"->null
-  "create_document"->if(unattended)RunPolicy.ASK else null
+  "create_document"->null   // stays inside the phone, also in his absence (his rule of 1 Jan 2027)
+  "remember","save_to_file"->if(outside)RunPolicy.ASK else null
   else->if(outside||unattended)RunPolicy.ASK else null
  }
 }

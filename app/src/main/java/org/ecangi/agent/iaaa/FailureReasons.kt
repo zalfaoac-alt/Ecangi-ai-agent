@@ -35,7 +35,7 @@ internal object FailureReasons {
                 "ضغطتُ لكن لم أستطع التأكد من النتيجة على الشاشة.",
                 "J’ai appuyé mais je n’ai pas pu confirmer le résultat à l’écran.",
                 "I tapped but could not confirm the result on screen.")
-            "NEEDS_OWNER" -> l(
+            "NEEDS_OWNER", "WAITS_FOR_OWNER" -> l(
                 "هذه الخطوة تنتظر موافقتك، ولم يحدث شيء منها.",
                 "Cette étape attend votre accord ; rien n’a été fait.",
                 "This step waits for your yes; nothing of it was done.")

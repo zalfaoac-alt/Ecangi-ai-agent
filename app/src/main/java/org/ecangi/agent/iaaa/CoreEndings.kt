@@ -25,7 +25,7 @@ internal object CoreEndings {
     /** True when the tool refused for a policy reason (not a failure of the tool itself). */
     fun refused(output: String): Boolean = output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
         "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE",
-        "OWNER_ABSOLUTE_BAN",
+        "OWNER_ABSOLUTE_BAN", org.ecangi.agent.iaaa.waiting.WaitingActions.CODE,
         ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(output)
 
     suspend fun language(provider: LLMProvider, messages: JSONArray, prompt: String, text: String,

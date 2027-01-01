@@ -16,7 +16,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.AnswerSourceFlow
-import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.cognitive.Proactive
 import org.ecangi.agent.iaaa.notice.Notice
@@ -269,12 +268,14 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         try {
             var failed = false
             val answer = try {
+                val absent = org.ecangi.agent.iaaa.waiting.WaitForHim(org.ecangi.agent.iaaa.waiting.WaitingActions.of(ctx))
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
                     val reply = DailyWork.whileOn(permit, { DailyWork.wanted(s, e) }) {
-                        org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
+                        org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, absent, e.text, emptyList(), turn)
                     }
-                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { tr("تعذّر الرد (%s)", it) }, question = e.text).message.content
+                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { tr("تعذّر الرد (%s)", it) }, question = e.text).message.content +
+                        if (absent.kept == 0) "" else "\n\n" + tr("ينتظر موافقتك في Eagle: %s", absent.kept)
                 }
             } catch (cancelled: CancellationException) {
                 trace(e.id, "worker_cancelled", cancelled.javaClass.simpleName)

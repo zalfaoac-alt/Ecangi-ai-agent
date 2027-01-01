@@ -38,6 +38,7 @@ internal object LiveToolReceipts {
         if (!transportSuccess) return when (raw) {
             "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "URL_NOT_FROM_SEARCH_OR_USER_DENIED" ->
                 Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
+            "WAITS_FOR_OWNER" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
             "APPROVAL_PREVIEW_TOO_LARGE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_PREVIEW_TOO_LARGE)
             "OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY" -> Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
             "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL", "FINANCIAL_ACTIONS_DISABLED", "OWNER_ABSOLUTE_BAN" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)

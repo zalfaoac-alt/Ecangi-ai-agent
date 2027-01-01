@@ -58,7 +58,7 @@ internal object ComposioMoney {
     }
 
     /** "Create transfer" does something, "get transfer" looks: the first verb of the name decides. */
-    private fun doesFirst(slug: String): Boolean = slug.uppercase(java.util.Locale.ROOT).split('_', '-')
+    internal fun doesFirst(slug: String): Boolean = slug.uppercase(java.util.Locale.ROOT).split('_', '-')
         .firstOrNull { it in actions || it in reads } in actions
 
     private fun fields(tool: JSONObject): Set<String> = buildSet { collect(tool.opt("input_parameters"), this, 0) }

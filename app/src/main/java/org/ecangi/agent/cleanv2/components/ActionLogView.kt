@@ -37,8 +37,10 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
     var changes by remember { mutableStateOf(0) }
     var said by remember { mutableStateOf<Pair<ActionEntry, ActionUndo.Outcome>?>(null) }
     var read by remember(log) { mutableStateOf<Result<List<ActionEntry>>?>(null) }
+    var chats by remember(log) { mutableStateOf<List<org.ecangi.agent.cleanv2.ChatSession>>(emptyList()) }
     LaunchedEffect(log, changes) {
         read = offMain { runCatching { log?.all().orEmpty() } }
+        chats = offMain { runCatching { org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context) }.getOrDefault(emptyList()) }
     }
     val entries = read ?: return
     Column(Modifier.testTag("action-log")) {
@@ -48,6 +50,8 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
                 Text(ActionLogWords.title(e, language), Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyMedium)
                 Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
+                ActionLogWords.order(e, chats)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (!e.reads) ActionLogWords.after(e.after)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (undo.possible(e)) TextButton({
                     scope.launch {
                         said = e to offMain { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
@@ -87,8 +91,28 @@ internal object ActionLogWords {
         ActionEntry.End.FAILED -> tr("لم ينجح")
         ActionEntry.End.REFUSED_BY_HIM -> tr("لم توافق عليه، فلم يُنفّذ")
         ActionEntry.End.NOT_ALLOWED -> tr("منعته قواعد الأمان")
+        ActionEntry.End.WAITS -> tr("ينتظر موافقتك")
         ActionEntry.End.STOPPED -> tr("أوقفته قبل أن ينتهي")
     }
+
+    /** His message that the act came from; null when its chat is gone or it came from no chat. */
+    fun order(e: ActionEntry, chats: List<org.ecangi.agent.cleanv2.ChatSession>): String? =
+        chats.firstOrNull { it.id == e.chat && e.chat.isNotEmpty() }?.messages
+            ?.lastOrNull { it.role == "user" && it.timestamp <= e.at }?.content?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { tr("جاء من قولك: «%s»", org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(it).take(MOST_WORDS)) }
+
+    /** The act was not ordered before something from outside was read: he sees what it came after. */
+    fun after(tools: List<String>): String? = if (tools.isEmpty()) null else
+        tr("جاء هذا بعد قراءة محتوى لم تكتبه أنت (%s). وافق فقط إن كنت تريده.", tools.map(::where).distinct().joinToString(" · "))
+
+    private fun where(tool: String) = when {
+        tool == "web_search" || tool == "read_web_page" || tool == "youtube_video" || tool == "research_library" -> tr("الإنترنت")
+        tool == "attachment" || tool == "read_document" || tool == "open_document" || tool == "read_saved_file" -> tr("ملف")
+        tool == "screen_read" || tool == "read_notifications" -> tr("شاشة الهاتف")
+        else -> tr("تطبيق أو خادم متصل")
+    }
+
+    private const val MOST_WORDS = 160
 
     /** Shorter than a second is not worth a word. */
     fun took(millis: Long): String? =

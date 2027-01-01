@@ -44,11 +44,13 @@ internal class ActionLog(private val file: File, private val writer: Executor = 
     private fun encode(e: ActionEntry) = JSONObject().put("at", e.at).put("tool", e.tool).put("target", e.target)
         .put("account", e.account).put("reads", e.reads).put("source", e.source.name).put("end", e.end.name)
         .put("code", e.code).put("ms", e.millis).put("undo", JSONArray(e.undo)).put("undone", e.undone)
+        .put("chat", e.chat).put("after", JSONArray(e.after))
 
     private fun decode(o: JSONObject) = ActionEntry(o.getLong("at"), o.getString("tool"), o.optString("target"),
         o.optString("account"), o.optBoolean("reads"), ActionEntry.Source.valueOf(o.getString("source")),
         ActionEntry.End.valueOf(o.getString("end")), o.optString("code"), o.optLong("ms"),
-        o.optJSONArray("undo")?.let { ids -> List(ids.length()) { ids.getString(it) } }.orEmpty(), o.optLong("undone"))
+        o.optJSONArray("undo")?.let { ids -> List(ids.length()) { ids.getString(it) } }.orEmpty(), o.optLong("undone"),
+        o.optString("chat"), o.optJSONArray("after")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty())
 
     companion object {
         const val NAME = "actions.json"

@@ -75,7 +75,7 @@ class DocumentsModuleTest {
         for (text in denies) {
             assertFalse(text, PhoneIntents.ownerAsked("create_document", PhoneIntents.Owner(text, asks.first())))
         }
-        assertFalse(ActionGate.decide(ActionGate.Request("create_document", asks.first(), "", false, false)).allowed)
+        assertTrue("it stays inside the phone", ActionGate.decide(ActionGate.Request("create_document", asks.first(), "", false, false)).allowed)
         assertFalse(ActionGate.decide(ActionGate.Request("create_document", asks.first(), "", true, true)).allowed)
     }
 

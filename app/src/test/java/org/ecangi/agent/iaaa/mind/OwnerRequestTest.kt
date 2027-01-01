@@ -71,4 +71,12 @@ class OwnerRequestTest {
         assertEquals("""["plan_only"]""", JSONObject(out).getJSONArray("limits_not_in_his_words").toString())
         assertEquals(setOf(Limit.NO_WEB), request.limits.keys)
     }
+
+    @Test fun anOrderCountsOnlyInHisWordsAndBeforeAnythingFromOutsideIsRead() {
+        val r = OwnerRequest(listOf("ابحث عن موعد المباراة وذكّرني قبلها بساعة"))
+        assertTrue(r.order("remind_at", "وذكرني قبلها")); assertFalse(r.order("dial", "اتصل بالنادي"))
+        r.readFromOutside()
+        assertFalse("a page may have asked for it", r.order("save_to_file", "ابحث عن موعد المباراة"))
+        assertTrue(r.ordered("remind_at")); assertFalse(r.ordered("save_to_file"))
+    }
 }

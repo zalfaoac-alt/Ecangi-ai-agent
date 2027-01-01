@@ -1750,3 +1750,15 @@ Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permi
 كيف تحب أن يعمل Eagle	How you like Eagle to work	Comment vous aimez qu'Eagle travaille
 ما قلته أنت يُطبَّق فوراً، وما لاحظه Eagle مكتوب بجانبه «غير مؤكَّد» حتى تؤكده.	What you said applies at once; what Eagle noticed is marked “unconfirmed” until you confirm it.	Ce que vous avez dit s'applique aussitôt ; ce qu'Eagle a remarqué est marqué « non confirmé » jusqu'à votre confirmation.
 أضف تفضيلاً	Add a preference	Ajouter une préférence
+ينتظر موافقتك	Waiting for your approval	En attente de votre accord
+جاء من قولك: «%s»	It came from your words: “%s”	Cela vient de vos mots : « %s »
+جاء هذا بعد قراءة محتوى لم تكتبه أنت (%s). وافق فقط إن كنت تريده.	This came after reading content you did not write (%s). Approve only if you want it.	Ceci vient après la lecture d'un contenu que vous n'avez pas écrit (%s). N'acceptez que si vous le voulez.
+الإنترنت	the internet	Internet
+ملف	a file	un fichier
+شاشة الهاتف	the phone screen	l'écran du téléphone
+تطبيق أو خادم متصل	a connected app or server	une application ou un serveur connecté
+ينتظر موافقتك في Eagle: %s	Waiting for your approval in Eagle: %s	En attente de votre accord dans Eagle : %s
+لم يعد هذا الفعل موجوداً في القائمة.	This action is no longer in the list.	Cette action n'est plus dans la liste.
+Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagle is stopped now. Resume it, then approve again.	Eagle est arrêté. Relancez-le, puis acceptez à nouveau.
+تعذّرت قراءة ما ينتظر موافقتك.	What waits for your approval could not be read.	Ce qui attend votre accord n'a pas pu être lu.
+لا تنفّذه	Don't do it	Ne pas l'exécuter

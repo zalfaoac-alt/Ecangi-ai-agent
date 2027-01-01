@@ -59,6 +59,7 @@ fun ToolApprovalDialog(
             ShieldThisQuestion()
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(bodyText)
+                ActionLogWords.after(request.after)?.let { Text(it, color = EaglePalette.Amber) }
                 approvalPreviewText(request, arabic)
                 connector?.accounts?.forEach { (id, label) ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -112,7 +113,7 @@ internal fun ComposioConnectCard(
 
 /** What the action touches and exactly what it will do: a plain sentence where Eagle knows the tool. */
 @Composable
-private fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
+internal fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
     val text = ApprovalText.of(request, arabic)
     if (text.head.isNotBlank())
         Text(text.head, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp))

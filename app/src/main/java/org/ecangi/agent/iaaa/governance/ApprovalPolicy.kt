@@ -38,10 +38,20 @@ object ApprovalPolicy {
 
     /**
      * Owner's rule (26 Dec 2026): a document he orders needs no window, also after his file was read. It is always a
-     * new file inside Eagle, replaces nothing, is sent nowhere and is shown to him as a card. A run without him still
-     * asks, so it is refused there.
+     * new file inside Eagle, replaces nothing, is sent nowhere and is shown to him as a card. A run without him
+     * makes it too: it stays inside the phone.
      */
     private val OWN_DOCUMENTS = setOf("create_document", "edit_document")
+
+    /**
+     * What stays inside the phone and can be taken back: it runs in his absence too (his rule of 1 Jan 2027). Whatever
+     * needs the screen, leaves the phone, deletes, costs or calls work off waits for him ([canWait]).
+     */
+    private val INSIDE = setOf("remind_at", "watch_start", "project_update", "save_to_file", "remember", "learn_lesson",
+        "create_document", "edit_document", "photos_copy")
+
+    /** Kept for good and read back on every turn: an order given before reading is not enough to let a page write it. */
+    private val NEVER_AHEAD = setOf("remember", "learn_lesson")
 
     /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */
     private val FREE_OPEN = setOf(
@@ -79,6 +89,8 @@ object ApprovalPolicy {
         "task_start", "goal_plan", "project_update", "commitment_decide")
     private val HANDS = setOf("screen_tap", "screen_type")
 
+    fun carriesOthersWords(tool: String): Boolean = tool in OUTSIDE_CONTENT_TOOLS || tool in OTHERS_WORDS_TOOLS || tool == SCREEN
+
     /** Pure: after [read] (tools already used in this request), must [tool] ask as it would after a web page? */
     fun othersWordsMatter(tool: String, read: Set<String>): Boolean =
         tool in LASTING && (SCREEN in read || read.any { it in OTHERS_WORDS_TOOLS }) ||
@@ -95,15 +107,23 @@ object ApprovalPolicy {
 
     /**
      * Pure: does this call ask the owner first? [outsideContentSeen] = this request already read outside content;
-     * [unattended] = nobody is watching.
+     * [unattended] = nobody is watching; [ordered] = he himself ordered this act before anything was read from outside.
      */
-    fun asksFirst(tool: String, outsideContentSeen: Boolean, unattended: Boolean = false): Boolean =
+    fun asksFirst(tool: String, outsideContentSeen: Boolean, unattended: Boolean = false, ordered: Boolean = false): Boolean =
         when (tierOf(tool)) {
-        Tier.FREE -> (outsideContentSeen || unattended) && tool in FREE_GUARDED || unattended && tool in OWN_DOCUMENTS
+        Tier.FREE -> outsideContentSeen && tool in FREE_GUARDED && !(ordered && tool !in NEVER_AHEAD) ||
+            unattended && tool !in INSIDE && tool !in FREE_OPEN
         Tier.CONFIRM, Tier.STRICT -> true
         Tier.FINANCIAL -> true
         null -> false
     }
+
+    /** May run with nobody watching. */
+    fun runsAlone(tool: String): Boolean = tool in INSIDE
+
+    private val CONNECTED = setOf("composio_execute", "mcp_act")
+    /** An act prepared in his absence is kept whole for his yes; work on the screen has to be done while he is there. */
+    fun canWait(tool: String): Boolean = tool in CONNECTED || tierOf(tool) != null && !refused(tool) && tool !in FREE_OPEN && tool !in HANDS
 
     /** It opened or moved something and left nothing behind. */
     fun opensOnly(tool: String): Boolean = tool in FREE_OPEN

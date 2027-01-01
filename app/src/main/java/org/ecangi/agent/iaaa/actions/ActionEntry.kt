@@ -25,7 +25,11 @@ internal data class ActionEntry(
     /** Ids only: what is needed to take it back; empty when there is no way back. */
     val undo: List<String> = emptyList(),
     /** When it was taken back; 0 = it was not. */
-    val undone: Long = 0
+    val undone: Long = 0,
+    /** The chat whose message it came from; the words themselves stay there. */
+    val chat: String = "",
+    /** What had been read from outside before it, when he had not ordered it himself beforehand. */
+    val after: List<String> = emptyList()
 ) {
     /** The same line of the record, whatever was noted on it since. */
     fun same(other: ActionEntry) = at == other.at && tool == other.tool && undo == other.undo
@@ -34,7 +38,7 @@ internal data class ActionEntry(
     /** On whose word it ran. */
     enum class Source { HIS_MESSAGE, HIS_APPROVAL, HIS_TASK, WITHOUT_HIM }
 
-    enum class End { VERIFIED, DONE, PARTLY, UNKNOWN, FAILED, REFUSED_BY_HIM, NOT_ALLOWED, STOPPED }
+    enum class End { VERIFIED, DONE, PARTLY, UNKNOWN, FAILED, REFUSED_BY_HIM, NOT_ALLOWED, STOPPED, WAITS }
 
     companion object {
         private const val MOST_NAME = 60
@@ -61,12 +65,14 @@ internal data class ActionEntry(
             val reads = receipt?.opt("read_only") == true || !ExecutionOutcomeGuard.isAction(record.name, permission)
             return ActionEntry(time.at, record.name, target(receipt, arguments), trail.account.take(MOST_NAME), reads,
                 trail.source(), end(record, code, reads, arguments), code, time.millis,
-                if (reads) emptyList() else ActionUndo.reference(record, arguments))
+                if (reads) emptyList() else ActionUndo.reference(record, arguments), chat = trail.chat,
+                after = if (reads) emptyList() else trail.after)
         }
 
         private fun end(record: ToolExecutionRecord, code: String, reads: Boolean, arguments: JSONObject?): End = when {
             code in REFUSED_CARD -> End.REFUSED_BY_HIM
             code in STOPPED -> End.STOPPED
+            code == org.ecangi.agent.iaaa.waiting.WaitingActions.CODE -> End.WAITS
             CoreEndings.refused(record.output) -> End.NOT_ALLOWED
             reads -> if (record.success) End.DONE else End.FAILED
             json(record.output)?.opt("result_type") == "OUTCOME_UNKNOWN" -> End.UNKNOWN

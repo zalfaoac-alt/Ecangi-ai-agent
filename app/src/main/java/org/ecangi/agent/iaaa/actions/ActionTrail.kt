@@ -14,9 +14,11 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 
 /** Follows one tool call from the request to its end, so that the record says who allowed it and how it ended. */
-internal class ActionTrail(private val attended: Boolean, private val task: Boolean = false) :
+internal class ActionTrail(private val attended: Boolean, private val task: Boolean = false, val chat: String = "") :
     AbstractCoroutineContextElement(Key) {
     @Volatile private var approved = false
+    /** What had been read from outside before this call, when he had not ordered it himself beforehand. */
+    @Volatile var after: List<String> = emptyList()
     /** The account the call used, by the name he sees. */
     @Volatile var account = ""
         private set
@@ -46,7 +48,8 @@ internal class ActionTrail(private val attended: Boolean, private val task: Bool
             val context = coroutineContext
             if (!ActionEntry.kept(call.name, permission) || context[TemporaryChat.Key] != null ||
                 SelfCheckBoundary.effectsBlocked(context, boundAuditId)) return work()
-            val trail = ActionTrail(context[PhoneIntents.UnattendedKey] == null, task)
+            val trail = ActionTrail(context[PhoneIntents.UnattendedKey] == null, task,
+                context[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.chat.orEmpty())
             val began = System.nanoTime()
             val at = System.currentTimeMillis()
             fun note(record: ToolExecutionRecord) = ActionLog.current?.add(ActionEntry.of(record,

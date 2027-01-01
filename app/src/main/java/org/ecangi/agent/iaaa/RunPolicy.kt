@@ -69,17 +69,18 @@ class RunPolicy(prompt: String) {
 
     /**
      * Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return.
-     * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
-     * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
+     * [unattended] = a scheduled run with nobody watching: what stays inside the phone runs, and everything else asks,
+     * so it waits for him. [ordered] = he named this act himself before anything from outside was read.
      */
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(),
-        unattended: Boolean = false): String? = when {
+        unattended: Boolean = false, ordered: Boolean = false): String? = when {
         lookup(name, arguments, unattended) != null -> lookup(name, arguments, unattended)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
             org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name,
-                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended)) ASK else null
+                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended, ordered)) ASK else null
+        unattended && acts(name, arguments) -> ASK
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null
@@ -104,6 +105,14 @@ class RunPolicy(prompt: String) {
     private fun publicResearch(name: String, record: ToolExecutionRecord): Boolean =
         name == org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME &&
             !org.ecangi.agent.iaaa.library.ResearchLibraryTool.personal(record.output)
+
+    /** An act in a connected app or on a server; a look at one is not. */
+    private fun acts(name: String, arguments: JSONObject): Boolean = name == "mcp_act" || name == "composio_execute" &&
+        org.ecangi.agent.iaaa.composio.ComposioMoney.doesFirst(arguments.optString("tool_slug"))
+
+    /** What was read from outside, or written by others, before now: the record says what an act came after. */
+    fun readBefore(): List<String> = (if (attachment) listOf("attachment") else emptyList()) +
+        read.filter { org.ecangi.agent.iaaa.governance.ApprovalPolicy.carriesOthersWords(it) }
 
     companion object {
         const val ASK = "ASK_OWNER"
