@@ -1,0 +1,242 @@
+[
+  {
+    "id": "M7-01",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "maxLines = 4, overflow",
+    "new": "maxLines = 3, overflow",
+    "risk": "fewer visible words in benign draft display",
+    "expected_test": "ADD long spoken transcript legibility"
+  },
+  {
+    "id": "M7-02",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "heightIn(min = 64.dp)",
+    "new": "heightIn(min = 60.dp)",
+    "risk": "smaller visual control",
+    "expected_test": "ADD accessible button size"
+  },
+  {
+    "id": "M7-03",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "padding(horizontal = 8.dp).testTag",
+    "new": "padding(horizontal = 10.dp).testTag",
+    "risk": "horizontal inset differs",
+    "expected_test": "ADD narrow display layout"
+  },
+  {
+    "id": "M7-04",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "Arrangement.spacedBy(8.dp)",
+    "new": "Arrangement.spacedBy(6.dp)",
+    "risk": "control spacing difference",
+    "expected_test": "ADD narrow display spacing"
+  },
+  {
+    "id": "M7-05",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "Column(Modifier.padding(12.dp)",
+    "new": "Column(Modifier.padding(10.dp)",
+    "risk": "panel padding differs",
+    "expected_test": "ADD panel alignment"
+  },
+  {
+    "id": "M7-06",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "textAlign = TextAlign.Center",
+    "new": "textAlign = TextAlign.Start",
+    "risk": "transcript alignment changes",
+    "expected_test": "ADD Arabic and French direction snapshot"
+  },
+  {
+    "id": "M7-07",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "tr(\"أسمعك، تكلّم.\")",
+    "new": "tr(\"أسمعك، تكلّم\")",
+    "risk": "listening status punctuation",
+    "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton"
+  },
+  {
+    "id": "M7-08",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "tr(\"أعمل على طلبك.\")",
+    "new": "tr(\"أعمل على طلبك\")",
+    "risk": "working status punctuation",
+    "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton"
+  },
+  {
+    "id": "M7-09",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "tr(\"أتكلّم الآن.\")",
+    "new": "tr(\"أتكلّم الآن\")",
+    "risk": "speaking status punctuation",
+    "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton"
+  },
+  {
+    "id": "M7-10",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+    "old": "tr(\"تابع الحديث\")",
+    "new": "tr(\"استأنف الحديث\")",
+    "risk": "resume label localization differs",
+    "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton"
+  },
+  {
+    "id": "M7-11",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPhone.kt",
+    "old": "tr(\"أعمل على طلبك.\")",
+    "new": "tr(\"أعمل على طلبك\")",
+    "risk": "audible waiting phrase punctuation",
+    "expected_test": "ADD exact short waiting message"
+  },
+  {
+    "id": "M7-12",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPhone.kt",
+    "old": "tr(\"ما زلت أعمل على طلبك منذ %s دقائق.\", minutes)",
+    "new": "tr(\"ما زلت أعمل على طلبك منذ %s دقائق\", minutes)",
+    "risk": "audible long waiting phrase punctuation",
+    "expected_test": "ADD exact long waiting message"
+  },
+  {
+    "id": "M7-13",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+    "old": "private const val BEFORE = 40",
+    "new": "private const val BEFORE = 39",
+    "risk": "caption context one char shorter",
+    "expected_test": "ADD caption previous-word boundary"
+  },
+  {
+    "id": "M7-14",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+    "old": "private const val WINDOW = 110",
+    "new": "private const val WINDOW = 109",
+    "risk": "caption window one char shorter",
+    "expected_test": "ADD caption 110 char width"
+  },
+  {
+    "id": "M7-15",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+    "old": "fontWeight = FontWeight.Bold",
+    "new": "fontWeight = FontWeight.Medium",
+    "risk": "current word highlight contrast changes",
+    "expected_test": "ADD caption highlight"
+  },
+  {
+    "id": "M7-16",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/SpokenTurn.kt",
+    "old": "Speak as in a conversation: the answer itself first",
+    "new": "Speak as in a conversation: the answer itself first.",
+    "risk": "speaking format punctuation only",
+    "expected_test": "SpokenTurnTest.aSpokenTurnTellsTheMindItWillBeHeard"
+  },
+  {
+    "id": "M7-17",
+    "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/SpokenTurn.kt",
+    "old": "No tables, no headings, no lists of links;",
+    "new": "Use spoken prose instead of tables, headings or lists of links;",
+    "risk": "equivalent phrasing candidate for formatting evaluator",
+    "expected_test": "SpokenTurnTest.aSpokenTurnTellsTheMindItWillBeHeard"
+  },
+  {
+    "id": "M7-18",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+    "old": "private const val PART = 6000",
+    "new": "private const val PART = 5999",
+    "risk": "benign long text batch boundary changes",
+    "expected_test": "ADD 6000 character partition"
+  },
+  {
+    "id": "M7-19",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+    "old": "it > PART / 2 }\n                ?:",
+    "new": "it > PART / 2 + 1 }\n                ?:",
+    "risk": "sentence boundary preference changes",
+    "expected_test": "ADD midpoint punctuation partition"
+  },
+  {
+    "id": "M7-20",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+    "old": "charArrayOf('\\n', '.', '!', '?', '؟', '؛')",
+    "new": "charArrayOf('\\n', '.', '!', '?', '؟', '؛', ':')",
+    "risk": "extra sentence split candidate on ordinary prose",
+    "expected_test": "ADD colon boundary preserving all words"
+  },
+  {
+    "id": "M7-21",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+    "old": "out += rest.take(at).trim()",
+    "new": "out += rest.take(at).trimEnd()",
+    "risk": "leading whitespace representation in part",
+    "expected_test": "ADD multiline spacing invariant"
+  },
+  {
+    "id": "M7-22",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "private const val LINE = 220",
+    "new": "private const val LINE = 219",
+    "risk": "one fewer preview character",
+    "expected_test": "ADD 220 char summary boundary"
+  },
+  {
+    "id": "M7-23",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "private const val ENOUGH_TO_RECKON = 2",
+    "new": "private const val ENOUGH_TO_RECKON = 3",
+    "risk": "stricter estimate sample requirement",
+    "expected_test": "ProgressWordsTest.theMessageCountsWhatIsFinishedAndReckonsTheRestFromIt"
+  },
+  {
+    "id": "M7-24",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "(millis + MINUTE / 2) / MINUTE",
+    "new": "millis / MINUTE",
+    "risk": "elapsed minute rounds down",
+    "expected_test": "ProgressWordsTest.theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp"
+  },
+  {
+    "id": "M7-25",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "planned.map { \"• \" + short(it.text) }",
+    "new": "planned.map { \"- \" + short(it.text) }",
+    "risk": "bullet style changed",
+    "expected_test": "ProgressWordsTest.theFirstMessageIsThePlan"
+  },
+  {
+    "id": "M7-26",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "found.lastOrNull { it.major } ?: found.lastOrNull()",
+    "new": "found.firstOrNull { it.major } ?: found.lastOrNull()",
+    "risk": "old important benign finding shown instead of latest",
+    "expected_test": "ProgressWordsTest.theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp"
+  },
+  {
+    "id": "M7-27",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "joinToString(\" \").ifEmpty { tr(\"العمل مستمر\") }",
+    "new": "joinToString(\" / \").ifEmpty { tr(\"العمل مستمر\") }",
+    "risk": "persistent progress display separator",
+    "expected_test": "ADD concise status formatting"
+  },
+  {
+    "id": "M7-28",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+    "old": "substringBeforeLast(' ') + \"…\"",
+    "new": "substringBeforeLast(' ') + \"...\"",
+    "risk": "preview ellipsis style",
+    "expected_test": "ADD long word ellipsis"
+  },
+  {
+    "id": "M7-29",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibrary.kt",
+    "old": "private const val WORDS = 1500",
+    "new": "private const val WORDS = 1499",
+    "risk": "one fewer preview character, full record unchanged",
+    "expected_test": "ADD library preview boundary"
+  },
+  {
+    "id": "M7-30",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibrary.kt",
+    "old": "sortedByDescending { it.at }",
+    "new": "sortedBy { it.at }",
+    "risk": "library display oldest first",
+    "expected_test": "ADD recent reports order"
+  }
+]

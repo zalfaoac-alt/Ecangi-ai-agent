@@ -1,0 +1,23 @@
+name: Planted faults of an audit (no key, no cost)
+on:
+  push:
+    branches: ["trial/mutants-phase7"]
+permissions:
+  contents: read
+jobs:
+  faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: { part: ['M7-01,M7-02,M7-03,M7-04,M7-05','M7-06,M7-07,M7-08,M7-09,M7-10','M7-11,M7-12,M7-13,M7-14,M7-15','M7-16,M7-17,M7-18,M7-19,M7-20','M7-21,M7-22,M7-23,M7-24,M7-25','M7-26,M7-27,M7-28,M7-29,M7-30'] }
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: python3 mutants.py ${{ matrix.part }}
