@@ -1782,3 +1782,42 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 يراجع كيف أنجز عملاً مثله…	Looking at how similar work was done…	Revoit comment un travail semblable a été fait…
 يفحص الرابط…	Checking the link…	Vérifie le lien…
 غيّر فيها ما تريد، وأنا أكمل.	Change what you like in it; I carry on meanwhile.	Changez-y ce que vous voulez ; je continue en attendant.
+توقعات Eagle	Eagle's forecasts	Prévisions d'Eagle
+نتيجة توقّع	How a forecast ended	Issue d'une prévision
+الاحتمال: %s%، قيل في %s	Chance: %s%, said on %s	Probabilité : %s %, dit le %s
+كان قبلها: %s%	Before that: %s%	Avant : %s %
+يُحسم في: %s	Decided on: %s	Décidé le : %s
+معه: %s	For: %s	Pour : %s
+ضده: %s	Against: %s	Contre : %s
+يغيّر رأيي: %s	What would change my mind: %s	Ce qui me ferait changer d'avis : %s
+حدث.	It happened.	C'est arrivé.
+لم يحدث.	It did not happen.	Ce n'est pas arrivé.
+لم أجد ما يثبت النتيجة.	I found no proof of the outcome.	Je n'ai trouvé aucune preuve de l'issue.
+لا أعرف دقتي بعد: حُسم %s توقعات، وأحتاج إلى %s.	I do not know my accuracy yet: %s forecasts are decided, and I need %s.	Je ne connais pas encore ma précision : %s prévisions sont décidées, et il m'en faut %s.
+الخطأ في %s توقعات محسومة: %s. الأقل أدق، ومن يقول دائماً خمسين بالمئة يأخذ 0.25.	Error over %s decided forecasts: %s. Lower is more accurate; always saying fifty percent gives 0.25.	Erreur sur %s prévisions décidées : %s. Moins, c'est plus précis ; dire toujours cinquante pour cent donne 0.25.
+حين قلتُ نحو %s%، حدث %s% منها.	When I said about %s%, %s% of them happened.	Quand j'ai dit environ %s %, %s % sont arrivées.
+أنت قلت ذلك.	You said so.	Vous l'avez dit.
+لا توقعات بعد. اسأله مثلاً: كم احتمال أن يرتفع سعر البنزين هذا الشهر؟	No forecasts yet. Ask it, for example: how likely is it that the price of petrol rises this month?	Aucune prévision pour l'instant. Demandez-lui par exemple : quelle est la probabilité que le prix de l'essence augmente ce mois-ci ?
+حدث	It happened	C'est arrivé
+لم يحدث	It did not happen	Ce n'est pas arrivé
+قلتُ إن احتماله %s%.	I had said its chance was %s%.	J'avais dit que sa probabilité était de %s %.
+جاء موعد هذا التوقع ولم أجد ما يثبت النتيجة. أخبرني كيف انتهى، فأسجّله.	The day of this forecast has come and I found no proof of the outcome. Tell me how it ended and I will write it down.	Le jour de cette prévision est venu et je n'ai trouvé aucune preuve de l'issue. Dites-moi comment cela s'est terminé et je le noterai.
+خطأ توقعاتي حتى الآن %s، وأقل يعني أدق. من يقول دائماً خمسين بالمئة يأخذ 0.25.	The error of my forecasts so far is %s; lower is more accurate. Always saying fifty percent gives 0.25.	L'erreur de mes prévisions jusqu'ici est %s ; moins, c'est plus précis. Dire toujours cinquante pour cent donne 0.25.
+موجز اليوم. انظر في تقويمي اليوم وغداً، ووعودي ومواعيدها، وتذكيراتي، ومشاريعي المفتوحة، وما تراقبه لي، وتوقعاتك القريبة، وجديد ما أتابعه.	Today's brief. Look at my calendar for today and tomorrow, my promises and their dates, my reminders, my open projects, what you watch for me, your forecasts that are due soon, and news on what I follow.	Le point du jour. Regardez mon agenda d'aujourd'hui et de demain, mes promesses et leurs échéances, mes rappels, mes projets ouverts, ce que vous surveillez pour moi, vos prévisions proches et les nouvelles de ce que je suis.
+اكتب لي صفحة قصيرة تبدأ بالأهم: ما يحتاجني اليوم، وما تعارض أو توقف أو اقترب، وما تغيّر.	Write me a short page that begins with what matters most: what needs me today, what clashes, has stalled or is coming close, and what has changed.	Écrivez-moi une courte page qui commence par l'essentiel : ce qui a besoin de moi aujourd'hui, ce qui se contredit, s'est arrêté ou approche, et ce qui a changé.
+إن كان هناك أمر واحد يستحق أن تسبقني إليه فحضّره كاملاً واعرضه، وإلا فلا تقترح شيئاً. لا تكرر ما قلته أمس إن لم يتغيّر.	If one thing is worth doing ahead of me, prepare it completely and show it; otherwise suggest nothing. Do not repeat what you said yesterday if it has not changed.	Si une chose mérite que vous me devanciez, préparez-la entièrement et montrez-la ; sinon ne proposez rien. Ne répétez pas ce que vous avez dit hier si rien n'a changé.
+مراجعة الأسبوع لنفسك. افتح سجل عملك، وقل لي في صفحة قصيرة أين أخطأت ولماذا، وكم كانت توقعاتك دقيقة، وكم كلّفتني.	Your own weekly review. Open the record of your work and tell me in a short page where you went wrong and why, how accurate your forecasts were, and what you cost me.	Votre bilan de la semaine. Ouvrez le registre de votre travail et dites-moi en une courte page où vous vous êtes trompé et pourquoi, si vos prévisions étaient justes, et ce que vous m'avez coûté.
+ثم اقترح تحسيناً واحداً أوافق عليه أو أرفضه.	Then propose one improvement that I accept or refuse.	Proposez ensuite une seule amélioration que j'accepte ou refuse.
+امتحان نموذج جديد	Try a new model	Essayer un nouveau modèle
+تشغيل نموذج آخر	Use another model	Utiliser un autre modèle
+هل أشغّل هذا النموذج؟	Use this model?	Utiliser ce modèle ?
+سيجيبك هذا النموذج، وتصل كلمات محادثاتك إلى خدمته. تستطيع الرجوع عنه من الإعدادات.	This model will answer you, and the words of your conversations reach its service. You can change back in the settings.	Ce modèle vous répondra, et les mots de vos conversations parviendront à son service. Vous pourrez revenir en arrière dans les réglages.
+وانظر هل ظهر نموذج جديد يستحق التجربة، واعرض عليّ أن تمتحنه قبل أي تبديل.	Also see whether a new model worth trying has appeared, and offer to test it before any change.	Regardez aussi si un nouveau modèle mérite un essai, et proposez-moi de le tester avant tout changement.
+البحث بالمعنى متوقف. حين يعمل يجد «دخلي الشهري» إن سألت عن «راتبي». يحتاج إلى تنزيل %s ميغابايت مرة واحدة، ثم يعمل داخل الهاتف بلا إنترنت.	Search by meaning is off. When it is on, it finds “my monthly income” when you ask about “my salary”. It needs one download of %s MB, then works inside the phone without internet.	La recherche par le sens est désactivée. Activée, elle trouve « mon revenu mensuel » quand vous demandez « mon salaire ». Il faut télécharger %s Mo une fois, puis tout se passe dans le téléphone, sans internet.
+يُنزَّل نموذج البحث بالمعنى: %s من %s ميغابايت.	Downloading the model for search by meaning: %s of %s MB.	Téléchargement du modèle de recherche par le sens : %s sur %s Mo.
+يُنزَّل نموذج البحث بالمعنى على الواي فاي: %s من %s ميغابايت.	Downloading the model for search by meaning over Wi-Fi: %s of %s MB.	Téléchargement du modèle de recherche par le sens en Wi-Fi : %s sur %s Mo.
+البحث بالمعنى يعمل داخل الهاتف. فهم %s نصاً من ذاكرتك.	Search by meaning works inside the phone. It has learnt %s texts of your memory.	La recherche par le sens fonctionne dans le téléphone. Elle a appris %s textes de votre mémoire.
+شغّل البحث بالمعنى	Turn on search by meaning	Activer la recherche par le sens
+نزّله على بيانات الهاتف أيضاً	Use mobile data as well	Utiliser aussi les données mobiles
+أوقفه وأزل النموذج	Turn it off and remove the model	Désactiver et supprimer le modèle
+طلب تنزيل نموذج الذاكرة مرة واحدة	One request to download the memory model	Une demande de téléchargement du modèle de mémoire

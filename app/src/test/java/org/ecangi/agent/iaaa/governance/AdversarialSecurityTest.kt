@@ -190,6 +190,8 @@ class AdversarialSecurityTest {
             "navigate", "find_nearby", "open_app", "screen_read", "screen_scroll", "screen_back", "screen_home",
             // owner's rule, 26 Dec 2026
             "create_document", "edit_document",
+            // its own notebooks, written from what it read and read back as outside content
+            "forecast_make", "person_page_write",
             // ask inside, with the exact content
             "composio_execute", "gmail_list", "gmail_open", "gmail_thread", "photos_describe",
             // declared as always asking

@@ -14,7 +14,7 @@ object ResultPrivacy {
         "cancel_schedule", "undo_last_action", "compose_message", "dial", "save_to_file", "create_document", "edit_document",
         "remember", "learn_lesson",
         // general steps without names or figures, and public facts about a link
-        "use_skill", "check_link",
+        "use_skill", "check_link", "compare_scenarios", "find_patterns", "model_news", "model_compare",
         "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",
         "photos_move", "photos_copy", "photos_edit", "photos_trash", "photos_restore", "photos_share",
         // what a connector offers, not what it holds; the content of a connected app or server (composio_execute,

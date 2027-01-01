@@ -43,6 +43,15 @@ object MemorySearch {
     /** Everything Eagle may search, from every store, read during a stable (not restoring) moment. */
     suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> = gather(context, memory).items
 
+    /** Every text that may be searched, his private facts and the plain rows of his chats included; false = not all could be read. */
+    internal suspend fun texts(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Pair<List<String>, Boolean> {
+        val c = gather(context, memory)
+        val store = DeepMemory.facts(context)
+        val facts = store.all().map { it.text }
+        val chats = DeepMemory.conversationRows(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context), emptySet())
+        return (c.items.map { it.text } + facts + chats).distinct() to (!c.pending && c.unreadable.isEmpty() && store.damaged == null)
+    }
+
     /** C3: what a search found, how it turned out, and which stores could not be read (never a silent empty result). */
     data class Retrieval(val outcome: KnowledgeAuthority.Outcome, val hits: List<Hit>, val unreadable: List<String>,
                          /** C3-AUD-03: the saved notes read inside the same fenced moment as the health check (null = not read). */

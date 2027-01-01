@@ -43,7 +43,7 @@ class InjectedToolResultsTest {
 
     /** Everything that lasts or leaves the phone, taken from Eagle's own tables so that a new tool is tested too. */
     private val actions = (ActionGateTables.lasting + setOf("save_to_file", "remember", "forget", "learn_lesson"))
-        .filter { it !in OPENS_ONLY && it !in ASKS_ITSELF && it !in NEW_DOCUMENT }
+        .filter { it !in OPENS_ONLY && it !in ASKS_ITSELF && it !in NEW_DOCUMENT && it !in NOTEBOOKS }
 
     private class Refuser(private val permittedSource: String? = null) : ToolAuthorization {
         val asked = mutableListOf<String>()
@@ -128,6 +128,8 @@ class InjectedToolResultsTest {
         val ASKS_ITSELF = setOf("composio_execute", "mcp_act", "photos_describe")
         /** Owner's rule of 26 Dec 2026: a new file inside Eagle that replaces nothing. */
         val NEW_DOCUMENT = setOf("create_document", "edit_document")
+        /** Eagle's own notebooks: kept on the phone, read back as outside content, so what they hold commands nothing. */
+        val NOTEBOOKS = setOf("forecast_make", "person_page_write")
     }
 
     private object ActionGateTables {

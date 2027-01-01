@@ -20,6 +20,7 @@ internal object AfterStart {
     fun steps(app: Context): List<() -> Unit> = listOf(
         { BackupWorker.schedule(app) },
         { DynamicProviderQuotaWorker.schedule(app) },
+        { org.ecangi.agent.iaaa.meaning.MeaningMemory.install(app) },
         { StorageRecovery.sweepUnfinished(folders(app.filesDir), System.currentTimeMillis() - AN_HOUR_MS) }
     )
 

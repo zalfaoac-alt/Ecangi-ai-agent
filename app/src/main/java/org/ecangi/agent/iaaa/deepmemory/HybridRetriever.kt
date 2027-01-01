@@ -4,10 +4,31 @@ package org.ecangi.agent.iaaa.deepmemory
  * Local hybrid retrieval: BM25 (exact words, TextIndex) fused with character-trigram similarity (catches
  * different forms of the same word across Arabic, Lebanese, English and French: "سيارتي" ~ "السيارة",
  * "travaille" ~ "travail") by Reciprocal Rank Fusion (k = 60, Cormack et al. 2009). No model, no network.
- * Results below a relevance floor are dropped, so unrelated memory is never sent.
+ * Results below a relevance floor are dropped, so unrelated memory is never sent. When he has switched on the small
+ * model inside the phone, texts that mean the same in other words ([Near]) join the other lists.
  */
 object HybridRetriever {
     private const val RRF_K = 60.0
+    /** Under this two texts only share a mood: questions that no memory answers stayed below it in the trial. */
+    const val MIN_NEAR = 0.22f
+
+    /** Nearness of meaning, from -1 to 1; null for a text not learnt yet, or as a whole when there is no such help now. */
+    fun interface Near { fun scores(query: String, docs: List<String>): List<Float?>? }
+    @Volatile var near: Near? = null
+
+    /** Pure but for [near]: the texts of [docs] that mean what [query] asks, nearest first. */
+    fun meant(query: String, docs: List<String>): List<Int> {
+        val close = near?.scores(query, docs) ?: return emptyList()
+        return close.indices.filter { (close[it] ?: -1f) >= MIN_NEAR }.sortedByDescending { close[it] }
+    }
+
+    /** Several orders of the same texts joined into one. */
+    fun joined(orders: List<List<Int>>, limit: Int): List<Int> {
+        val score = HashMap<Int, Double>()
+        orders.forEach { order -> order.forEachIndexed { r, i -> score.merge(i, 1.0 / (RRF_K + r + 1), Double::plus) } }
+        return score.entries.sortedByDescending { it.value }.take(limit).map { it.key }
+    }
+
 
     /**
      * A small multilingual concept map (local classification): the owner asks "شو شغلي؟" and memory says
@@ -60,10 +81,6 @@ object HybridRetriever {
         val qc = concepts(query)
         val con = if (qc.isEmpty()) emptyList() else docs.indices.map { it to (concepts(docs[it]) intersect qc).size }
             .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
-        val score = HashMap<Int, Double>()
-        bm.forEachIndexed { r, i -> score.merge(i, 1.0 / (RRF_K + r + 1), Double::plus) }
-        tri.forEachIndexed { r, i -> score.merge(i, 1.0 / (RRF_K + r + 1), Double::plus) }
-        con.forEachIndexed { r, i -> score.merge(i, 1.0 / (RRF_K + r + 1), Double::plus) }
-        return score.entries.sortedByDescending { it.value }.take(limit).map { it.key }
+        return joined(listOf(bm, tri, con, meant(query, docs)), limit)
     }
 }

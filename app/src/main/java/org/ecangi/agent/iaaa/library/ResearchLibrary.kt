@@ -5,6 +5,7 @@ import java.io.File
 import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.deepmemory.HybridRetriever
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
 /**
@@ -42,7 +43,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     /** What he asked before that bears on [query], best first. */
     fun find(query: String, most: Int, project: String? = null): List<LibraryRow> =
         all().filter { project == null || it.project == project }.let { rows ->
-        TextIndex.rank(query, rows.map { it.question + "\n" + it.question + "\n" + it.words }, most).map { rows[it.first] }
+        val docs = texts(rows)
+        HybridRetriever.joined(listOf(TextIndex.rank(query, docs, docs.size).map { it.first }, HybridRetriever.meant(query, docs)), most).map { rows[it] }
     }
 
     fun used(id: String) = change(setOf(id)) { it.copy(usedAt = now(), uses = it.uses + 1) }
@@ -127,6 +129,9 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
         private val LOCK = Any()
         private val ID = Regex("[A-Za-z0-9-]{1,64}")
         private val ITEM = Regex("(?!index\\.json)[A-Za-z0-9-]{1,64}\\.json")
+
+        /** What is searched of each research; its question counts twice. */
+        fun texts(rows: List<LibraryRow>): List<String> = rows.map { it.question + "\n" + it.question + "\n" + it.words }
 
         fun of(context: Context): ResearchLibrary {
             DeviceKey.init(context)

@@ -56,6 +56,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     // The mail libraries each carry the same notice and provider-list files; Eagle names its mail classes itself.
     packaging { resources { pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/javamail.providers") } }
+    // Search by meaning runs on 64-bit phones (and the 64-bit test device); elsewhere the search by words stays alone.
+    packaging { jniLibs { excludes += setOf("lib/armeabi-v7a/libonnxruntime*.so", "lib/x86/libonnxruntime*.so") } }
 }
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
@@ -75,6 +77,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     implementation("org.jsoup:jsoup:1.24.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0") // runs the small memory model on the phone (MIT)
+    // Only the trial of the real memory model on a desktop (meaning-model workflow) needs the desktop library.
+    if (System.getenv("EAGLE_MEANING_DIR") != null) testRuntimeOnly("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     // Provider independence: Gmail reached directly over IMAP/SMTP (JavaMail for Android and its Gmail extension).
     implementation("com.sun.mail:android-mail:1.6.8")
     implementation("com.sun.mail:gimap:1.6.8") { isTransitive = false } // its classes need only android-mail

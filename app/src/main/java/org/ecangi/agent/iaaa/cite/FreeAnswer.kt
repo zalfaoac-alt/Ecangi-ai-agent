@@ -25,6 +25,7 @@ internal object FreeAnswer {
     private val MARKER = Regex("\\[(\\d{1,2})]")
     private const val OUTER = "\"'“”«»„` "
     private const val MOST = 99
+    private val CLAIMS = setOf("fact", "analysis")
 
     /** The pages of this reply in the order they were read: the first is 1. */
     fun pages(records: List<ToolExecutionRecord>): List<String> = AnswerSourceFlow().sessionSources(records).keys.toList()
@@ -39,8 +40,13 @@ internal object FreeAnswer {
     /** Is this already the app's own form (or an old list of claims), and not free text? */
     fun isForm(raw: String): Boolean = AnswerEnvelopeParser.parse(raw) is AnswerEnvelopeParser.Parsed.Ok ||
         AnswerEnvelopeParser.looksLikeEnvelope(raw) && raw.contains("\"answer\"") ||
-        AnswerEnvelopeParser.isLegacyClaimsArray(raw) && raw.contains("\"claim\"") && runCatching { JSONArray(raw.trim().removePrefix("```json")
-            .removePrefix("```").removeSuffix("```").trim()) }.isSuccess
+        AnswerEnvelopeParser.isLegacyClaimsArray(raw) && isClaims(raw)
+
+    /** The older form: a list whose every entry is a claim with its kind and its text. */
+    private fun isClaims(raw: String): Boolean = runCatching {
+        val all = JSONArray(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+        all.length() > 0 && (0 until all.length()).all { i -> all.getJSONObject(i).let { it.optString("type") in CLAIMS && it.has("text") } }
+    }.getOrDefault(false)
 
     /** The answer he reads, and the notes under it. A heading underlined with === is part of the answer. */
     fun parts(raw: String): Pair<String, Notes> {

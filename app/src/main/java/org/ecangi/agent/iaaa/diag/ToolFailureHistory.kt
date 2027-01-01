@@ -28,8 +28,9 @@ internal class ToolFailureHistory(private val file: File) {
                 "screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home" -> SCREEN
                 "photos_find", "photos_albums", "photos_move", "photos_copy", "photos_edit", "photos_trash",
                 "photos_restore", "photos_describe", "photos_share" -> PHOTOS
-                "remind_at", "schedule_daily", "cancel_schedule", "watch_start", "watch_stop", "watch_list", "set_alarm", "set_timer" -> SCHEDULE
-                "remember", "forget", "recall", "research_library", "use_skill" -> MEMORY
+                "remind_at", "schedule_daily", "cancel_schedule", "watch_start", "watch_stop", "watch_list", "set_alarm", "set_timer",
+                "forecast_make", "forecast_list", "forecast_settle" -> SCHEDULE
+                "remember", "forget", "recall", "research_library", "use_skill", "person_page", "person_page_write" -> MEMORY
                 "project_list", "project_brief", "project_update" -> PROJECT
                 else -> OTHER
             }

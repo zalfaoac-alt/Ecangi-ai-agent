@@ -17,6 +17,11 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
 import org.ecangi.agent.iaaa.watch.Watch
 import org.ecangi.agent.iaaa.watch.WatchCodec
 import org.ecangi.agent.iaaa.watch.WatchStore
+import org.ecangi.agent.iaaa.brief.PersonPage
+import org.ecangi.agent.iaaa.brief.PersonPages
+import org.ecangi.agent.iaaa.foresight.Forecast
+import org.ecangi.agent.iaaa.foresight.ForecastCodec
+import org.ecangi.agent.iaaa.foresight.ForecastStore
 import org.ecangi.agent.iaaa.skills.Skill
 import org.ecangi.agent.iaaa.skills.SkillStore
 import org.json.JSONArray
@@ -46,7 +51,7 @@ object BackupExtras {
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store } +
         PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + WatchStore.FILE_NAME + ExperienceStore.FILE_NAME +
-        org.ecangi.agent.iaaa.skills.SkillStore.FILE_NAME + DynamicProviderBackup.STORE
+        SkillStore.FILE_NAME + ForecastStore.FILE_NAME + PersonPages.FILE_NAME + DynamicProviderBackup.STORE
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -79,6 +84,8 @@ object BackupExtras {
         val topics = ThreadLedger(File(dir, ThreadLedger.FILE_NAME))
         val skills = SkillStore(File(dir, SkillStore.FILE_NAME))
         internal val watches = WatchStore(File(dir, WatchStore.FILE_NAME))
+        internal val forecasts = ForecastStore(File(dir, ForecastStore.FILE_NAME))
+        internal val people = PersonPages(File(dir, PersonPages.FILE_NAME))
         val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
         private val inbox = ExperienceInbox(File(dir, ExperienceInbox.FILE_NAME))
 
@@ -106,10 +113,11 @@ object BackupExtras {
         val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
         val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false,
         val usageHistoryIncomplete: Boolean = false, val topics: List<ThreadLedger.Card> = emptyList(),
-        val watches: List<Watch> = emptyList(), val skills: List<Skill> = emptyList()
+        val watches: List<Watch> = emptyList(), val skills: List<Skill> = emptyList(),
+        val forecasts: List<Forecast> = emptyList(), val people: List<PersonPage> = emptyList()
     ) {
         val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
-            promises.isEmpty() && topics.isEmpty() && skills.isEmpty() && watches.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
+            promises.isEmpty() && topics.isEmpty() && skills.isEmpty() && forecasts.isEmpty() && people.isEmpty() && watches.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -144,6 +152,7 @@ object BackupExtras {
             .put("topics", ThreadLedger.encode(s.topics.all()))
             .put("skills", SkillStore.encode(s.skills.all()))
             .put("watches", JSONArray(WatchCodec.encode(s.watches.all())))
+            .put("forecasts", ForecastCodec.encode(s.forecasts.all())).put("people", PersonPages.encode(s.people.all()))
             .put("learning", ExperienceCodec.encode(s.learned()))
             .apply {
                 if (usage.historyIncomplete) put("usage_history_incomplete", true)
@@ -227,7 +236,9 @@ object BackupExtras {
             reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete,
             if (root.has("topics")) ThreadLedger.decode(root.getJSONArray("topics")) else emptyList(),
             if (root.has("watches")) watches(root.getJSONArray("watches")) else emptyList(),
-            if (root.has("skills")) SkillStore.decode(root.getJSONArray("skills")) else emptyList())
+            if (root.has("skills")) SkillStore.decode(root.getJSONArray("skills")) else emptyList(),
+            if (root.has("forecasts")) ForecastCodec.decode(root.getJSONArray("forecasts")) else emptyList(),
+            if (root.has("people")) PersonPages.decode(root.getJSONArray("people")) else emptyList())
     }
 
     private fun watches(rows: JSONArray): List<Watch> = WatchCodec.decode(rows.toString()).also { all ->
@@ -244,6 +255,8 @@ object BackupExtras {
         s.promises.restore(p.promises)
         if (p.topics.isNotEmpty()) s.topics.mergeFrom(p.topics)
         if (p.skills.isNotEmpty()) s.skills.mergeFrom(p.skills)
+        if (p.forecasts.isNotEmpty()) s.forecasts.mergeFrom(p.forecasts)
+        if (p.people.isNotEmpty()) s.people.mergeFrom(p.people)
         if (p.watches.isNotEmpty()) s.watches.mergeFrom(p.watches)
         s.learning.mergeFrom(p.learning)
         return Counts(

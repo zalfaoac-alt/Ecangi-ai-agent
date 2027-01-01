@@ -26,7 +26,7 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             Mode.PLAIN_PROSE -> return ModelTurn("Hello there, how can I help you today?", finishReason = "stop")
             Mode.WAIT_FOR_STOP -> awaitCancellation()
             Mode.TRUNCATED -> return ModelTurn("[{\"type\":\"fact\",", finishReason = "length")
-            Mode.INVALID -> return ModelTurn("[{broken-json]", finishReason = "stop")
+            Mode.INVALID -> return ModelTurn(BROKEN, finishReason = "stop")
             else -> Unit
         }
         val toolResults = (0 until messages.length()).mapNotNull { i ->
@@ -74,6 +74,8 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
     }
 
     companion object {
+        /** The app's own form, cut in the middle: never free text, so never shown. */
+        const val BROKEN = "{\"mode\":\"chat\",\"answer\":broken-form"
         /** Bold, a GFM table with an in-cell citation, an uncited cell and a summary of a cited figure. */
         const val RICH_ANSWER = "**Summary**: the first report counts 500 units [1].\n\n" +
             "| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later page | 900 |\n\n" +

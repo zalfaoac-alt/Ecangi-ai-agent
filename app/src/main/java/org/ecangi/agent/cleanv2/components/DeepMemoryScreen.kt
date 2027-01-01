@@ -146,6 +146,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 memorySwitch(context)
+                meaningRow(context)
                 TextButton(onClick = { topics = true }) { Text(tr("مواضيعنا وأين وصلنا")) }
                 TextButton(onClick = { skills = true }) { Text(tr("مهارات تعلّمها Eagle")) }
                 preferencesCard(facts, store, ::factWriteApplied) { FactRow(it) }

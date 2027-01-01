@@ -32,6 +32,10 @@ object ApprovalPolicy {
         "overnight_cancel",
         // What he asked for is not taken back because a page says so.
         "undo_last_action",
+        // Nor may a page say how a forecast ended: on the day Eagle proves it itself.
+        "forecast_settle",
+        // A trial of a model costs a little: no page may start one.
+        "model_compare",
         // A message or file that was read can never close or change a commitment by itself.
         "commitment_decide"
     )
@@ -41,14 +45,17 @@ object ApprovalPolicy {
      * new file inside Eagle, replaces nothing, is sent nowhere and is shown to him as a card. A run without him
      * makes it too: it stays inside the phone.
      */
-    private val OWN_DOCUMENTS = setOf("create_document", "edit_document")
+    private val OWN_DOCUMENTS = setOf("create_document", "edit_document",
+        // Eagle's own notebooks on this phone: they are written from what was just read, order nothing, and are read back
+        // as outside content, never as his word.
+        "forecast_make", "person_page_write")
 
     /**
      * What stays inside the phone and can be taken back: it runs in his absence too (his rule of 1 Jan 2027). Whatever
      * needs the screen, leaves the phone, deletes, costs or calls work off waits for him ([canWait]).
      */
     private val INSIDE = setOf("remind_at", "watch_start", "project_update", "save_to_file", "remember", "learn_lesson",
-        "create_document", "edit_document", "photos_copy")
+        "create_document", "edit_document", "photos_copy", "forecast_make", "person_page_write")
 
     /** Kept for good and read back on every turn: an order given before reading is not enough to let a page write it. */
     private val NEVER_AHEAD = setOf("remember", "learn_lesson")
@@ -58,7 +65,9 @@ object ApprovalPolicy {
         "navigate", "find_nearby", "open_app", "screen_scroll", "screen_back", "screen_home"
     )
 
-    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now", "controlled_improvement", "advanced_reason")
+    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now", "controlled_improvement", "advanced_reason",
+        // From then on another service reads his conversations.
+        "model_use")
 
     private val STRICT = setOf("send_email", "delete_account", "uninstall_app")
 
@@ -76,7 +85,7 @@ object ApprovalPolicy {
         "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
         "creative_insight", "advanced_reason", "discovery_trial",
-        "overnight_status", "tool_find", "commitments_query"
+        "overnight_status", "tool_find", "commitments_query", "person_page", "forecast_list"
     )
 
     /**

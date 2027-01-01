@@ -37,6 +37,7 @@ private val TITLES: Map<String, String> = mapOf(
     "mcp_read" to "الموافقة على قراءة من خادم خارجي؟ / Approve reading from an external server?",
     "mcp_discover" to "الموافقة على البحث في سجل الخوادم؟ / Approve searching the server registry?",
     "tool_find" to "الموافقة على البحث عن أدوات لهذه المهمة؟ / Approve searching for tools for this task?",
+    "model_use" to "هل أشغّل هذا النموذج؟ / Use this model?",
     "mcp_add_server" to "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
 )
 
@@ -47,6 +48,8 @@ internal fun approvalTitle(tool: String): String =
 private val EXPLANATIONS: Map<String, String> = mapOf(
     "advanced_reason" to "سيُعاد إرسال سؤالك الحالي إلى المزود المختار لثلاثة مسارات على الأكثر، وقد تُحتسب كلفة. لا بحث خارجي. / Your current question will be sent to the selected provider for at most three paths and may incur usage. No external research.",
     "controlled_improvement" to "ستُجرى تجربة اصطناعية محلية ويُحفظ سجل نتيجتها فقط. لن تتغير الإعدادات أو الصلاحيات. / An offline synthetic experiment will run and only its evidence record will be saved. No settings or permissions will change.",
+    "model_use" to "سيجيبك هذا النموذج، وتصل كلمات محادثاتك إلى خدمته. تستطيع الرجوع عنه من الإعدادات. / " +
+        "This model will answer you, and the words of your conversations reach its service. You can change back in the settings.",
     "dial" to "أفتح لوحة الاتصال فقط؛ لن أتصل أنا، فالضغط على زر الاتصال بيدك. / " +
         "I only open the dialer; I never place the call, you press Call yourself.",
     "compose_message" to "أجهّز الرسالة للمراجعة؛ لن أرسلها أنا، فالإرسال بيدك. / " +

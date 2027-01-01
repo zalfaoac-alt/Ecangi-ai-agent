@@ -40,6 +40,7 @@ internal object OutboundRoutes {
         Route("UsageLedger", { "DeepSeek" }, { tr("سؤال عن رصيدك فقط") }, Guard.NOTHING_OF_HIS),
         Route("ProviderCatalog", { tr("مواقع النماذج") }, { tr("طلب قائمة النماذج") }, Guard.NOTHING_OF_HIS),
         Route("TrustedFreeContract", { "OpenRouter" }, { tr("سؤال عن حدود المفتاح") }, Guard.NOTHING_OF_HIS),
+        Route("MeaningFiles", { "Hugging Face" }, { tr("طلب تنزيل نموذج الذاكرة مرة واحدة") }, Guard.NOTHING_OF_HIS),
         Route("FreeProviderRuntime", { "OpenRouter" }, { tr("سؤال عن حدود المفتاح") }, Guard.NOTHING_OF_HIS)
     )
 

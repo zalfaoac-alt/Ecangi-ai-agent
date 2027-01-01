@@ -97,6 +97,7 @@ object Proactive {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getString("sent", "") == today.toString()) return Result.success()   // once a day
             if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) return Result.success()      // the owner's Stop
+            if (org.ecangi.agent.iaaa.brief.Briefs.speaks(app)) return Result.success()   // the written brief says it all
             val lines = runCatching { today(app) }.getOrDefault(emptyList())
             if (lines.isEmpty()) return Result.success()
             val said = Notices.post(app, Notice(NoticeKind.MORNING, "morning", tr("صباح الخير — ما ينتظرك اليوم"),

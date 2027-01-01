@@ -44,6 +44,8 @@ class DurableWritesTest {
         "ArchiveFormatAdapter.kt" to 1, "GmailAttachmentFiles.kt" to 1, "CommitmentPhone.kt" to 2,
         "ReadDocumentNativeTool.kt" to 1, "WebPdf.kt" to 1, "AuditFileFixture.kt" to 2, "PhonePdf.kt" to 1,
         "UpdateCheck.kt" to 1,
+        // The public meaning model: a part file, taken only when its SHA-256 is right, and brought again when it is not.
+        "MeaningFiles.kt" to 1,
         // A copy kept of a file that is already damaged; the damaged one itself stays.
         "FactBackend.kt" to 1,
         // Written to a place he chose outside Eagle, or to the printer; checked there.

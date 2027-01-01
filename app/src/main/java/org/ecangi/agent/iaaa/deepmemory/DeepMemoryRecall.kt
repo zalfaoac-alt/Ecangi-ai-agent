@@ -21,7 +21,7 @@ internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question:
                                           index: ArchiveIndex? = null): List<String> =
     // Archive index first: same ranking on the candidate rows. A failure, or an index still being built, falls back
     // to the full scan, which stays the authority.
-    index?.let { archive ->
+    (index?.let { archive ->
         runCatching { ArchiveSearch.past(sessions, question, previous.map { it.timestamp }.toSet(), archive) }.getOrNull()
     } ?: run {
         val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
@@ -32,7 +32,13 @@ internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question:
         if (best == null) emptyList()
         else ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }
             .map { rows[it.first] + " [" + refs[it.first].first + "]" }
-    }
+    }).let { found -> (found + if (HybridRetriever.near == null) emptyList() else sameMeaning(sessions, question, previous)).distinct().take(PAST_SNIPPETS) }
+
+/** Past conversations that spoke of it in other words; only with the model inside the phone. */
+private fun DeepMemory.sameMeaning(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
+    val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
+    return HybridRetriever.meant(question, refs.map { it.second }).take(PAST_SNIPPETS).map { refs[it].second + " [" + refs[it].first + "]" }
+}
 
 /**
  * Saved notes relevant to [question], under the same rules as facts: a secret (password, code, card number) never

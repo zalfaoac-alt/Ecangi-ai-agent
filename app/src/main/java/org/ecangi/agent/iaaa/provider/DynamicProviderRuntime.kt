@@ -69,18 +69,27 @@ internal object DynamicProviderRuntime {
         }
     }
 
-    /** Qualification is synthetic, and may only use a verified zero-price or explicitly authorized paid profile. */
-    suspend fun examine(context: Context, draft: DynamicProviderRegistry.Profile): ModelExam.Result {
-        val registry = DynamicProviderRegistry(context)
+    private fun whileUnchanged(registry: DynamicProviderRegistry, draft: DynamicProviderRegistry.Profile): () -> Unit {
         val stopGeneration = ScreenPolicy.stops
-        val current = {
+        return {
             if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                 throw CancellationException("Stopped by the owner")
             if (!registry.current(draft) || !draft.canExamine) throw ProviderFailure.Unavailable(
                 "Provider changed or not authorized.")
         }
+    }
+
+    /** The service itself, to be asked invented questions only, until he stops it or changes its settings. */
+    fun examinee(context: Context, draft: DynamicProviderRegistry.Profile): LLMProvider {
+        val registry = DynamicProviderRegistry(context)
+        return adapter(context, registry, draft, SpendMeter.Store(context), whileUnchanged(registry, draft))
+    }
+
+    /** Qualification is synthetic, and may only use a verified zero-price or explicitly authorized paid profile. */
+    suspend fun examine(context: Context, draft: DynamicProviderRegistry.Profile): ModelExam.Result {
+        val current = whileUnchanged(DynamicProviderRegistry(context), draft)
         current()
-        val provider = adapter(context, registry, draft, SpendMeter.Store(context), current)
+        val provider = examinee(context, draft)
         val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
         val result = ModelExam.run(provider, receipt)
         if (result != ModelExam.Result.PASSED) return result

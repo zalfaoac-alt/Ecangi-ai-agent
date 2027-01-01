@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
@@ -175,6 +176,7 @@ private fun services() {
 private fun tools() {
     opens(tr("الوحدات"), Icons.Default.Widgets, "settings-modules") { ModulesScreen(it) }
     opens(tr("ما يراقبه Eagle لك"), Icons.Default.Visibility, "settings-watches") { watchScreen(onClose = it) }
+    opens(tr("توقعات Eagle"), Icons.Default.Insights, "settings-forecasts") { forecastScreen(onClose = it) }
     opens(tr("الأدوات الخارجية"), Icons.Default.Build, "settings-external-tools") { McpToolsScreen(it) }
     opens(tr("اقتراحات التحسين"), Icons.Default.Lightbulb, "settings-proposals") { ProposalsScreen(it) }
 }
