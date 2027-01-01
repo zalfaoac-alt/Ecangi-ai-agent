@@ -1715,3 +1715,20 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permission
 قد تحرّك مالك. لا رجعة عن هذا بعد التنفيذ.	It may move your money. This cannot be undone.	Il peut déplacer votre argent. Irréversible après exécution.
 يقول الخادم إنها قد تحذف أو تغيّر ما لا يُستعاد.	The server says it may delete or change what cannot be recovered.	Le serveur dit qu’il peut supprimer ou changer ce qui ne se récupère pas.
+أضف تطبيقاً	Add an app	Ajouter une application
+الوضع المحلي الصارم مشغّل، فلا يسأل Eagle أي خدمة خارجية.	Strict local mode is on, so Eagle asks no outside service.	Le mode local strict est activé : Eagle n’interroge aucun service externe.
+أضف مفتاح Composio من «مفاتيح الخدمات» أولاً، ثم اختر التطبيقات هنا.	Add a Composio key under “Service keys” first, then choose apps here.	Ajoutez d’abord une clé Composio dans « Clés des services », puis choisissez vos applications ici.
+لا تطبيق بهذا الاسم. جرّب اسمه بالإنكليزية.	No app with that name. Try its English name.	Aucune application de ce nom. Essayez son nom anglais.
+يعمل بلا تسجيل دخول.	Works without signing in.	Fonctionne sans connexion.
+موصول.	Connected.	Connectée.
+حالة الربط غير معروفة الآن.	The state of the link is not known now.	L’état du lien est inconnu pour le moment.
+غير موصول. يُوصل بضغطة ثم تسجيل دخولك في صفحة التطبيق.	Not connected. One tap, then you sign in on the app’s page.	Non connectée. Un appui, puis vous vous connectez sur la page de l’application.
+يطلب هذا التطبيق مفتاحاً خاصاً بك من موقعه قبل وصله.	This app needs a key of your own from its site before it can be connected.	Cette application demande une clé personnelle de son site avant la connexion.
+أبحث…	Searching…	Recherche…
+دليل التطبيقات	App directory	Répertoire des applications
+ابحث عن تطبيق	Search for an app	Chercher une application
+الوصل يجري عبر حسابك في Composio. وقد يطلب التطبيق نفسه اشتراكاً؛ سعره في صفحته الرسمية.	Linking goes through your Composio account. The app itself may ask for a subscription; its price is on its official page.	La liaison passe par votre compte Composio. L’application peut demander un abonnement ; son prix est sur sa page officielle.
+صِل	Connect	Connecter
+الصفحة الرسمية	Official page	Page officielle
+يظهر %s من %s. اكتب اسماً لتضييق القائمة.	Showing %s of %s. Type a name to narrow the list.	%s sur %s affichées. Écrivez un nom pour réduire la liste.
+تعذّر فتح الدليل الآن. تحقق من الإنترنت ومن مفتاح Composio.	The directory could not be opened now. Check the internet and the Composio key.	Impossible d’ouvrir le répertoire. Vérifiez Internet et la clé Composio.

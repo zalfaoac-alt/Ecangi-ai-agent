@@ -37,6 +37,13 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS).callTimeout(CALL_SECONDS, TimeUnit.SECONDS).build()
     private val accounts = "https://backend.composio.dev/api/v3.1/connected_accounts".toHttpUrl()
 
+    /** The apps he can connect; only his search words are sent. */
+    fun directory(search: String): AppDirectory.Found {
+        val (code, body) = send(Request.Builder().url(AppDirectory.address(search)))
+        if (code !in OK) throw refused(code)
+        return AppDirectory.read(parsed(body)) ?: stop()
+    }
+
     fun list(): List<Row> {
         val url = accounts.newBuilder().addQueryParameter("user_ids", "owner")
             .addQueryParameter("limit", "$MOST").build()

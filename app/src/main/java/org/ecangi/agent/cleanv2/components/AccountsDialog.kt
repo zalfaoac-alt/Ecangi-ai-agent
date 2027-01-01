@@ -53,6 +53,8 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
         rules = AccountRules.all()
     }
     val entries = AccountList.entries(rules, live)
+    var directory by remember { mutableStateOf(false) }
+    if (directory) appDirectory(live) { directory = false; round++ }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(AccountsText.title(language)) },
@@ -61,6 +63,9 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
                 if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 if (notice.isNotEmpty()) Text(notice, Modifier.announced())
+                TextButton(onClick = { directory = true }, modifier = Modifier.testTag("accounts-add")) {
+                    Text(org.ecangi.agent.cleanv2.tr("أضف تطبيقاً"))
+                }
                 if (entries.isEmpty()) Text(AccountsText.empty(language))
                 if (AccountRulesText.twoRoutes(rules)) Text(AccountsText.twoRoutes(language),
                     style = MaterialTheme.typography.bodySmall)

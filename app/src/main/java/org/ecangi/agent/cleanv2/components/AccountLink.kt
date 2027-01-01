@@ -90,7 +90,8 @@ private suspend fun finish(context: Context, entry: AccountList.Entry): String =
     }
 }
 
-private suspend fun renew(context: Context, toolkit: String): String {
+/** Opens the app's own sign-in page in the browser; the words say what he does next. */
+internal suspend fun renew(context: Context, toolkit: String): String {
     val url = offMain {
         try { ComposioKey(context).client().link(toolkit) } catch (_: ComposioFailure) { null }
     } ?: return tr("تعذّر تجهيز رابط التجديد الآن. حاول من جديد.")
