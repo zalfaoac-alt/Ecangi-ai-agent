@@ -140,20 +140,26 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         await("new work is allowed after switching on") { clicks == 2 }
     }
 
-    /** The question Eagle shows over the app: its buttons are found in the windows of the accessibility service. */
+    private fun yesOrNo(windows: List<android.view.accessibility.AccessibilityWindowInfo>, label: String) = windows
+        .filter { it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+        .firstNotNullOfOrNull { w -> w.root?.findAccessibilityNodeInfosByText(label).orEmpty().firstOrNull { it.text?.toString() == label } }
+
+    /**
+     * The question Eagle shows over the app. Its buttons refuse touches through other windows, and from Android 14 on
+     * that also hides them from every service that is not a declared aid for disabled people: another app, and Eagle's
+     * own service, cannot press yes for him. The test presses it as such an aid does.
+     */
     private fun answerCard(label: String, asked: Deferred<JSONObject>) {
-        fun seen() = EagleAccessibilityService.instance?.windows.orEmpty().joinToString { w ->
-            "${w.type}:${w.title}:${w.root?.packageName}:" + w.root?.let { r -> (0 until r.childCount).map { r.getChild(it)?.text } } }
+        val aid = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        aid.serviceInfo = aid.serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
         fun told() = if (!asked.isCompleted) "still waiting" else
             asked.getCompletionExceptionOrNull()?.stackTraceToString() ?: asked.getCompleted().toString().take(400)
-        await("the question is on the screen", { "the tool: ${told()}; windows: ${seen()}" }) {
-            EagleAccessibilityService.instance?.windows.orEmpty().any { window ->
-                window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
-                    window.root?.findAccessibilityNodeInfosByText(label).orEmpty()
-                        .firstOrNull { it.text?.toString() == label }
-                        ?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
-            }
-        }
+        await("the question is on the screen", { "the tool: ${told()}; windows: ${aid.windows}" }) { yesOrNo(aid.windows, label) != null }
+        if (android.os.Build.VERSION.SDK_INT >= 34)
+            assertEquals("Eagle cannot press it itself", null, yesOrNo(EagleAccessibilityService.instance?.windows.orEmpty(), label))
+        assertTrue(yesOrNo(aid.windows, label)!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
     }
 
     private fun pay(answer: String?): JSONObject = runBlocking {
