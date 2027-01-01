@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_chats">المحادثات</string>
+    <string name="drawer_temporary">محادثة مؤقتة (لا تُحفظ)</string>
+    <string name="drawer_memory">الذاكرة</string>
+    <string name="drawer_files">الملفات</string>
+    <string name="drawer_background_tasks">المهام الخلفية</string>
+    <string name="drawer_long_tasks">المهام الطويلة</string>
+    <string name="drawer_settings">الإعدادات</string>
+    <string name="drawer_files_and_photos">الملفات والصور</string>
+    <string name="drawer_service_enable">تفعيل الخدمة</string>
+    <string name="drawer_service_stop">إيقاف الخدمة</string>
+    <string name="drawer_floating_buttons">الأزرار العائمة</string>
+    <string name="drawer_language">اللغة</string>
+    <string name="chat_input_hint">اكتب لإيجل…</string>
+    <string name="chat_thinking">يفكّر…</string>
+    <string name="chat_disclaimer">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
+    <string name="drawer_stop_storage_failed">الخدمة متوقفة الآن، لكن تعذّر حفظ قرار الإيقاف. لا تعد تشغيل إيجل قبل إمكان حفظ الإيقاف.</string>
+    <string name="drawer_stop_retry">إعادة محاولة حفظ الإيقاف</string>
+    <string name="drawer_stop_finishing">توقف إيجل، لكن ذاكرة الهاتف لم تُنهِ بعد حفظ سجل تعلّم واحد بدأ قبل الإيقاف مباشرة. يختفي هذا السطر عند انتهائه.</string>
+</resources>

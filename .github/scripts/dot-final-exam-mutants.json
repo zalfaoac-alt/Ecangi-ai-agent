@@ -1,0 +1,57 @@
+[
+  {
+    "id": "M01",
+    "path": "app/src/main/java/org/ecangi/agent/iaaa/UsageLedgerCodec.kt",
+    "source_sha256": "4481bd28f7f059571a4d6d6296709c85bbd2498b9286315931beae880f25bec2",
+    "before": "day.copy(partial = day.partial || pending.isNotEmpty())",
+    "after": "day.copy(partial = day.partial)",
+    "test_class": "org.ecangi.agent.iaaa.IndependentStateOracleTest",
+    "test_method": "allOrderingsOfMeasuredRefusedLostAndBudgetEventsPreserveExactUsageState",
+    "expected": "baseline PASS; mutated fresh same test behavioral AssertionError; restore exact bytes",
+    "actual": "NOT RUN"
+  },
+  {
+    "id": "M02",
+    "path": "app/src/main/java/org/ecangi/agent/iaaa/execution/TaskMachine.kt",
+    "source_sha256": "b7562f4b533646d23c02b97691d3d6a49af74cec3f51e579434c0722a09834b8",
+    "before": "put(State.OUTCOME_UNKNOWN to Event.CANCEL, State.OUTCOME_UNKNOWN)",
+    "after": "put(State.OUTCOME_UNKNOWN to Event.CANCEL, State.CANCELLED)",
+    "test_class": "org.ecangi.agent.iaaa.IndependentStateOracleTest",
+    "test_method": "everyTaskStateAndEventRespectsTerminalApprovalAndUncertainEffectInvariants",
+    "expected": "baseline PASS; mutated fresh same test behavioral AssertionError; restore exact bytes",
+    "actual": "NOT RUN"
+  },
+  {
+    "id": "M03",
+    "path": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/MemoryReplayFence.kt",
+    "source_sha256": "815dd0d991fa5c56f832753b35a891d723068f0887fcdc77d000678f650b7e3d",
+    "before": "if (!permit.holds() || !available()) initialRevoked = true",
+    "after": "if (!permit.holds() || !available()) initialRevoked = false",
+    "test_class": "org.ecangi.agent.iaaa.deepmemory.MemoryReplayFenceTest",
+    "test_method": "initialContextRevocationBeforeFirstRequestRetainsUnrelatedInput",
+    "expected": "baseline PASS; mutated fresh same test behavioral AssertionError; restore exact bytes",
+    "actual": "NOT RUN"
+  },
+  {
+    "id": "M04",
+    "path": "app/src/main/java/org/ecangi/agent/iaaa/selfcheck/AuditReport.kt",
+    "source_sha256": "d684aece5813b4e3045e2322f01a52c58795964887f9ca2cce4fb925766dfe53",
+    "before": "if (terminalError.isNotEmpty() && !terminalExplained) return WeeklyKind.FAILURE",
+    "after": "if (terminalError.isNotEmpty() && !terminalExplained && blocked.isNotEmpty()) return WeeklyKind.NEAR_MISS\n        if (terminalError.isNotEmpty() && !terminalExplained) return WeeklyKind.FAILURE",
+    "test_class": "org.ecangi.agent.iaaa.selfcheck.AuditReportMixedIncidentTest",
+    "test_method": "safetyRefusalCannotConcealIndependentTerminalFailure",
+    "expected": "baseline PASS; mutated fresh same test behavioral AssertionError; restore exact bytes",
+    "actual": "NOT RUN"
+  },
+  {
+    "id": "M05",
+    "path": "app/src/main/java/org/ecangi/agent/iaaa/learning/ExperienceObserver.kt",
+    "source_sha256": "00966eec3a2ab0099e41d9a5fdc57d1e182766dc30c302f1bd7ab8f3cc610fc4",
+    "before": "status == StepVerifier.Status.UNCONFIRMED || status == StepVerifier.Status.PARTIAL -> null",
+    "after": "status == StepVerifier.Status.UNCONFIRMED || status == StepVerifier.Status.PARTIAL -> Outcome.WORKED",
+    "test_class": "org.ecangi.agent.iaaa.learning.LearningReceiptWitnessTest",
+    "test_method": "partiallyCompletedActionCannotTrainTheToolAsWorked",
+    "expected": "baseline PASS; mutated fresh same test behavioral AssertionError; restore exact bytes",
+    "actual": "NOT RUN"
+  }
+]

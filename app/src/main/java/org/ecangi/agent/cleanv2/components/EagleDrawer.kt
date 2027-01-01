@@ -1,0 +1,164 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WorkOutline
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import org.ecangi.agent.cleanv2.ChatHistoryManager
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.offMain
+
+/**
+ * Owner's choice (Dec 10 2026): as few buttons as possible on the chat screen (menu, title, new chat). This side menu
+ * holds what he opens every day; every choice about how Eagle looks and works is in [settingsScreen] (UI-11, UI-13).
+ */
+internal enum class DrawerEntry(val label: Int, val tag: String) {
+    CHATS(R.string.drawer_chats, "drawer-chats"),
+    TEMPORARY(R.string.drawer_temporary, "drawer-temporary"),
+    MEMORY(R.string.drawer_memory, "drawer-memory"),
+    PROMISES(R.string.promises_title, "drawer-promises"),
+    BACKGROUND_TASKS(R.string.drawer_background_tasks, "drawer-background-tasks"),
+    LONG_TASKS(R.string.drawer_long_tasks, "drawer-long-tasks"),
+    SETTINGS(R.string.drawer_settings, "drawer-settings");
+
+    companion object {
+        /** Pure: the entries shown; a temporary chat (no history, no files) offers no new temporary chat inside it. */
+        fun shown(inTemporaryChat: Boolean): List<DrawerEntry> = values().filter {
+            !inTemporaryChat || it !in setOf(TEMPORARY, PROMISES)
+        }
+    }
+}
+
+private fun icon(entry: DrawerEntry): ImageVector = when (entry) {
+    DrawerEntry.CHATS -> Icons.Default.QuestionAnswer
+    DrawerEntry.TEMPORARY -> Icons.Default.VisibilityOff
+    DrawerEntry.MEMORY -> Icons.Default.Psychology
+    DrawerEntry.PROMISES -> Icons.Default.Handshake
+    DrawerEntry.BACKGROUND_TASKS -> Icons.Default.WorkOutline
+    DrawerEntry.LONG_TASKS -> Icons.Default.Checklist
+    DrawerEntry.SETTINGS -> Icons.Default.Settings
+}
+
+@Composable
+internal fun EagleDrawerContent(
+    inTemporaryChat: Boolean,
+    onEntry: (DrawerEntry) -> Unit,
+    filesAndPhotos: @Composable () -> Unit
+) {
+    ModalDrawerSheet(Modifier.testTag("eagle-drawer")) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            Text("Eagle", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary)
+            if (!inTemporaryChat) newPhoneEntry()
+            DrawerEntry.shown(inTemporaryChat).forEach { entry ->
+                NavigationDrawerItem(
+                    label = { Text(stringResource(entry.label)) },
+                    icon = { Icon(icon(entry), contentDescription = null) },
+                    selected = false,
+                    onClick = { onEntry(entry) },
+                    modifier = Modifier.testTag(entry.tag)
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            ServiceControls()
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text(stringResource(R.string.drawer_files_and_photos), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.padding(horizontal = 8.dp)) { filesAndPhotos() }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** On a phone without any chat yet, bringing Eagle over from the old phone comes first; later it is in the settings. */
+@Composable
+private fun newPhoneEntry() {
+    val context = LocalContext.current.applicationContext
+    val fresh by produceState(false) {
+        value = offMain { ChatHistoryManager.loadSessions(context).isEmpty() && !ChatHistoryManager.unreadable }
+    }
+    if (fresh) PhoneTransferControls(firstLaunch = true)
+}
+
+/** The owner's Stop state, following every change (his Stop, his «فعّل الخدمة», the menu). */
+@Composable
+internal fun rememberServiceStopped(): Boolean {
+    var stopped by remember { mutableStateOf(ScreenPolicy.stopped.get()) }
+    DisposableEffect(Unit) {
+        val listener: (Boolean) -> Unit = { stopped = it }
+        ScreenPolicy.addStopListener(listener); stopped = ScreenPolicy.stopped.get()
+        onDispose { ScreenPolicy.removeStopListener(listener) }
+    }
+    return stopped
+}
+
+/** Stop / enable the service from inside Eagle: always one tap away, never inside the settings. */
+@Composable
+private fun ServiceControls() {
+    val stopped = rememberServiceStopped()
+    NavigationDrawerItem(
+        label = { Text(stringResource(if (stopped) R.string.drawer_service_enable else R.string.drawer_service_stop)) },
+        icon = { Icon(if (stopped) Icons.Default.PlayArrow else Icons.Default.Stop, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-service"),
+        onClick = { if (stopped) ScreenPolicy.resume(byOwner = true) else ScreenPolicy.stopAll(byOwner = true) })
+}
+
+/** Shown above the message box only while the service is stopped: one tap enables it again. */
+@Composable
+internal fun ServiceStoppedBar() {
+    if (!rememberServiceStopped()) return
+    val stopSaved by ScreenPolicy.ownerStopDurable.collectAsState()
+    if (!stopSaved) {
+        Text(stringResource(R.string.drawer_stop_storage_failed),
+            modifier = Modifier.padding(horizontal = 12.dp).announced(), color = MaterialTheme.colorScheme.error)
+        Button(onClick = { ScreenPolicy.stopAll(byOwner = true) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(stringResource(R.string.drawer_stop_retry))
+        }
+    }
+    val finishing by org.ecangi.agent.iaaa.learning.LearningPermit.unresolved.collectAsState()
+    if (finishing) Text(stringResource(R.string.drawer_stop_finishing),
+        modifier = Modifier.padding(horizontal = 12.dp).testTag("eagle-stop-finishing").announced(),
+        color = MaterialTheme.colorScheme.error)
+    Button(onClick = { ScreenPolicy.resume(byOwner = true) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-enable-service")) {
+        Icon(Icons.Default.PlayArrow, contentDescription = null)
+        Text(stringResource(R.string.drawer_service_enable))
+    }
+}

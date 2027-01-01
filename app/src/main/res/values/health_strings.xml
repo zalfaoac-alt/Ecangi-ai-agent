@@ -1,0 +1,32 @@
+<resources>
+    <string name="health_copy_safe">Copy safe summary</string>
+    <string name="health_copy_done">Copied safe summary</string>
+    <string name="health_local_spend">Recorded provider spend (not a bill)</string>
+    <string name="health_spend_unavailable">Local usage totals are unavailable.</string>
+    <string name="health_tool_failures">Tool failures and refusals</string>
+    <string name="health_failure_coverage">Includes actions blocked by Eagle. Refusals, stops, and cancellations by the owner are excluded.</string>
+    <string name="health_failure_unavailable">Failure history is unavailable.</string>
+    <string name="health_failure_empty">No failures recorded in the retained history.</string>
+    <string name="health_blocked_by_eagle">Blocked by Eagle</string>
+    <string name="health_audit_heading">Self-Audit evidence</string>
+    <string name="health_audit_unavailable">Self-Audit evidence is unavailable.</string>
+    <string name="health_audit_copy">Copy Self-Audit summary</string>
+    <string name="health_audit_copied">Self-Audit summary copied</string>
+    <string name="health_audit_share">Export full Self-Audit evidence</string>
+    <string name="health_audit_save_error">The Self-Audit report could not be saved.</string>
+    <string name="health_suite_mode">Audit mode: %1$s</string>
+    <string name="health_suite_local">Local</string>
+    <string name="health_suite_fixture">Synthetic fixtures</string>
+    <string name="health_suite_live">Live</string>
+    <string name="health_suite_start">Run Self-Check</string>
+    <string name="health_suite_stop">Stop Self-Check</string>
+    <string name="health_suite_current">%1$s · trial %2$s of at most %3$s · %4$s completed</string>
+    <string name="health_suite_local_ready">Local checks run native arithmetic only, with no model, network, or charge.</string>
+    <string name="health_suite_ready">Synthetic fixtures do not contact any provider or incur charges.</string>
+    <string name="health_suite_unavailable">This mode is not tested here. Live also requires an explicit start and a cost estimate.</string>
+    <string name="health_suite_local_finished">Local run ended: %1$s passed out of %2$s; %3$s scenarios not run.</string>
+    <string name="health_suite_finished">Fixture run ended: %1$s passed out of %2$s; %3$s scenarios not run.</string>
+    <string name="health_suite_stopped">Self-Check stopped. No completed result is claimed.</string>
+    <string name="health_suite_critical">Critical failure. See the Self-Audit evidence.</string>
+    <string name="health_suite_incomplete">Self-Check did not complete. No success is claimed.</string>
+</resources>

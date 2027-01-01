@@ -1,0 +1,138 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WorkOutline
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+
+internal const val EMPTY_STATE_PROMPT = "What can I help with?"
+
+// At 344dp of content, four equal tiles with 8dp gaps still have 80dp each.
+internal fun homeTileColumnCount(contentWidthDp: Float, fontScale: Float): Int =
+    if (contentWidthDp >= 344f && fontScale <= 1.15f) 4
+    else if (contentWidthDp >= 184f && fontScale <= 1.55f) 2 else 1
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChatEmptyState(
+    onDraft: (String) -> Unit,
+    approvalOpen: Boolean, showSavedTasks: Boolean, photo: @Composable (Modifier) -> Unit
+) {
+    var tasksOpen by androidx.compose.runtime.remember(approvalOpen) { androidx.compose.runtime.mutableStateOf(false) }
+    if (tasksOpen && !approvalOpen) LongTasksDialog { tasksOpen = false }
+    val search = stringResource(R.string.eagle_draft_search)
+    val jobs = stringResource(R.string.eagle_draft_jobs)
+    val quiz = stringResource(R.string.eagle_draft_quiz)
+    Column(Modifier.fillMaxSize().testTag("eagle-command-home").verticalScroll(rememberScrollState())
+        .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.eagle_visual_title), style = MaterialTheme.typography.headlineSmall, color = EaglePalette.Ink)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        ApprovedAvatarPortrait(Modifier.align(Alignment.Center), listening = false)
+        }
+        Text(stringResource(R.string.eagle_visual_idle),
+            color = EaglePalette.Subtle, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium)
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            FlowRow(Modifier.fillMaxWidth().testTag("eagle-quick-actions"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = homeTileColumnCount(maxWidth.value, fontScale)) {
+                photo(Modifier.weight(1f))
+                EagleActionTile(R.string.eagle_action_search, TileLook(Icons.Default.Search, EaglePalette.Violet),
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
+                EagleActionTile(R.string.eagle_action_jobs, TileLook(Icons.Default.WorkOutline, EaglePalette.Amber),
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
+                EagleActionTile(R.string.eagle_action_quiz, TileLook(Icons.Default.Checklist, EaglePalette.Cyan),
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
+            }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EaglePalette.Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline)) {
+            LongTaskStatusButton(enabled = !approvalOpen, showRows = showSavedTasks && !approvalOpen && !tasksOpen,
+                onClick = { tasksOpen = true })
+        }
+    }
+}
+
+
+/** The drawing on a tile, and its colour. */
+internal class TileLook(val icon: ImageVector, val tint: androidx.compose.ui.graphics.Color)
+
+@Composable
+internal fun EagleActionTile(label: Int, look: TileLook,
+    modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    OutlinedButton(onClick = onClick, enabled = enabled,
+        modifier = modifier.why(WhyNot.approval(!enabled)).heightIn(min = 67.dp).background(
+            Brush.linearGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape),
+        shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(look.icon, null, tint = look.tint, modifier = Modifier.size(22.dp))
+            Text(stringResource(label), color = EaglePalette.Ink, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+        }
+    }
+}
+
+/** The home screen projects the saved state; it does not launch jobs or infer their success. */
+@Composable
+internal fun HomeTaskRows(tasks: List<ExecutionStore.Task>, openTasks: () -> Unit) {
+    val rows = remember(tasks) {
+        tasks.asReversed().distinctBy { it.id }
+            .sortedWith(compareBy<ExecutionStore.Task> {
+                when (it.state) {
+                    State.WAITING_FOR_APPROVAL, State.OUTCOME_UNKNOWN -> 0
+                    State.RUNNING, State.VERIFYING -> 1
+                    else -> if (it.state.terminal) 3 else 2
+                }
+            }.thenByDescending { it.updated }).take(3)
+    }
+    Column(Modifier.fillMaxWidth().testTag("eagle-home-task-list").padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (task in rows) key(task.id) {
+            val total = task.steps.size
+            val verified = task.steps.count { it.state == ExecutionStore.StepState.DONE && it.verified == true }
+            val status = when {
+                task.state == State.COMPLETED && (total == 0 || verified != total) ->
+                    stringResource(R.string.eagle_home_task_unverified)
+                task.state == State.COMPLETED -> stringResource(R.string.eagle_home_task_verified)
+                else -> longTaskStateLabel(task.state)
+            }
+            Surface(onClick = openTasks, shape = RoundedCornerShape(12.dp), color = EaglePalette.Raised,
+                modifier = Modifier.fillMaxWidth().testTag("eagle-home-task-row")) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(task.goal, color = EaglePalette.Ink, style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(status, color = EaglePalette.Subtle, style = MaterialTheme.typography.labelMedium)
+                    if (total > 0) {
+                        Text(stringResource(R.string.eagle_home_task_progress, verified, total),
+                            color = EaglePalette.Subtle, style = MaterialTheme.typography.labelSmall)
+                        LinearProgressIndicator(progress = { verified.toFloat() / total },
+                            modifier = Modifier.fillMaxWidth(), color = EaglePalette.Cyan, trackColor = EaglePalette.Panel)
+                    }
+                }
+            }
+        }
+    }
+}

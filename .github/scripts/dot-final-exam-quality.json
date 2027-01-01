@@ -1,0 +1,30 @@
+{
+  "original_workflow_sha256": "18720e7a2566bd5463dcf17cd7367dcaad740a2763d7a4de098ce954708792a6",
+  "checks": [
+    {
+      "name": "Check 1 \u2014 new production .kt must have a matching test",
+      "command": "echo \"=== Check 1: new production files must have tests ===\"\nMISSING=0\nBASELINE=\".quality-gate-baseline.txt\"\nBASE_COUNT=$( [ -f \"$BASELINE\" ] && wc -l < \"$BASELINE\" || echo 0 )\necho \"Baseline: $BASE_COUNT grandfathered files\"\nfor f in $(find app/src/main -name \"*.kt\" -type f); do\n  # Grandfathered debt\n  if [ -f \"$BASELINE\" ] && grep -qxF \"$f\" \"$BASELINE\"; then\n    continue\n  fi\n  # Trivial files (no test needed)\n  NAME=$(basename \"$f\" .kt)\n  case \"$NAME\" in\n    IgnacioApplication|Theme|Color|MainActivity) continue ;;\n  esac\n  # Require a test\n  if ! find app/src/test -name \"${NAME}Test.kt\" -type f | grep -q .; then\n    # Allow tools/ to have a shared test\n    if [[ \"$f\" == *\"/tools/\"* ]] && find app/src/test -path \"*tools*\" -name \"*ToolsTest.kt\" | grep -q .; then\n      continue\n    fi\n    echo \"MISSING TEST: $f (NEW file, no matching test)\"\n    MISSING=$((MISSING+1))\n  fi\ndone\nif [ \"$MISSING\" -gt 0 ]; then\n  echo \"::error::Quality Gate failed: $MISSING NEW files have no test. Add tests, or add to $BASELINE (not recommended).\"\n  exit 1\nfi\necho \"OK: all NEW production files have tests\"\n",
+      "sha256": "1ccd04342d02dcd74a568342eeffa55e6465bd78bcef846605bee70f0c72f929"
+    },
+    {
+      "name": "Check 2 \u2014 no production file exceeds 300 lines",
+      "command": "echo \"=== Check 2: production files must be <= 300 lines ===\"\nVIOLATIONS=0\nfor f in $(find app/src/main -name \"*.kt\" -type f); do\n  LINES=$(wc -l < \"$f\")\n  if [ \"$LINES\" -gt 300 ]; then\n    echo \"TOO LARGE: $f ($LINES lines, max 300)\"\n    VIOLATIONS=$((VIOLATIONS+1))\n  fi\ndone\nif [ \"$VIOLATIONS\" -gt 0 ]; then\n  echo \"::error::Quality Gate failed: $VIOLATIONS files exceed 300 lines\"\n  exit 1\nfi\necho \"OK: all production files <= 300 lines\"\n",
+      "sha256": "af7eec2deadcef006aae921e75497ad13f187004f0e42cf7202b899f8ce32af1"
+    },
+    {
+      "name": "Check 3 \u2014 test count must not decrease",
+      "command": "echo \"=== Check 3: test count must not decrease ===\"\n# Baseline: 44 tests at commit c7203ae\n# This check is a manual reminder; it can be skipped if the branch diverges.\n# We trust the developer not to delete tests; a full check requires\n# comparing to a previous state which is complex in CI.\n# For now: just count and print.\nCOUNT=$(grep -r \"@Test\" app/src/test --include=\"*.kt\" | wc -l)\necho \"Current @Test count: $COUNT\"\nif [ \"$COUNT\" -lt 44 ]; then\n  echo \"::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT\"\n  exit 1\nfi\necho \"OK: test count = $COUNT (>= baseline 44)\"\n",
+      "sha256": "12e05f749289a4178eea2d25244f674db12d1459780455f21203b6f9d36c2ca9"
+    },
+    {
+      "name": "Check 4 \u2014 keep Android platform backups disabled",
+      "command": "python3 .github/scripts/check-private-backup-policy.py",
+      "sha256": "abf88dc5b3cee7b0b5717484f9764366b6910e459e055f1e029601b42284c644"
+    },
+    {
+      "name": "Check 5 \u2014 validate the JUnit evidence gate against synthetic failures",
+      "command": "python3 .github/scripts/test_check_junit_evidence.py\npython3 .github/scripts/test_requirement_evidence.py\npython3 .github/scripts/test_evidence_hardening.py\n",
+      "sha256": "556061c95305bd1df09e1007229bb40c4c263eabb3c5a886ab709cb9af3db60f"
+    }
+  ]
+}

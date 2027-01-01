@@ -1,0 +1,7 @@
+# Baseline. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
+only=all,owner
+repeats=3
+shards=17
+model=unsloth/Qwen3.5-4B-GGUF:Q4_K_M
+# commit whose app is measured (the exam itself always comes from the pushed commit); empty = the pushed commit
+app=0c738520386fab125fea55579b5166fd60071c99

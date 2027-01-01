@@ -1,0 +1,14 @@
+{
+  "decision": "APPROVED",
+  "reviewed_head_sha": "40a1ba3634cd2da43b606dff2f0522ccbcea67cd",
+  "date": "2027-01-01",
+  "reviewer": "Independent Claude session that wrote none of the code (range 9689eec4..40a1ba36, five reports); the author session read all main sources line by line",
+  "evidence": {
+    "RAT-01": ".github/scripts/quality_ratchet.py:13",
+    "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
+    "RAT-03": ".github/scripts/quality_ratchet.py:109",
+    "RAT-04": ".github/scripts/quality_ratchet.py:53",
+    "RAT-05": ".github/quality/ratchet-baseline.json:54"
+  },
+  "notes": "EAGLE-BASE-1+7. Review: V1-V9, R1-R5, S1 and T1 corrected, accepted on this SHA with no open fault of weight. Runs on it: JVM 53062232049, quality 53062234062, Android 14/15 53062236039, G02 53062238230. The quality limits were not relaxed. Tests were changed where the owner's decisions of 31 December 2026 changed the rule (no budget = no paid request; Stop is final) or where a test stated a fault; the list is in the reading record. Not proved: a real phone, live models, Dot's audit (paused by the owner). This is not a yes to merge or to build an APK."
+}

@@ -1,0 +1,32 @@
+<resources>
+    <string name="health_copy_safe">Copier le résumé sécurisé</string>
+    <string name="health_copy_done">Résumé sécurisé copié</string>
+    <string name="health_local_spend">Dépenses enregistrées par fournisseur (hors facture)</string>
+    <string name="health_spend_unavailable">Les totaux locaux sont indisponibles.</string>
+    <string name="health_tool_failures">Échecs et refus des outils</string>
+    <string name="health_failure_coverage">Inclut les actions bloquées par Eagle. Les refus, arrêts et annulations du propriétaire sont exclus.</string>
+    <string name="health_failure_unavailable">L’historique des échecs est indisponible.</string>
+    <string name="health_failure_empty">Aucun échec dans l’historique conservé.</string>
+    <string name="health_blocked_by_eagle">Bloqué par Eagle</string>
+    <string name="health_audit_heading">Preuves de l’auto-audit</string>
+    <string name="health_audit_unavailable">Les preuves de l’auto-audit sont indisponibles.</string>
+    <string name="health_audit_copy">Copier le résumé de l’auto-audit</string>
+    <string name="health_audit_copied">Résumé de l’auto-audit copié</string>
+    <string name="health_audit_share">Exporter les preuves complètes de l’auto-audit</string>
+    <string name="health_audit_save_error">Impossible d’enregistrer le rapport d’auto-audit.</string>
+    <string name="health_suite_mode">Mode d’audit : %1$s</string>
+    <string name="health_suite_local">Local</string>
+    <string name="health_suite_fixture">Scénarios synthétiques</string>
+    <string name="health_suite_live">En direct</string>
+    <string name="health_suite_start">Lancer l’auto-vérification</string>
+    <string name="health_suite_stop">Arrêter l’auto-vérification</string>
+    <string name="health_suite_current">%1$s · essai %2$s sur %3$s au maximum · %4$s terminés</string>
+    <string name="health_suite_local_ready">Le contrôle local effectue uniquement un calcul natif, sans modèle, connexion ni frais.</string>
+    <string name="health_suite_ready">Les scénarios synthétiques ne contactent aucun fournisseur et n’entraînent aucuns frais.</string>
+    <string name="health_suite_unavailable">Ce mode n’est pas testé ici. Le mode en direct exige aussi un démarrage explicite et une estimation du coût.</string>
+    <string name="health_suite_local_finished">Exécution locale terminée : %1$s réussites sur %2$s ; %3$s scénarios non exécutés.</string>
+    <string name="health_suite_finished">Exécution synthétique terminée : %1$s réussites sur %2$s ; %3$s scénarios non exécutés.</string>
+    <string name="health_suite_stopped">Auto-vérification arrêtée. Aucun résultat complet n’est annoncé.</string>
+    <string name="health_suite_critical">Échec critique. Consultez les preuves de l’auto-audit.</string>
+    <string name="health_suite_incomplete">Auto-vérification incomplète. Aucun succès n’est annoncé.</string>
+</resources>

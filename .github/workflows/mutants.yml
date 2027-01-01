@@ -1,0 +1,23 @@
+name: Planted faults of an audit (no key, no cost)
+on:
+  push:
+    branches: ["trial/mutants-phase3"]
+permissions:
+  contents: read
+jobs:
+  faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: { part: [0,1,2,3,4,5,6,7] }
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: python3 mutants.py ${{ matrix.part }} 8
