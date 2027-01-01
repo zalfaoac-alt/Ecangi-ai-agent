@@ -46,7 +46,7 @@ class RunPolicy(prompt: String) {
             if (!name.startsWith("mcp_") && name != "council_ask") foreign = true
             if (name == "tool_find") found = true
         }
-        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name)) {
+        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name) && !publicResearch(name, record)) {
             val receipt = if (name in SERVER_CALLS) runCatching { JSONObject(record.output) }.getOrNull() else null
             if (receipt == null) privateElsewhere = true else servers += receipt.optString("server")
             privateData = true
@@ -99,6 +99,11 @@ class RunPolicy(prompt: String) {
             else -> null
         }
     }
+
+    /** A kept research is what websites said, unless his own remembered facts were read beside it. */
+    private fun publicResearch(name: String, record: ToolExecutionRecord): Boolean =
+        name == org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME &&
+            !org.ecangi.agent.iaaa.library.ResearchLibraryTool.personal(record.output)
 
     companion object {
         const val ASK = "ASK_OWNER"

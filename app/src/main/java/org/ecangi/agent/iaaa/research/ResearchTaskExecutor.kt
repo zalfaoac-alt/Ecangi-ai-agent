@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.research
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.ChatTurn
+import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.AuthorizedNativeDispatch
 import org.ecangi.agent.iaaa.BackgroundTaskStore
@@ -25,7 +26,9 @@ import java.io.File
 
 /** Uses exactly the public-read engine and native authorization path, now with a sealed replay adapter. */
 internal class ResearchTaskExecutor(private val provider: LLMProvider, private val tools: List<NativeTool>,
-                                    private val log: WorkLog? = null) {
+                                    private val log: WorkLog? = null,
+                                    /** Everything it read, with the report, for the library. */
+                                    private val keep: (AgentAnswer, ResearchTaskReport) -> Unit = { _, _ -> }) {
     private companion object {
         /** Independent pages, searches and questions of one research that may be under way together. */
         const val LANES = 4
@@ -65,6 +68,7 @@ internal class ResearchTaskExecutor(private val provider: LLMProvider, private v
                 evidence.goalAssessment?.status == ResearchGoalAssessment.Status.ASSESSED
             val verified = reply.cited?.let { it.unverifiedCount == 0 && it.validCitations.isNotEmpty() } == true
             ResearchTaskReport(reply.message.content, reply.message.verification, assessed && verified)
+                .also { keep(answer, it) }
         }
     }
 }

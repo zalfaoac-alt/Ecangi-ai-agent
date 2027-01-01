@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa
 
 import org.json.JSONArray
 import org.json.JSONException
+import org.ecangi.agent.iaaa.library.ResearchLibraryTool
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.logging.Logger
@@ -110,12 +111,18 @@ class AnswerSourceFlow(
         return StructuredResult(lines, visible)
     }
 
-    /** Includes only successful read_web_page observations from this one request. */
+    /** Only pages this one request really read, from the web or out of the research library. */
     fun sessionSources(records: List<ToolExecutionRecord>): Map<String, String> {
         val sources = linkedMapOf<String, String>()
         for (record in records) {
-            if (record.name != "read_web_page" || !record.success) continue
+            val kept = record.name == ResearchLibraryTool.NAME
+            if ((record.name != "read_web_page" && !kept) || !record.success) continue
             val body = try { JSONObject(record.output) } catch (_: Exception) { continue }
+            if (kept) {   // pages read at an earlier date and kept: the quote is checked the same way
+                runCatching { ResearchLibraryTool.sources(body) }.getOrDefault(emptyMap())
+                    .filterKeys(UUID_PATTERN::matches).forEach { (id, text) -> sources[id] = text }
+                continue
+            }
             if (!body.optBoolean("success", false)) continue
             val id = body.optString("sourceId")
             if (!UUID_PATTERN.matches(id) || body.isNull("text") || !body.has("text")) continue

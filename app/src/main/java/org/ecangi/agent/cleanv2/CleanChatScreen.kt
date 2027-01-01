@@ -147,7 +147,7 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = offMain(Dispatchers.IO + journal + stream + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = offMain(Dispatchers.IO + journal + stream + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project(), sessionId) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments, { FilePickerHelper.preparePictures(context, prompt, it, attachedThisSend) }) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
                 offMain(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }

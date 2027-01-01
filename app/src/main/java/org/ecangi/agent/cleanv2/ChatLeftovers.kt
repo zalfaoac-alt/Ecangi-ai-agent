@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.deepmemory.ArchiveIndex
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.ConversationIdentity
 import org.ecangi.agent.iaaa.deepmemory.SqlCipherArchive
+import org.ecangi.agent.iaaa.library.ResearchLibrary
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -125,7 +126,10 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
             val chats = ChatHistoryManager.loadSessions(context)
             if (ChatHistoryManager.unreadable) return@synchronized
             rests.startAgain({ prefs(context).edit().putString(ASIDE, it).commit() }) { sweep(context, chats) }
-            rests.settle(chats.mapTo(HashSet()) { it.id }) { forget(context, it) && ChatDrafts(context).keep(it.chat, "") }
+            rests.settle(chats.mapTo(HashSet()) { it.id }) { rest ->
+                forget(context, rest) && ChatDrafts(context).keep(rest.chat, "") &&
+                    runCatching { ResearchLibrary.of(context).forget(rest.chat, rest.tasks) }.isSuccess
+            }
         }
     }
 }

@@ -61,7 +61,7 @@ object ApprovalPolicy {
      * the app he asked Eagle to work in is part of that work and does not count; risky steps ask by their own tier.
      */
     val OUTSIDE_CONTENT_TOOLS = setOf(
-        "web_search", "read_web_page", "read_document", "open_document", "read_saved_file", "youtube_video",
+        "web_search", "read_web_page", "read_document", "open_document", "read_saved_file", "youtube_video", "research_library",
         "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
         "creative_insight", "advanced_reason", "discovery_trial",

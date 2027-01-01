@@ -13,8 +13,8 @@ class StoreCatalogTest {
     private val prefsConstant = Regex("getSharedPreferences\\(([A-Z_][A-Z0-9_]*)\\s*[,)]")
     private fun constant(text: String, id: String) =
         Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
-    // Generic suffixes and the trash companion are not store names.
-    private val ignored = setOf(".json", "_trash.json")
+    // Generic suffixes, the trash companion and the files inside the library's folder are not store names.
+    private val ignored = setOf(".json", "_trash.json", ".pages.json", "index.json")
 
     private fun sourceNames(): Set<String> {
         val root = File("src/main/java")
@@ -25,6 +25,7 @@ class StoreCatalogTest {
             val text = f.readText()
             if (text.contains("\"background-research\"")) found += "background-research"
             if (text.contains("\"work-log\"")) found += "work-log"
+            if (text.contains("\"research-library\"")) found += "research-library"
             fileLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsConstant.findAll(text).forEach { m ->

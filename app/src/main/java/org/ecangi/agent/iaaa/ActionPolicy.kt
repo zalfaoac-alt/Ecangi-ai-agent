@@ -16,7 +16,7 @@ object ActionPolicy {
     private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open", "gmail_thread")
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "open_document",
-        "read_saved_file", "recall",
+        "read_saved_file", "recall", "research_library",
         "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video",
         "creative_insight", "overnight_status") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS

@@ -18,7 +18,7 @@ class DataErasureTest {
     }
 
     @Test fun everyAreaHasItsOwnName() = speaking("en") {
-        assertEquals(4, DataErasure.Area.values().map(DataErasure::name).distinct().size)
+        assertEquals(5, DataErasure.Area.values().map(DataErasure::name).distinct().size)
     }
 
     @Test fun countingFilesForErasureNeverFollowsAnAliasIntoMemory() {

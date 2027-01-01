@@ -18,6 +18,9 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
 import org.ecangi.agent.iaaa.cite.ReplyFollowUp
 import org.ecangi.agent.iaaa.cite.VerificationCodec
+import org.ecangi.agent.iaaa.library.LibraryKeeper
+import org.ecangi.agent.iaaa.library.ResearchLibrary
+import org.ecangi.agent.iaaa.library.ResearchLibraryTool
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.*
 import org.ecangi.agent.iaaa.tools.*
@@ -90,6 +93,8 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
+                    LibraryKeeper.fromChat(context, ActionPolicy.userQuestion(prompt), it,
+                        kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject])
                     // A turn that read his apps still learns from his own words, never from the reply: it carries app content.
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous,
@@ -113,7 +118,7 @@ object ChatTurn {
         val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool())
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory), org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory),
-                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock).filter { org.ecangi.agent.iaaa.deepmemory.MemorySwitch.let { m -> m.permits(m.off(context), it.definition.name) } }
+                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock, ResearchLibraryTool({ ResearchLibrary.of(context) })).filter { org.ecangi.agent.iaaa.deepmemory.MemorySwitch.let { m -> m.permits(m.off(context), it.definition.name) } }
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
         val learning = org.ecangi.agent.iaaa.learning.LearningPermit.of(registry) // before any tool runs
         val base = systemMessages(
@@ -127,7 +132,7 @@ object ChatTurn {
                 val gathered = org.ecangi.agent.iaaa.deepmemory.InitialMemoryContext.gather(
                     context, memory, prompt, previous, base)
                 reasonFacts = gathered.reasonFacts
-                gathered.messages
+                LibraryKeeper.hinted(context, question, gathered.messages)
             }
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
@@ -158,7 +163,7 @@ object ChatTurn {
                 "save_to_file" to ToolPermission.APPROVAL_REQUIRED,
                 // Writes lasting memory: asks the owner unless his own question asked to remember (RunPolicy).
                 "remember" to ToolPermission.APPROVAL_REQUIRED,
-                "recall" to ToolPermission.READ_ONLY,
+                "recall" to ToolPermission.READ_ONLY, ResearchLibraryTool.NAME to ToolPermission.READ_ONLY,
                 "forget" to ToolPermission.APPROVAL_REQUIRED,
                 "read_document" to ToolPermission.READ_ONLY,
                 clock.definition.name to ToolPermission.READ_ONLY,

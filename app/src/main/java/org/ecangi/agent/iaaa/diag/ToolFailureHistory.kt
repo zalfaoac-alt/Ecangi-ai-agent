@@ -29,7 +29,7 @@ internal class ToolFailureHistory(private val file: File) {
                 "photos_find", "photos_albums", "photos_move", "photos_copy", "photos_edit", "photos_trash",
                 "photos_restore", "photos_describe", "photos_share" -> PHOTOS
                 "remind_at", "schedule_daily", "cancel_schedule", "set_alarm", "set_timer" -> SCHEDULE
-                "remember", "forget", "recall" -> MEMORY
+                "remember", "forget", "recall", "research_library" -> MEMORY
                 "project_list", "project_brief", "project_update" -> PROJECT
                 else -> OTHER
             }

@@ -23,7 +23,7 @@ import org.ecangi.agent.cleanv2.tr
 internal fun deletionWarning(chats: List<ChatSession>): String =
     (if (chats.size == 1) tr("ستُحذف المحادثة «%s» وكل رسائلها (%s).", chats.single().title, chats.single().messages.size)
     else tr("ستُحذف كل المحادثات الموجودة في السلة (%s).", chats.size)) + "\n\n" +
-        tr("لا يمكن التراجع عن ذلك. يُحذف أيضًا ملخصها وما بقي منها في البحث. " +
+        tr("لا يمكن التراجع عن ذلك. تُحذف أيضًا بحوثها من مكتبة البحوث وملخصها وما بقي منها في البحث. " +
             "تبقى الملفات التي أنشأها Eagle والأشياء التي طلبت منه تذكّرها. وتبقى المحادثة في أي نسخة احتياطية قديمة تحتفظ بها.")
 
 /** Asks, deletes for good, and reports the chats that are gone; [onFailed] when the phone could not save. */

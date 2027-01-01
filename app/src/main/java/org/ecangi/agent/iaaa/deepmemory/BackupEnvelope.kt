@@ -93,13 +93,19 @@ internal object BackupEnvelope {
     /** Tries [secret] as what it looks like: a whole recovery code against the codes, anything as the passphrase. */
     fun open(secret: CharArray, data: ByteArray): Opened {
         val header = header(data)
+        val (slot, derived, key) = unlock(secret, header)
+            ?: throw IllegalArgumentException("wrong passphrase or damaged backup", AEADBadTagException())
+        return Opened(key, header, slot.credential, openWithKey(key, data), derived)
+    }
+
+    /** The key of every file with this header, or null when [secret] is none of its credentials. */
+    fun key(secret: CharArray, header: Header): SecretKey? = unlock(secret, header)?.third
+
+    private fun unlock(secret: CharArray, header: Header): Triple<KeyWrap.Slot, SecretKey, SecretKey>? {
         val code = RecoveryCode.normalize(secret)
-        header.slots.forEach { slot ->
-            val candidate = if (slot.credential.written) code else secret
-            val derived = candidate?.let { KeyWrap.derive(slot, it) }
-            val key = derived?.let { KeyWrap.unwrap(header.id, slot, it) }
-            if (key != null) return Opened(key, header, slot.credential, openWithKey(key, data), derived)
+        return header.slots.firstNotNullOfOrNull { slot ->
+            val derived = (if (slot.credential.written) code else secret)?.let { KeyWrap.derive(slot, it) }
+            derived?.let { KeyWrap.unwrap(header.id, slot, it) }?.let { Triple(slot, derived, it) }
         }
-        throw IllegalArgumentException("wrong passphrase or damaged backup", AEADBadTagException())
     }
 }

@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.erased
+import org.ecangi.agent.iaaa.library.ResearchLibrary
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -15,11 +16,12 @@ import java.nio.file.LinkOption
  * button for everything at once. Each deletion is read back; "deleted" is said only when nothing of it is left.
  */
 internal object DataErasure {
-    enum class Area { CHATS, MEMORY, PAGES, FILES }
+    enum class Area { CHATS, MEMORY, LIBRARY, PAGES, FILES }
 
     fun name(area: Area): String = when (area) {
         Area.CHATS -> tr("كل المحادثات")
         Area.MEMORY -> tr("كل ما يتذكره Eagle عنك")
+        Area.LIBRARY -> tr("كل بحوث المكتبة")
         Area.PAGES -> tr("قائمة الصفحات التي قرأها")
         Area.FILES -> tr("الملفات المحفوظة داخل Eagle")
     }
@@ -29,6 +31,7 @@ internal object DataErasure {
         when (area) {
             Area.CHATS -> ChatHistoryManager.loadSessions(context).size.takeUnless { ChatHistoryManager.unreadable }
             Area.MEMORY -> facts(context)?.let { it.size + notes(context).run { recallAll().size + trashed().size } }
+            Area.LIBRARY -> ResearchLibrary.of(context).run { all().size + all(trash = true).size }
             Area.PAGES -> SourceLedger(context.filesDir).list().size
             Area.FILES -> files(context.filesDir).size
         }
@@ -44,12 +47,16 @@ internal object DataErasure {
                     DeepMemory.facts(context).erase(facts(context).orEmpty().map { it.id })
                     notes(context).run { clear(); emptyTrash() }
                 }
+                Area.LIBRARY -> ResearchLibrary.of(context).run {
+                    (all() + all(trash = true)).mapTo(HashSet()) { it.id }.let { trash(it); erase(it) }
+                }
                 Area.PAGES -> SourceLedger(context.filesDir).run { list().forEach { delete(it.sourceId) } }
                 Area.FILES -> files(context.filesDir).forEach { it.delete() }
             }
         }
         // His automatic copy is written again without them; a copy that fails is said by the backup's own notice.
         if (area == Area.MEMORY) runCatching { MemoryBackup.autoBackup(context) }
+        if (area == Area.LIBRARY) org.ecangi.agent.iaaa.library.LibraryCopies.run(context)
         return count(context, area) == 0
     }
 

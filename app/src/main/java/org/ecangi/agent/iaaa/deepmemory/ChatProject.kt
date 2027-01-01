@@ -10,7 +10,7 @@ import kotlin.coroutines.CoroutineContext
  * [name] empty = a chat outside projects; null = every chat (he asked across projects). No element = no chat at all
  * (background work), which sees every chat as before.
  */
-class ChatProject(val name: String?) : AbstractCoroutineContextElement(ChatProject) {
+class ChatProject(val name: String?, /** The id of the chat itself. */ val chat: String = "") : AbstractCoroutineContextElement(ChatProject) {
     companion object Key : CoroutineContext.Key<ChatProject> {
         /** What is brought into a chat by itself. */
         fun reminded(sessions: List<ChatSession>, project: String?): List<ChatSession> =

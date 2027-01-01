@@ -53,6 +53,7 @@ internal object TurnActivity {
         "learn_lesson" to "يحفظ في الذاكرة…",
         "forget" to "ينقل من الذاكرة إلى السلة…",
         "recall" to "يبحث في الذاكرة…",
+        "research_library" to "يبحث في مكتبة بحوثه…",
         "connect_dots" to "يبحث في الذاكرة…",
         "gmail_send" to "يرسل البريد…",
         "gmail_reply" to "يرسل البريد…",

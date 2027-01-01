@@ -33,6 +33,7 @@ internal class BackupWorker(context: Context, params: WorkerParameters) : Corout
         val written = MemoryBackup.autoBackup(applicationContext, everywhere = true)
         val ledger = BackupLedger(applicationContext)
         val failing = !written && BackupTarget.entries.any { ledger.status(it).failingSince > 0 }
+        org.ecangi.agent.iaaa.library.LibraryCopies.run(applicationContext)
         BackupAlert.postIfDue(applicationContext, ledger)
         return if (retry(ledger.problem, failing, runAttemptCount)) Result.retry() else Result.success()
     }

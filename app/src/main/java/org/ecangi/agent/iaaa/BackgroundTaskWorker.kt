@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.progress.WorkLog
 import org.ecangi.agent.iaaa.progress.WorkOrders
 import org.ecangi.agent.iaaa.progress.WorkReporter
 import org.ecangi.agent.iaaa.progress.StepOrders
+import org.ecangi.agent.iaaa.research.ResearchTaskReport
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.GroqKeyStore
 import org.json.JSONArray
@@ -181,7 +182,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 log.note(WorkLog.Kind.LOOKING, expectedStepId, instruction)
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))
-                executeVerifiedResearch(StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders))
+                executeVerifiedResearch(expectedStepId, instruction, StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders))
             }
             store.get(taskId)?.steps?.firstOrNull { it.id == expectedStepId && it.answer != null }?.let {
                 log.note(WorkLog.Kind.FOUND, it.id, it.answer.orEmpty())
@@ -212,7 +213,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     private fun title(store: BackgroundTaskStore, taskId: String): String =
         store.get(taskId)?.steps?.firstOrNull()?.instruction.orEmpty()
 
-    private suspend fun executeVerifiedResearch(prompt: String): BackgroundTaskStore.Verified {
+    private suspend fun executeVerifiedResearch(stepId: String, instruction: String, prompt: String): BackgroundTaskStore.Verified {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(applicationContext.filesDir))
         val search = WebSearchNativeTool.forApp(applicationContext)
         val tools = listOf<NativeTool>(search, readWeb)
@@ -221,6 +222,9 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val response = NativeToolOrchestrator(provider, tools, permissions, allowModules = false).run(prompt)
         currentCoroutineContext().ensureActive()
         // Only this step's successful read_web_page observations supply permissible citations.
-        return verifiedFinal(response.text, AnswerSourceFlow().sessionSources(response.toolResults))
+        return verifiedFinal(response.text, AnswerSourceFlow().sessionSources(response.toolResults)).also { found ->
+            org.ecangi.agent.iaaa.library.LibraryKeeper.fromTask(applicationContext, stepId, instruction,
+                ResearchTaskReport(found.citations.joinToString("\n") { it.text }, null, true), response, null)
+        }
     }
 }

@@ -52,6 +52,8 @@ object StoreCatalog {
         Entry("predictive-revoked.created", Class.EXCLUDED,
             "device-local durable consent revocation guard; never restored"),
         Entry("background-research", Class.EXCLUDED, "device-local sealed research dispatch history; never replay after restore"),
+        Entry("eagle_library", Class.EXCLUDED, "when the library was last copied and tried"),
+        Entry("research-library", Class.EXCLUDED, "every research and its pages; too large for the one backup file, so it has its own in parts"),
         Entry("work-log", Class.EXCLUDED, "course of running work, his orders to it and the last message; gone with its task"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state (also overnight/ for night tasks)"),
         Entry("overnight_plan.json", Class.EXCLUDED, "night plan and last outcome; restore could replay night work"),
