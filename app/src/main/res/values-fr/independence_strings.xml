@@ -31,7 +31,7 @@
     <string name="independence_mail_invalid">Vérifiez l\'adresse et le mot de passe d\'application (16 lettres). Votre mot de passe Google habituel ne fonctionne pas ici.</string>
     <string name="independence_mail_refused">Google a refusé cette connexion. Rien n\'a été enregistré.</string>
     <string name="independence_mail_failed">Gmail injoignable. Rien n\'a été enregistré.</string>
-    <string name="independence_sees">Il lit aussi les images : il prend le relais pour les images jointes si Gemini s\'arrête.</string>
+    <string name="independence_sees">Il lit aussi les images : vos images jointes lui parviennent telles quelles, avec votre question.</string>
     <string name="independence_refused">Le fournisseur du modèle a refusé cette demande. Ce refus ne provient pas d’Eagle.</string>
     <string name="independence_unknown_spend">Le coût est inconnu alors qu’un budget est défini. Aucun autre appel payant ne sera envoyé.</string>
     <string name="independence_active">Fournisseur actif : %1$s · modèle : %2$s</string>

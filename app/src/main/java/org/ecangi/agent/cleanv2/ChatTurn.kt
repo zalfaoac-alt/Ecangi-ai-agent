@@ -91,7 +91,7 @@ object ChatTurn {
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
                 org.ecangi.agent.iaaa.tools.PdfVisionConsent(approvals) + OtherProjectConsent(approvals) else owner
             kotlinx.coroutines.withContext(ownerScope + memoryPermit + org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence(memoryPermit) { !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context) } +
-                org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
+                org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn) + org.ecangi.agent.iaaa.provider.SentPictures()) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
                     LibraryKeeper.fromChat(context, ActionPolicy.userQuestion(prompt), it,

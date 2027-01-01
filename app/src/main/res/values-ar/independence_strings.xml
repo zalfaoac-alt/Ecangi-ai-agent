@@ -31,7 +31,7 @@
     <string name="independence_mail_invalid">راجع العنوان وكلمة مرور التطبيقات (16 حرفاً). كلمة مرور Google العادية لا تعمل هنا.</string>
     <string name="independence_mail_refused">رفضت Google هذا الدخول. لم يُحفظ شيء.</string>
     <string name="independence_mail_failed">تعذّر الوصول إلى Gmail. لم يُحفظ شيء.</string>
-    <string name="independence_sees">يقرأ الصور أيضاً: يتولى الصور المرفقة عندما يتوقف Gemini.</string>
+    <string name="independence_sees">يقرأ الصور أيضاً: تصل إليه الصور التي ترفقها كما هي مع سؤالك.</string>
     <string name="independence_refused">رفض مزوّد النموذج هذا الطلب. القرار من المزوّد وليس قيداً من إيجل.</string>
     <string name="independence_unknown_spend">التكلفة غير معروفة مع وجود ميزانية محددة. لن يُرسل طلب مدفوع آخر.</string>
     <string name="independence_active">المزوّد النشط: %1$s · النموذج: %2$s</string>

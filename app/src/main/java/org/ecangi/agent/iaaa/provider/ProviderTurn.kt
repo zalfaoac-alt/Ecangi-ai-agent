@@ -9,9 +9,16 @@ import java.util.UUID
 internal object ProviderTurn {
     private const val ASCII = 128
     private const val PLAIN_PER_TOKEN = 3
+    /** A service counts a picture by its size on the screen, not by the letters that carry it; rather too high. */
+    private const val PICTURE_TOKENS = 6000
+    private val PICTURE = Regex("""data:image\\?/[a-z]+;base64,[A-Za-z0-9+/=\\]+""")
+
+    /** The request with [each] letters in the place of every picture. */
+    fun sized(text: String, each: Int = PICTURE_TOKENS): String =
+        if ("base64," in text) text.replace(PICTURE) { "x".repeat(each) } else text
 
     /** The size of a request in tokens, rather too high than too low: other scripts take more than Latin letters. */
-    fun tokens(body: JSONObject): Int = body.toString().let { text ->
+    fun tokens(body: JSONObject): Int = sized(body.toString(), PICTURE_TOKENS * PLAIN_PER_TOKEN).let { text ->
         val plain = text.count { it.code < ASCII }
         plain / PLAIN_PER_TOKEN + text.length - plain + 1
     }

@@ -65,11 +65,11 @@ class OpenAiCompatibleProvider(
             // A self-check may spend only through the meter it reserved, which counts DeepSeek alone.
             if (coroutineContext[SelfCheckBoundary.Key] != null)
                 throw SpendMeter.BudgetReached(SpendMeter.BACKUP, "This provider is not metered for Self-Audit.")
-            val body = guardedBody(messages, tools, toolChoice)
+            val body = SentPictures.into(guardedBody(messages, tools, toolChoice), model)
             val active = coroutineContext[PromiseGmailRun]?.requireActive ?: {}
             active()
             requireCurrent()
-            val first = send(body)
+            val first = SentPictures.orWithout(body) { send(it) }
             // Newer models of some services accept only the second name of the output limit.
             val turn = first ?: send(body.put("max_completion_tokens", body.remove("max_tokens")))
             active()

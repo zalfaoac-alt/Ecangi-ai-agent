@@ -31,7 +31,7 @@
     <string name="independence_mail_invalid">Check the address and the 16-letter app password. Your normal Google password does not work here.</string>
     <string name="independence_mail_refused">Google refused this login. Nothing was saved.</string>
     <string name="independence_mail_failed">Could not reach Gmail. Nothing was saved.</string>
-    <string name="independence_sees">It also reads pictures: it takes over attached pictures when Gemini stops.</string>
+    <string name="independence_sees">It also reads pictures: the pictures you attach reach it as they are, with your question.</string>
     <string name="independence_refused">The selected provider refused this request. This is a provider decision, not an Eagle restriction.</string>
     <string name="independence_unknown_spend">Cost is unknown while an owner budget is set. No further paid calls will be sent.</string>
     <string name="independence_active">Active provider: %1$s · model: %2$s</string>

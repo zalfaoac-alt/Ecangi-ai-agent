@@ -58,4 +58,12 @@ class BackupSightTest {
         assertEquals(2, Regex("image_url\"").findAll(sent).count() / 2)
         assertTrue("the end" in sent && "2 parts" in sent)
     }
+
+    @Test fun aMindThatSeesGoesOnWithoutADescriptionAndABlindOneDoesNot() = runBlocking {
+        assertEquals("a bill", BackupSight.described(true) { "a bill" })
+        assertTrue(BackupSight.described(true) { throw IOException("down") }.startsWith("(No description"))
+        assertEquals("down", runCatching { BackupSight.described(false) { throw IOException("down") } }.exceptionOrNull()?.message)
+        assertTrue(runCatching { BackupSight.described(true) { throw CancellationException("stop") } }
+            .exceptionOrNull() is CancellationException)
+    }
 }

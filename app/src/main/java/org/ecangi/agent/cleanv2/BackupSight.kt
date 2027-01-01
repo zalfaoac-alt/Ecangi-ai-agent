@@ -12,9 +12,11 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.ModelExam
+import org.ecangi.agent.iaaa.provider.SentPictures
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import kotlin.coroutines.coroutineContext
 
 /**
  * A picture the owner attached himself, read by his backup model when Gemini cannot. It needs his consent to share
@@ -43,6 +45,27 @@ internal object BackupSight {
             drawText(digits, LEFT, BASELINE, ink.apply { textSize = TEXT_SIZE })
         }
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, QUALITY, it) }.toByteArray()
+    }
+
+    /** His attached pictures travel beside his words to a mind that sees; returns the line that tells it so. */
+    suspend fun attach(context: Context, shots: List<VisionReading.Shot>): String {
+        val sent = coroutineContext[SentPictures]
+        if (sent == null || SentPictures.seer(context) == null) return ""
+        shots.forEach { sent.add(it.parts) }
+        val long = shots.filter { it.parts.size > 1 }.joinToString("") {
+            " ${it.name} is one long picture sent in ${it.parts.size} parts that follow each other." }
+        return "\n" + SentPictures.MARK + long
+    }
+
+    /** A written description is a help, not a condition, for a mind that sees the picture itself. */
+    suspend fun described(context: Context, describe: suspend () -> String): String =
+        described(SentPictures.leads(context), describe)
+
+    internal suspend fun described(seesItself: Boolean, describe: suspend () -> String): String = try {
+        describe()
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        if (!seesItself) throw e
+        "(No description: only the picture itself. If it did not reach you, tell the owner so and describe nothing.)"
     }
 
     suspend fun orElse(context: Context, pieces: List<ByteArray>, question: String,

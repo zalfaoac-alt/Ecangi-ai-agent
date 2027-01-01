@@ -61,7 +61,8 @@ data class BackupModel(
     /** Pure: the most one request can cost at his prices: a token is never shorter than one byte. */
     fun mostMicros(request: JSONObject): Long {
         val output = request.optLong("max_tokens", request.optLong("max_completion_tokens"))
-        return Math.ceil(request.toString().toByteArray().size * prices.input + output * prices.output).toLong()
+        val bytes = ProviderTurn.sized(request.toString()).toByteArray().size
+        return Math.ceil(bytes * prices.input + output * prices.output).toLong()
     }
 
     private fun tokens(usage: JSONObject?, field: String): Long? =
