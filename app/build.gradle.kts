@@ -14,14 +14,14 @@ android {
     namespace = "org.ecangi.agent"
     compileSdk = 35
     defaultConfig {
-        applicationId = if (eagleTrial) "org.ignacio.aiagent.trial" else "org.ignacio.aiagent"
-        manifestPlaceholders["eagleDisplayName"] = if (eagleTrial) "Eagle Trial" else "Eagle"
+        applicationId = if (eagleTrial) "org.ignacio.aiagent.preview" else "org.ignacio.aiagent"
+        manifestPlaceholders["eagleDisplayName"] = if (eagleTrial) "Eagle New" else "Eagle"
         minSdk = 30 // Owner-approved minimum Android 11; Android 14/15 remain the priority gates.
         targetSdk = 34
-        versionCode = 10000
+        versionCode = if (eagleTrial) 10001 else 10000
         val trialBuildId = System.getenv("GITHUB_SHA")
             ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }?.take(8) ?: "local"
-        versionName = if (eagleTrial) "minimal-recovery-1-trial-$trialBuildId" else "minimal-recovery-1"
+        versionName = if (eagleTrial) "EAGLE-BASE-1+9-$trialBuildId" else "minimal-recovery-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phase 5A (owner-approved 2026-11-28): every incident names the exact build it happened on.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(12)}\"")
