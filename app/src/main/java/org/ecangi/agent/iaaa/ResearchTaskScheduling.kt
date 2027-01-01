@@ -14,9 +14,18 @@ internal class ResearchTaskScheduling(private val store: BackgroundTaskStore,
     fun mayGoOn(task: BackgroundTaskStore.Task): Boolean {
         val spec = task.research ?: return true
         val token = if (researchReviewRequired(task)) null else authority(spec)
-        val ready = token != null &&
-            (journalRoot?.let { runCatching { journal(it, task.id).allowAnotherTry() }.isSuccess } ?: true)
-        return token != null && ready && store.authorizeResearch(task.id, token)
+        return token != null && recordGoesOn(task.id) && store.authorizeResearch(task.id, token)
+    }
+
+    /** A record of an earlier version says so on its task, so that he is told to ask anew and not to press again. */
+    private fun recordGoesOn(id: String): Boolean {
+        val refused = journalRoot?.let { runCatching { journal(it, id).allowAnotherTry() }.exceptionOrNull() }
+        if ((refused as? BackgroundResearchJournal.Blocked)?.code == BackgroundResearchJournal.EARLIER_VERSION)
+            store.update(id) { task ->
+                if (task.state != BackgroundTaskStore.State.PAUSED) task to false
+                else task.copy(errorCode = BackgroundResearchJournal.EARLIER_VERSION) to true
+            }
+        return refused == null
     }
 
     private fun journal(root: File, id: String) =

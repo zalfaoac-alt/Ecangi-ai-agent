@@ -133,8 +133,7 @@ fun BackgroundTaskInputs(
             taskAccessory()
         }
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks),
-            onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
-            onAttach = onAttach,
+            onSend = onSend, onStop = { stopNormalConversation(onNormalStop) }, onAttach = onAttach,
             onBackgroundTask = { create() }, attachments = attachments, onRemoveAttachment = onRemoveAttachment,
             onCamera = onCamera)
     }
@@ -144,7 +143,8 @@ fun BackgroundTaskInputs(
         onResume = { id -> scope.launch {
             val paused = tasks.any { it.id == id && it.state == BackgroundTaskStore.State.PAUSED }
             if (!done { controller.resume(id) } && paused)
-                onError(tr("تعذّر استئناف المهمة. راجع إعدادات الخصوصية والخدمة، ثم أعد المحاولة."))
+                onError(offMain { controller.all() }.find { it.id == id && researchReviewRequired(it) }
+                    ?.let(::pauseWords) ?: tr("تعذّر استئناف المهمة. راجع إعدادات الخصوصية والخدمة، ثم أعد المحاولة."))
             refresh()
         } },
         onStop = { id ->

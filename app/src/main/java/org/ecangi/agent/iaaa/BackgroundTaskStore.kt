@@ -212,7 +212,7 @@ class BackgroundTaskStore(
         if (before.size == after.size) false else { save(after); true }
     }
 
-    private fun <T> update(id: String, modify: (Task) -> Pair<Task, T>): T? = synchronized(lock) {
+    internal fun <T> update(id: String, modify: (Task) -> Pair<Task, T>): T? = synchronized(lock) {
         val tasks = load().toMutableList()
         val index = tasks.indexOfFirst { it.id == id }
         if (index < 0) return@synchronized null

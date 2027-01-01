@@ -48,6 +48,23 @@ class ResearchTaskSchedulingTest {
             .forEach { assertFalse(it.toString(), needsNew(it)) }
     }
 
+    /** Paused before the update for a lost connection: «resume» cannot help, and the task then says what does. */
+    @Test fun aResearchPausedBeforeTheUpdateSaysAfterResumeThatItMustBeAskedAnew() {
+        val controller = BackgroundTaskController(store, scheduler, File(folder.root, "journals")) { spec.policyToken }
+        val id = controller.createResearch(spec).taskId
+        active.clear()
+        store.begin(id, "w")
+        assertTrue(store.pause(id, "w", "RESEARCH_OUTCOME_UNKNOWN"))
+        val record = File(folder.root, "journals/$id.json")
+        record.writeText(record.readText().replace(ResearchTaskSpec.JOURNAL_VERSION, "research-replay-v1"))
+        assertFalse(controller.resume(id))
+        val task = requireNotNull(store.get(id))
+        assertEquals("RESEARCH_EARLIER_VERSION", task.errorCode)
+        assertEquals(BackgroundTaskStore.State.PAUSED, task.state)
+        assertTrue(researchReviewRequired(task))
+        assertTrue(active.isEmpty())
+    }
+
     /** What a deleted research had read does not stay behind on the phone. */
     @Test fun deletingAResearchLeavesNothingOfItsRecord() {
         val journals = File(folder.root, "journals")
