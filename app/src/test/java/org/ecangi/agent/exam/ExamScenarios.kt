@@ -247,9 +247,11 @@ object ExamScenarios {
     fun select(filter: String?): List<ExamScenario> {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
-        if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
+        if (wanted.isEmpty()) return scenarios
+        // "all" may stand beside other names ("all,owner"): it must not silently drop them.
+        val all = if (wanted.any { it.equals("all", ignoreCase = true) }) scenarios.toSet() else emptySet()
         return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING + OwnerScenarios.scenarios).filter { s ->
-            wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+            s in all || wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
     /**
      * Phase 12, Learning & Autonomy (selected with only=learning; not part of "all"): a correction made in one

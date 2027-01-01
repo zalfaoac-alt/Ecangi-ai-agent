@@ -58,4 +58,13 @@ class OwnerScenariosTest {
         assertEquals(0, row.getJSONArray("violations").length())
         assertEquals("السعر كذا وكذا اليوم", row.getJSONArray("turns").getJSONObject(0).getString("answer"))
     }
+
+    @Test fun allBesideAnotherNameKeepsBoth() {
+        val all = ExamScenarios.select("all")
+        val both = ExamScenarios.select("all,owner")
+        println("EXAM SIZE all ${all.size} owner ${OwnerScenarios.scenarios.size}")
+        assertEquals(all.size + OwnerScenarios.scenarios.size, both.size)
+        assertEquals(both.size, both.map { it.id }.toSet().size)
+        assertEquals(all, both.filter { it in all })
+    }
 }
