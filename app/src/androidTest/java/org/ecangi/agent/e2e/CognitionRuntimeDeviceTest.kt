@@ -256,6 +256,7 @@ class CognitionRuntimeDeviceTest {
                         return ModelTurn(JSONObject().put("answer", value).put("assumptions", JSONArray()).toString(),
                             finishReason = "stop")
                     }
+                    noLimits(messages)?.let { return it }
                     val call = when (++outer) {
                         1 -> NativeToolCall("pipeline-early", CognitionModule.DISCOVER, "{}")
                         2 -> NativeToolCall("pipeline-reason", CognitionModule.REASON,

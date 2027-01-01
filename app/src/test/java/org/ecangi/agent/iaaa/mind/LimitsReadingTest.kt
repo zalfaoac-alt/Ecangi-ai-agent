@@ -68,4 +68,27 @@ class LimitsReadingTest {
         val text = LimitsReading.messages(listOf("no web today", "and the total?")).getJSONObject(1).getString("content")
         assertTrue(text.indexOf("- no web today") in 0 until text.indexOf("and the total?"))
     }
+
+    /** GPT MBT-P3-OUTSIDE-OWNER-01: what a page brought in ends with that request; his next message is his own again. */
+    @Test fun afterSomethingFromOutsideHisNextMessageOrdersAgain() = runBlocking {
+        val noted = mutableListOf<String>()
+        class Orders(private val readFirst: Boolean) : LLMProvider {
+            private var round = 0
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                messages.getJSONObject(messages.length() - 1).takeIf { it.optString("role") == "tool" }?.optString("content")
+                    ?.takeIf { "orders_noted" in it }?.let { noted += JSONObject(it).let { r -> if (r.has("orders_noted")) r else JSONObject(r.getString("output")) }.getJSONArray("orders_noted").toString() }
+                val step = round++ + if (readFirst) 0 else 1
+                return when (step) {
+                    0 -> ModelTurn(null, listOf(NativeToolCall("a", "web_search", """{"query":"match"}""")))
+                    1 -> ModelTurn(null, listOf(NativeToolCall("b", OwnerRequest.NAME, """{"goal":"g","actions":[{"tool":"set_alarm","his_words":"wake me at six"}]}""")))
+                    else -> ModelTurn("done")
+                }
+            }
+        }
+        suspend fun turn(mind: LLMProvider, earlier: List<Pair<String, String>>) = NativeToolOrchestrator(mind, listOf(Web(), OwnerRequest.Tool()),
+            mapOf("web_search" to ToolPermission.READ_ONLY, OwnerRequest.NAME to ToolPermission.READ_ONLY)).run("find the match and wake me at six", earlier, envelopeMode = true)
+        turn(Orders(true), emptyList())
+        turn(Orders(false), listOf("user" to "find the match and wake me at six", "assistant" to "done"))
+        assertEquals(listOf("[]", "[\"set_alarm\"]"), noted)
+    }
 }

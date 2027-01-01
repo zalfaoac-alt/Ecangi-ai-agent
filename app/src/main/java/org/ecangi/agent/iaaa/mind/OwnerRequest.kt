@@ -66,9 +66,13 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
     fun refusal(tool: String): String? = when {
         Limit.PLAN_ONLY in kept && !harmless(tool) -> PLAN_ONLY_CODE
         (Limit.NO_WEB in kept || Limit.GIVEN_ONLY in kept) && tool in WEB -> OUTSIDE_CODE
-        Limit.GIVEN_ONLY in kept && StrictLocal.refuses(tool, true) -> OUTSIDE_CODE
+        // A tool nobody has classified may reach outside, so it does not run inside this limit either.
+        Limit.GIVEN_ONLY in kept && (StrictLocal.refuses(tool, true) || unclassified(tool)) -> OUTSIDE_CODE
         else -> null
     }
+
+    private fun unclassified(tool: String) = !ActionGate.knows(tool) && tool !in THINKING &&
+        ExecutionPolicy.levelOf(tool) != ExecutionPolicy.Level.READ
 
     /** Whether any limit of his could stand in the way of [tool]; what he ordered himself by name needs no second look. */
     internal fun couldForbid(tool: String): Boolean = tool !in orders && (tool in WEB || tool == "think_deeply" || !harmless(tool))

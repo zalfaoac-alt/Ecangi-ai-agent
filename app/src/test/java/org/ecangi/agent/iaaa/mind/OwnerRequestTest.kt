@@ -44,7 +44,7 @@ class OwnerRequestTest {
     @Test fun onlyWhatHeGaveKeepsEveryOutsideServiceOut() {
         val request = OwnerRequest(listOf("use just my table"))
         assertTrue(request.limit(Limit.GIVEN_ONLY, "just my table"))
-        listOf("web_search", "read_web_page", "composio_search", "mcp_read", "council_ask", "gmail_list").forEach {
+        listOf("web_search", "read_web_page", "composio_search", "mcp_read", "council_ask", "gmail_list", "model_compare", "a_tool_of_tomorrow").forEach {
             assertEquals(it, OwnerRequest.OUTSIDE_CODE, request.refusal(it)) }
         listOf("arithmetic", "project_update", "read_document", OwnerRequest.NAME).forEach {
             assertNull(it, request.refusal(it)) }

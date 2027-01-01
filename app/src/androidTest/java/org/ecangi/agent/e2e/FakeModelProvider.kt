@@ -82,3 +82,11 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             "Overall the first report lists 500 units."
     }
 }
+
+/**
+ * The separate question about his own limits (LimitsReading) comes once, beside the steps a scripted mind counts. These
+ * scripted requests hold no limit, and that is the answer; null for every other question.
+ */
+internal fun noLimits(messages: org.json.JSONArray): org.ecangi.agent.iaaa.ModelTurn? =
+    org.ecangi.agent.iaaa.ModelTurn("""{"limits":[]}""").takeIf {
+        "limits HOW the assistant may work" in messages.optJSONObject(0)?.optString("content").orEmpty() }

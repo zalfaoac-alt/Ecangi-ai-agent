@@ -72,6 +72,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             }
 
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                noLimits(messages)?.let { return it }
                 val round = rounds.getAndIncrement()
                 if (guarded && round == 0) return ModelTurn(null, listOf(NativeToolCall("ws-read",
                     "read_saved_file", JSONObject().put("filename", input.name).toString())))
