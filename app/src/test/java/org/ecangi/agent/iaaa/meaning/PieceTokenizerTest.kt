@@ -11,7 +11,7 @@ import org.junit.Test
 class PieceTokenizerTest {
     companion object {
         /** A tiny piece file in the same form as the real one: 4 marks, 256 bytes, then [pieces] with their scores. */
-        fun file(pieces: List<Pair<String, Float>>): ByteArray = ByteArrayOutputStream().also { out ->
+        fun file(pieces: List<Pair<String, Float>>, whole: List<String> = emptyList()): ByteArray = ByteArrayOutputStream().also { out ->
             fun add(text: String, score: Float, type: Int) {
                 val t = text.toByteArray()
                 val body = byteArrayOf(0x0A, t.size.toByte()) + t + byteArrayOf(0x15) +
@@ -21,6 +21,7 @@ class PieceTokenizerTest {
             listOf("<pad>", "<eos>", "<bos>", "<unk>").forEach { add(it, 0f, 3) }
             (0..255).forEach { add("<0x%02X>".format(it), 0f, 6) }
             pieces.forEach { (p, s) -> add(p, s, 1) }
+            whole.forEach { add(it, 0f, 4) }
             out.write(byteArrayOf(0x12, 2, 8, 1))   // settings of its training: not needed here
         }.toByteArray()
         const val FIRST = 260L
@@ -35,6 +36,12 @@ class PieceTokenizerTest {
 
     @Test fun anUnknownLetterIsItsBytes() {
         assertArrayEquals(longArrayOf(2, 4 + 0x41, FIRST + 5, 4 + 0xF0, 4 + 0x9F, 4 + 0x98, 4 + 0x80, 1), cut.encode("Aبيت😀"))
+    }
+
+    @Test fun aMarkOfAPageIsOnePieceAndIsNotJoinedToAWord() {
+        val page = PieceTokenizer(file(listOf("a" to -3f, "<" to -4f, "b" to -5f, ">" to -6f, ">a" to -1f), listOf("<b>", "<b>>")))
+        assertArrayEquals(longArrayOf(2, FIRST, FIRST + 5, FIRST, FIRST + 1, 1), page.encode("a<b>a<"))
+        assertArrayEquals("the longest one", longArrayOf(2, FIRST + 6, 1), page.encode("<b>>"))
     }
 
     @Test fun aLongTextIsCutAndAnEmptyOneHasOnlyItsMarks() {

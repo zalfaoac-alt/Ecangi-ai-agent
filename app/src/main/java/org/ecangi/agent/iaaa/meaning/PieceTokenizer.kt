@@ -16,6 +16,9 @@ internal class PieceTokenizer(model: ByteArray) {
     private val table: IntArray
     private val mask: Int
     private val raw = IntArray(BYTES) { -1 }
+    /** Pieces that are always taken whole, such as a mark of a page, and never joined to what stands beside them. */
+    private val whole = HashSet<Int>()
+    private val longestWhole: Int
 
     init {
         val starts = ArrayList<Int>(EXPECTED); val lengths = ArrayList<Int>(EXPECTED); val scores = ArrayList<Float>(EXPECTED); val kinds = ArrayList<Int>(EXPECTED)
@@ -42,8 +45,10 @@ internal class PieceTokenizer(model: ByteArray) {
                 var slot = hash(bytes, from[id], from[id] + length[id]) and mask
                 while (table[slot] >= 0) slot = (slot + 1) and mask
                 table[slot] = id
+                if (kinds[id] == OWN) whole += id
             }
         }
+        longestWhole = whole.maxOfOrNull { length[it] } ?: 0
     }
 
     /** At most [most] pieces, between the marks the model expects. Runs of space and new lines are one space. */
@@ -60,15 +65,18 @@ internal class PieceTokenizer(model: ByteArray) {
         if (text.isEmpty()) return emptyList()
         // One symbol for each letter, named by its first byte: [end] of it, and the symbols beside it.
         val end = IntArray(text.size); val before = IntArray(text.size) { -1 }; val after = IntArray(text.size) { -1 }
+        val fixed = BooleanArray(text.size)
         var last = -1; var at = 0
         while (at < text.size) {
-            end[at] = (at + width(text[at])).coerceAtMost(text.size); before[at] = last
+            val taken = wholeAt(text, at)
+            end[at] = if (taken > 0) at + taken else (at + width(text[at])).coerceAtMost(text.size)
+            fixed[at] = taken > 0; before[at] = last
             if (last >= 0) after[last] = at
             last = at; at = end[at]
         }
         val open = PriorityQueue<Pair> { a, b -> if (a.score != b.score) b.score.compareTo(a.score) else a.left.compareTo(b.left) }
         fun offer(left: Int, right: Int) {
-            if (left < 0 || right < 0) return
+            if (left < 0 || right < 0 || fixed[left] || fixed[right]) return
             val id = find(text, left, end[right])
             if (id >= 0) open += Pair(left, right, end[right], score[id])
         }
@@ -91,6 +99,10 @@ internal class PieceTokenizer(model: ByteArray) {
         }
         return out
     }
+
+    /** The length of the longest whole piece that begins here, or 0. */
+    private fun wholeAt(text: ByteArray, at: Int): Int =
+        (minOf(longestWhole, text.size - at) downTo 1).firstOrNull { find(text, at, at + it) in whole } ?: 0
 
     private fun width(first: Byte): Int = (first.toInt() and BYTE_MASK).let { if (it < 0x80) 1 else if (it < 0xE0) 2 else if (it < 0xF0) 3 else 4 }
 
