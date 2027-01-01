@@ -69,4 +69,17 @@ class TurnCorrectionsTest {
         assertNull(TurnCorrections.next(text, "q", listOf(read), tools, mutableSetOf()))
         assertNull(TurnCorrections.next(text.replace("true", "false"), "q", emptyList(), tools, mutableSetOf()))
     }
+
+    @Test fun aFactTheModelOnlyRemembersIsLookedUpOnceAndOnlyWhereTheWebIsOpen() {
+        val text = org.ecangi.agent.iaaa.cite.FreeAnswer.form("عيد الاستقلال في 15 أيلول.\n\n===\nunread: yes", emptyList())
+        val sent = mutableSetOf<String>()
+        assertEquals(TurnCorrections.FACT_FROM_MEMORY, TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        assertNull(TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        // He closed the web himself, or a page was read: nothing is sent back.
+        assertNull(TurnCorrections.next(text, "q", emptyList(), tools - "read_web_page", mutableSetOf()))
+        val read = ToolExecutionRecord("r", "read_web_page", true, """{"text":"Independence day: 22 November."}""")
+        assertNull(TurnCorrections.next(text, "q", listOf(read), tools, mutableSetOf()))
+        val talk = org.ecangi.agent.iaaa.cite.FreeAnswer.form("أهلا بك.\n\n===\nunread: no", emptyList())
+        assertNull(TurnCorrections.next(talk, "q", emptyList(), tools, mutableSetOf()))
+    }
 }

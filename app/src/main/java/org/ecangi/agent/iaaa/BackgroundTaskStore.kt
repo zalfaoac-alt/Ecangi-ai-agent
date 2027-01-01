@@ -43,8 +43,13 @@ class BackgroundTaskStore(
         val text: String = "",
         val verification: String? = null,
         /** He wrote it; the others joined on the way. */
-        val own: Boolean = true
+        val own: Boolean = true,
+        /** His own words for this step, when it was said anew on the way; they are never changed. */
+        val asked: String? = null
     ) {
+        /** What the work is given: the step as it reads now, and always his own words beside it. */
+        val order: String get() = if (asked == null) instruction else
+            "$instruction\nHis own words for this step, which decide where the two differ: $asked"
         val answer: String? get() = text.ifBlank { null } ?: citations.takeIf { it.isNotEmpty() }
             ?.joinToString("\n") { it.text }
     }
@@ -154,7 +159,8 @@ class BackgroundTaskStore(
         if (task.research != null || task.state != State.QUEUED || task.steps.getOrNull(task.next - 1)?.id != after ||
             instructions.size < left.size || instructions.any { it.isBlank() }) return@update task to false
         task.copy(steps = task.steps.take(task.next) + instructions.mapIndexed { i, words ->
-            left.getOrNull(i)?.copy(instruction = words) ?: Step(UUID.randomUUID().toString(), words, own = false)
+            left.getOrNull(i)?.let { s -> if (words == s.instruction) s else
+                s.copy(instruction = words, asked = (s.asked ?: s.instruction.takeIf { s.own })?.takeIf { it != words }) } ?: Step(UUID.randomUUID().toString(), words, own = false)
         }) to true
     } ?: false
 

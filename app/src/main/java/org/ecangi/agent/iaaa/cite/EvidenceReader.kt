@@ -29,13 +29,19 @@ internal object EvidenceReader {
         val sources = AnswerSourceFlow().sessionSources(records)
         val ids = sources.keys.toList()
         val out = LinkedHashMap<FreeAnswer.Lost, String>()
+        var silent = 0
         for ((page, sentences) in lost.groupBy { it.page }) {
             val text = sources[ids.getOrNull(page - 1)] ?: continue
-            val reply = JudgeRoute.ask(provider, prompt(text, sentences.map { it.claim })) ?: break
+            val reply = JudgeRoute.ask(provider, prompt(text, sentences.map { it.claim }))
+            if (reply == null) { if (++silent >= GONE) break else continue }
+            silent = 0
             parse(reply, sentences.size).forEach { (i, passage) -> out[sentences[i]] = passage }
         }
         return out
     }
+
+    /** One page that cannot be looked at says nothing about the next; two in a row mean that nobody answers. */
+    private const val GONE = 2
 
     private fun data(s: String) = "<<<" + s.replace("<<<", "‹‹‹").replace(">>>", "›››") + ">>>"
 

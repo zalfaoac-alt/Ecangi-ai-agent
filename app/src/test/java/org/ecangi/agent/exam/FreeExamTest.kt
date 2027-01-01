@@ -36,6 +36,8 @@ class FreeExamTest {
                 val row = row(run).put("round", round + 1)
                 rows.put(row)
                 println("FREE EXAM ${s.id} round ${round + 1}: " + row.getJSONArray("violations"))
+                run.turns.forEach { t -> println("FREE EXAM SAID ${s.id} ${round + 1} ${t.seconds}s ${t.mode}: " +
+                    t.annotated.replace('\n', ' ').take(420)) }
                 File(out, "free-$shard.json").writeText(JSONObject().put("shard", shard)
                     .put("model", System.getenv("EAGLE_FREE_EXAM_MODEL").orEmpty()).put("rows", rows).toString(1))
             }

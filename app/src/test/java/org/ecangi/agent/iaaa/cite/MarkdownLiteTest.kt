@@ -26,7 +26,7 @@ class MarkdownLiteTest {
 
     @Test fun unmatchedMarkersStayLiteral() {
         assertEquals(listOf(Text("5 * 3 = 15 and **open")), MarkdownLite.inline("5 * 3 = 15 and **open"))
-        assertEquals(listOf(Text("[source] and [123]")), MarkdownLite.inline("[source] and [123]"))
+        assertEquals(listOf(Text("[source] and [1234]")), MarkdownLite.inline("[source] and [1234]"))
     }
 
     @Test fun flagsBecomeFlagNodes() {

@@ -22,8 +22,14 @@ internal class ResearchPlan {
         /** How often it was looked at without anything new. */
         var dry = 0
         var rounds = 0
+        /** How often the judge said nothing of it although something was found; then it is not known whether that answers it. */
+        var unjudged = 0
+        /** Closed without a judgement: what was found is shown, but nothing says that it is the whole answer. */
+        var unsure = false
         /** The calls ran out before everything planned for it was looked at. */
         var cut = false
+        /** The ways of looking the judge has named for it so far. */
+        val ways = mutableSetOf<String>()
         val searches = mutableListOf<String>()
         val ideas = mutableListOf<String>()
         val found = mutableListOf<DeepResearchEngine.Learning>()
@@ -41,8 +47,9 @@ internal class ResearchPlan {
     }
 
     /**
-     * Takes the verdict of one round. Without one, a part that has evidence counts as answered and one without is tried
-     * once more in another way. Evidence decides, not the verdict alone: nothing is «answered» with nothing found.
+     * Takes the verdict of one round. A part is answered only when something was found AND the judge says that it answers
+     * the part: one true quote about one thing is not an answer to the whole question. Without a judgement the part stays
+     * open, and is in the end closed as not established, never as answered.
      */
     fun judged(raw: String?, looked: List<Part>): List<Part> {
         val reply = ResearchPlanPrompts.verdict(raw)
@@ -50,9 +57,12 @@ internal class ResearchPlan {
         looked.forEach { part ->
             val said = reply?.parts?.get(parts.indexOf(part) + 1)
             part.next = said?.next?.ifEmpty { null } ?: if (part.found.isEmpty() || part.dry > 0) elsewhere(part) else part.ask
+            val another = said != null && said.next.isNotEmpty() && part.ways.add(said.next.lowercase())
+            if (said == null && part.found.isNotEmpty()) part.unjudged += if (reply == null) PATIENCE else 1
+            part.unsure = said == null && part.found.isNotEmpty() && !part.cut
             part.state = when {
-                part.found.isNotEmpty() && (said?.state ?: if (part.cut) State.PARTLY else State.ANSWERED) == State.ANSWERED -> State.ANSWERED
-                part.cut || part.dry >= PATIENCE || (said?.state == State.NOT_FOUND && part.rounds >= PATIENCE) ->
+                part.found.isNotEmpty() && said?.state == State.ANSWERED -> State.ANSWERED
+                part.cut || part.unjudged >= PATIENCE || part.dry >= (if (another) LONGEST_DRY else PATIENCE) || (said?.state == State.NOT_FOUND && part.rounds >= PATIENCE) ->
                     if (part.found.isEmpty()) State.NOT_FOUND else State.PARTLY
                 else -> State.OPEN
             }
@@ -65,8 +75,12 @@ internal class ResearchPlan {
         "or original document), the primary or official source, or evidence against the expected answer."
 
     private companion object {
-        /** A part is given up only after another way of looking also brought nothing. */
+        /**
+         * A part is given up when another way of looking also brought nothing and the judge knows no further way. As long
+         * as it names one that was not tried, the work goes on; the last number only stops a loop that would never end.
+         */
         const val PATIENCE = 2
+        const val LONGEST_DRY = 8
     }
 }
 
@@ -88,6 +102,18 @@ internal object ResearchPlanPrompts {
             "facts can only be used after they are read today.")
         append("""JSON: {"parts":["..."],"reread":["https://..."]}""")
     }
+
+    /** A second look at the plan from his own words: a part that was forgotten here would never be looked for. */
+    fun forgotten(question: String, parts: List<String>): String = buildString {
+        appendLine("A request, and the questions somebody drew from it. Check the list against his own words, sentence by sentence.")
+        appendLine("His request: $question")
+        parts.forEachIndexed { i, p -> appendLine("${i + 1}. $p") }
+        appendLine("Name only what he asked for, or plainly named as an example of it, that no question above covers: each as one")
+        appendLine("plain question in the language of his request. Nothing of your own. Most lists leave nothing out: then give none.")
+        append("""JSON: {"forgotten":["..."]}""")
+    }
+
+    fun left(raw: String?): List<String> = words(researchJson(raw), "forgotten")
 
     fun draft(raw: String?): Draft {
         val o = researchJson(raw)

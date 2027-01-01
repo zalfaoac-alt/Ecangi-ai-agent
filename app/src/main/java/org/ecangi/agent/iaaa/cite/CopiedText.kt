@@ -20,7 +20,7 @@ internal object CopiedText {
     data class Copy(val sourceId: String, val words: Int, val longest: Int, val opening: String)
 
     private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*")
-    private val MARKER = Regex("\\[\\d{1,2}]")
+    private val MARKER = Regex("\\[\\d{1,3}]")
     private val MARKS = Regex("\\p{M}+")
 
     private fun words(text: String): List<String> =

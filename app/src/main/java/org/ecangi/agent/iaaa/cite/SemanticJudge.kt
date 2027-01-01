@@ -6,6 +6,9 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.security.MessageDigest
@@ -14,7 +17,8 @@ import java.security.MessageDigest
  * C5.4 bounded semantic assessment (AUD-01), in a separate conversation ([JudgeRoute]): only what the deterministic
  * checks could not decide (cited sentences not literally stated by a quote; uncited research statements; uncited
  * figures taken from other quotes; what the code only doubted, [EvidenceDoubts]; figures without evidence, which may be
- * the writer's own conclusion), in at most [MAX_CALLS] calls of [MAX_ITEMS] items per answer text. Already assessed
+ * the writer's own conclusion), in calls of [MAX_ITEMS] items that run
+ * beside each other, as many as the answer needs: a long report is checked to its end. Already assessed
  * items are not sent again within the turn.
  *
  * Authority and privacy (Batch 3): the items are the answer's own sentences and quotes, which the primary provider
@@ -26,7 +30,7 @@ import java.security.MessageDigest
  */
 object SemanticJudge {
     const val MAX_ITEMS = 24
-    const val MAX_CALLS = 3
+    private const val TOGETHER = 3
 
     /** [doubt]: what the code noticed in the wording, for the reader to settle. */
     data class Item(val claim: String, val quotes: List<String>, val doubt: String? = null)
@@ -66,7 +70,7 @@ object SemanticJudge {
                 else -> EvidenceDoubts.hint(s.reason)?.let { Item(s.text, CitedAnswerVerifier.evidenceOf(result, s), it) }
             }
         }
-        return items.filter { SemanticSupport.verdict(scope, it.claim, it.quotes) == null }.distinct().take(MAX_ITEMS * MAX_CALLS)
+        return items.filter { SemanticSupport.verdict(scope, it.claim, it.quotes) == null }.distinct()
     }
 
     /** A figure the quotes do not hold: only the writer's own conclusion explains it; the figure itself is never excused. */
@@ -138,20 +142,25 @@ object SemanticJudge {
     suspend fun assessSafely(provider: LLMProvider, text: String, records: List<ToolExecutionRecord>): Int =
         try { assess(provider, text, records) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0 }
 
-    /** Assesses what [text] still needs; returns the number of provider calls made (0 to [MAX_CALLS]). */
+    /** Assesses what [text] still needs; returns the number of provider calls made. */
     suspend fun assess(provider: LLMProvider, text: String, records: List<ToolExecutionRecord>): Int {
         val outcome = AnswerVerification.assemble(text, records, AnswerSourceFlow().sessionSources(records), turn = null)
         val result = (outcome as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return 0
         val scope = scopeOf(records)
+        val batches = pending(result, scope).chunked(MAX_ITEMS)
+        suspend fun read(batch: List<Item>) = JudgeRoute.ask(provider, JSONArray()
+            .put(JSONObject().put("role", "system").put("content", SYSTEM))
+            .put(JSONObject().put("role", "user").put("content", prompt(batch))))
         var calls = 0
-        for (batch in pending(result, scope).chunked(MAX_ITEMS)) {
-            val messages = JSONArray().put(JSONObject().put("role", "system").put("content", SYSTEM))
-                .put(JSONObject().put("role", "user").put("content", prompt(batch)))
-            calls++
-            val reply = JudgeRoute.ask(provider, messages) ?: break
+        // The first one shows whether anybody answers at all; the others then need not wait for each other.
+        for (group in listOf(batches.take(1)) + batches.drop(1).chunked(TOGETHER)) {
+            val replies = coroutineScope { group.map { async { read(it) } }.awaitAll() }
+            calls += group.size
             // C: a provider that returns although the turn was cancelled publishes nothing.
             currentCoroutineContext().ensureActive()
-            parse(reply, batch).forEach { (item, v) -> SemanticSupport.remember(scope, item.claim, item.quotes, v) }
+            group.zip(replies).forEach { (batch, reply) -> reply?.let { said ->
+                parse(said, batch).forEach { (item, v) -> SemanticSupport.remember(scope, item.claim, item.quotes, v) } } }
+            if (replies.all { it == null }) break
         }
         return calls
     }

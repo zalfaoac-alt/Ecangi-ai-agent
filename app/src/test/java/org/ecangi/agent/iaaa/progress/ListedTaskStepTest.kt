@@ -85,4 +85,11 @@ class ListedTaskStepTest {
         val (found, _) = ListedTaskStep.run(provider(old), listOf(page), "Find the price", "Find the price")
         assertEquals(found.text, listOf("$quote."), found.citations.map { it.quote })
     }
+
+    @Test fun hisOwnWordsForAStepDecideAlsoAfterItWasSaidAnew() = runBlocking {
+        val task = task(1, true, true, true).let { t -> t.copy(steps = t.steps.map { if (it.id == "s1") it.copy(instruction = "elsewhere", asked = "step 1") else it }) }
+        val model = says("""{"steps":["x","step 2"]}""")
+        ListedTaskStep.reviewed(model, task)
+        assertTrue("- step 1" in JSONArray(model.asked).getJSONObject(0).getString("content"))
+    }
 }

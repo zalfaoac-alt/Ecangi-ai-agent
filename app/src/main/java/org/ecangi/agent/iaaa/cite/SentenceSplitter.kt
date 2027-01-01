@@ -5,7 +5,7 @@ package org.ecangi.agent.iaaa.cite
  * sentence; a table row is one statement; fenced code is never checked.
  */
 object SentenceSplitter {
-    private val MARKERS_AFTER = Regex("^(?:\\s*\\[\\d{1,2}])+")
+    private val MARKERS_AFTER = Regex("^(?:\\s*\\[\\d{1,3}])+")
     private val LIST_NUMBER_ONLY = Regex("^\\s*\\d{1,2}$")
     private const val TERMINATORS = ".!?؟"
     private const val CLOSERS = ".!?؟\"'”’)»*_"

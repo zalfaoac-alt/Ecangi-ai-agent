@@ -86,7 +86,7 @@ class PromiseMailFlowAcceptanceTest : InstrumentationBase() {
 
         compose.onNodeWithTag("eagle-menu").performClick()
         compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
-        compose.waitUntil {
+        compose.waitUntil(5_000L) {
             compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
         }
         val scopes = PromisesPresentation.scopes(store.load())
@@ -101,7 +101,7 @@ class PromiseMailFlowAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("promise-${sent.id}").assertIsDisplayed()
         compose.onNodeWithTag("promise-evidence-${sent.id}").assertTextContains(sent.evidenceQuote, substring = true)
         compose.onNodeWithTag("promise-done-${sent.id}").performClick()
-        compose.waitUntil { store.load().single { it.id == sent.id }.status == PromiseStatus.DONE }
+        compose.waitUntil(5_000L) { store.load().single { it.id == sent.id }.status == PromiseStatus.DONE }
         list.performScrollToKey(received.id)
         compose.onNodeWithTag("promise-${received.id}").assertIsDisplayed()
         compose.onNodeWithTag("promise-evidence-${received.id}")

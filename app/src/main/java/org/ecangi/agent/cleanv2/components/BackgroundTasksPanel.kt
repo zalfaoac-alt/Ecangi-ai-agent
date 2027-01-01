@@ -188,7 +188,7 @@ internal fun stateWords(state: BackgroundTaskStore.State): String = when (state)
     BackgroundTaskStore.State.QUEUED -> tr("بالدور")
     BackgroundTaskStore.State.RUNNING -> tr("قيد التنفيذ")
     BackgroundTaskStore.State.PAUSED -> tr("متوقفة")
-    BackgroundTaskStore.State.COMPLETED -> tr("مكتملة")
+    BackgroundTaskStore.State.COMPLETED -> tr("انتهت")
     BackgroundTaskStore.State.CANCELLED -> tr("أُلغيت")
 }
 
@@ -245,14 +245,14 @@ fun BackgroundTasksPanel(
                         }
                     }
                     if (completedTasks(tasks).isNotEmpty()) item {
-                        Text(tr("المهام المكتملة"), style = MaterialTheme.typography.titleMedium)
+                        Text(tr("المهام المنتهية"), style = MaterialTheme.typography.titleMedium)
                     }
                     items(completedTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             val report = task.report
                             if (report == null) {
-                                Text(tr("مكتملة · عدد الخطوات %s", task.steps.size),
+                                Text(tr("منتهية · عدد الخطوات %s", task.steps.size),
                                     style = MaterialTheme.typography.titleSmall)
                                 StepCheckpoints(task)
                             } else {
@@ -286,6 +286,7 @@ fun BackgroundTasksPanel(
 private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
     task.steps.filter { it.state == BackgroundTaskStore.StepState.COMPLETED }.forEach { step ->
         Text(step.instruction, style = MaterialTheme.typography.titleSmall)
+        step.asked?.let { Text(tr("كما طلبتها: %s", it), style = MaterialTheme.typography.bodySmall) }
         completedAtLabel(step.completedAt)?.let { Text(tr("اكتملت: %s", it)) }
         val lines = step.citations.map {
             AnswerSourceFlow.Line(it.text, AnswerSourceFlow.Status.SUPPORTED, it.sourceId, it.quote)

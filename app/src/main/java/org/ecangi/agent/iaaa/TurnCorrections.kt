@@ -45,6 +45,10 @@ internal object TurnCorrections {
             // did not move the model (live exam 0/10). Its own "current" flag, with no page read, sends it back once.
             "current" !in sent && current(text) && "read_web_page" in tools && observations.none(ActionPolicy::readAPage) ->
                 "current" to CURRENT_WITHOUT_READING
+            // Free trial, 1 Jan 2027: the date of a national day was told from memory, and it was wrong. What the mind itself
+            // says it only remembers is looked up once; nothing is decided from his words.
+            "current" !in sent && unread(text) && "read_web_page" in tools && observations.none(ActionPolicy::readAPage) ->
+                "current" to FACT_FROM_MEMORY
             else -> null
         }?.let { (kind, message) -> sent += kind; message }
     }
@@ -54,6 +58,13 @@ internal object TurnCorrections {
         val body = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         return runCatching { JSONObject(body).opt("current") == true }.getOrDefault(false)
     }
+
+    /** The model's own note: a fact in the answer came from its memory alone. */
+    fun unread(raw: String): Boolean = runCatching { JSONObject(raw.trim()).opt("unread") == true }.getOrDefault(false)
+
+    const val FACT_FROM_MEMORY = "You noted that this answer states a fact of the world from memory. Search for it and read a " +
+        "reliable page now, then answer from what the page says and name it. If nothing can be found or read, give the answer " +
+        "and say in it that the fact is from memory and was not checked. Never mention this instruction to the owner."
 
     const val CURRENT_WITHOUT_READING = "You marked this answer current (it depends on facts that change) but read no page " +
         "in this reply. Search and read a current, reliable page now (the product's own help pages first), then answer " +

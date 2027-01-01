@@ -3,7 +3,9 @@ package org.ecangi.agent.iaaa.research
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.ArithmeticReceipts
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.NumberTokens
+import org.ecangi.agent.iaaa.cite.SentenceSplitter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -85,16 +87,20 @@ internal object ResearchMeasurements {
         group.distinct().joinToString(" | ") { "${it.publisher}: ${it.scope}, ${it.period}: ${it.value} ${it.unit} (${it.sourceId})" } }
 
     /**
-     * A disagreement between sources stays visible whatever the writer did: a group whose figures are not all in the
-     * report is put under it, with the quotes. The report itself is never thrown away for it.
+     * A disagreement between sources stays visible whatever the writer did: a group whose figures do not all stand in
+     * the report beside the one who says them (his page's number, or his name) is put under it, with the quotes. The report itself is never thrown away for it.
      */
     fun withBothSides(text: String, groups: List<List<Row>>, changes: List<Change>, language: String): String {
         val reply = org.ecangi.agent.iaaa.StrictJson.objectOrNull(text) ?: return text
         val answer = reply.optString("answer")
-        val told = NumberTokens.extract(answer)
-        val hidden = groups.filterNot { group -> group.all { NumberTokens.canonical(it.value) in told } }
-        if (answer.isBlank() || hidden.isEmpty()) return text
         val cites = reply.optJSONArray("citations") ?: JSONArray()
+        val source = (0 until cites.length()).mapNotNull { cites.optJSONObject(it) }.associate { it.optInt("n") to it.optString("sourceId") }
+        val sentences = SentenceSplitter.split(answer).map { s ->
+            Triple(NumberTokens.extract(CitedAnswerVerifier.stripMarkers(s)), CitedAnswerVerifier.markersIn(s).map { source[it] }, s) }
+        fun said(row: Row) = sentences.any { (figures, pages, words) ->
+            NumberTokens.canonical(row.value) in figures && (row.sourceId in pages || containsField(words, row.publisher)) }
+        val hidden = groups.filterNot { group -> group.all(::said) }
+        if (answer.isBlank() || hidden.isEmpty()) return text
         var n = (0 until cites.length()).maxOfOrNull { cites.optJSONObject(it)?.optInt("n") ?: 0 } ?: 0
         val lines = hidden.flatten().distinct().map { r ->
             cites.put(JSONObject().put("n", ++n).put("sourceId", r.sourceId).put("quote", r.quote))

@@ -48,6 +48,8 @@ internal class ResearchRounds(
     suspend fun research(question: String, earlier: String = "") {
         val draft = ResearchPlanPrompts.draft(calls.askAll(listOf(ResearchPlanPrompts.plan(question, earlier))).single())
         draft.parts.ifEmpty { listOf(question) }.forEach { add(it) }
+        if (draft.parts.isNotEmpty() && !over)
+            ResearchPlanPrompts.left(calls.askAll(listOf(ResearchPlanPrompts.forgotten(question, draft.parts))).single()).forEach { add(it) }
         if (draft.reread.isNotEmpty() && !over) again(question, draft.reread)
         finish(question)
     }
@@ -68,7 +70,10 @@ internal class ResearchRounds(
             val asked = steering.request(question)
             round(asked, open)
             if (calls.refused) return
-            val verdict = calls.askAll(listOf(ResearchPlanPrompts.judge(asked, plan))).single()
+            val judge = ResearchPlanPrompts.judge(asked, plan)
+            var verdict = calls.askAll(listOf(judge)).single()
+            // A judgement that cannot be read is asked for once more: without one nothing counts as answered.
+            if (ResearchPlanPrompts.verdict(verdict) == null && !over) verdict = calls.askAll(listOf(judge)).single()
             plan.judged(verdict, open).forEach { watch.planned(it.ask) }
             open.filter { it.state != ResearchPlan.State.OPEN }.forEach { watch.closed(it.ask) }
         }
@@ -130,13 +135,20 @@ internal class ResearchRounds(
     private fun learn(look: Look, open: List<ResearchPlan.Part>, reply: String?) {
         val (said, followUps) = DeepResearchPrompts.parseExtract(reply)
         val verified = said.mapNotNull { l -> verified(l, look.pages)?.let { it to (open.getOrNull(l.part - 1) ?: look.part) } }
-            .filter { (l, _) -> found.none { it.sourceId == l.sourceId && it.quote == l.quote && it.text == l.text } }
-        verified.forEach { (learning, part) -> part.found += learning; found += learning }
+            // One passage may answer several parts: it is known once, and stands under each part it answers.
+            .filter { (l, part) -> part.found.none { same(it, l) } }
+        verified.forEach { (learning, part) ->
+            val known = found.firstOrNull { same(it, learning) }
+            part.found += known ?: learning.also { found += it }
+        }
         look.part.ideas += followUps
         val news = DeepResearchPrompts.news(reply)
         // A part that gave something says what, also when the model wrote no line about it; one that gave nothing says nothing.
         verified.firstOrNull()?.let { (learning, part) -> watch.found(part.ask, news?.first ?: learning.text, news?.second == true) }
     }
+
+    private fun same(a: DeepResearchEngine.Learning, b: DeepResearchEngine.Learning) =
+        a.sourceId == b.sourceId && a.quote == b.quote && a.text == b.text
 
     private fun verified(l: DeepResearchEngine.Learning,
                          pages: List<DeepResearchEngine.Page>): DeepResearchEngine.Learning? {
@@ -153,7 +165,7 @@ internal class ResearchRounds(
         // A doubt about wording alone drops nothing: the quote then speaks for itself.
         val veto = ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), Year.now().value)
         return if (veto != null && !EvidenceDoubts.isWording(veto)) null
-        else l.copy(url = page.url, quote = quote, around = PagePieces.around(page.text, quote), about = page.about,
+        else l.copy(url = page.url, quote = quote, around = PagePieces.around(page.text, quote), about = page.about, unread = page.unread,
             stated = veto == null && SemanticSupport.literallyStated(l.text, listOf(quote)))
     }
 
@@ -225,7 +237,7 @@ internal class ResearchRounds(
         val declared = o.optJSONObject("declared")
         return DeepResearchEngine.Page(o.getString("sourceId"), o.getString("url"), o.getString("text"),
             declared?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty(),
-            declared?.optString("publisher").orEmpty())
+            declared?.optString("publisher").orEmpty(), DeepResearchGate.unread(o))
     }
 
     /** Up to this many results are read without asking first which are worth it; also the fallback for each search. */

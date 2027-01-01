@@ -44,7 +44,7 @@ class ResearchRoundsTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
                 val deep = coroutineContext[DeepThinking]?.deep == true
-                val kind = listOf("Split the request" to "parts", "Write the web searches" to "plan", "Which of these pages" to "choose",
+                val kind = listOf("Split the request" to "parts", "Check the list against" to "check", "Write the web searches" to "plan", "Which of these pages" to "choose",
                     "Judge the state" to "judge", "Extract every learning" to "extract", "Verified learnings" to "report",
                     "EAGLE_GOAL_REVIEW_V1" to "review").first { it.first in prompt }.second
                 asked += kind to deep
@@ -60,7 +60,7 @@ class ResearchRoundsTest {
             val sources = Regex("sourceId: (\\S+)\\s+URL: (\\S+)").findAll(prompt).map { it.groupValues[2] }.toList()
             return when (kind) {
                 "parts" -> """{"parts":["goal 0","goal 1","goal 2"]}"""
-                "choose" -> "{}"
+                "choose", "check" -> "{}"
                 // The first part needs a second look; everything else is answered at once.
                 "judge" -> JSONObject().put("parts", JSONArray(List(9) {
                     val open = it == 0 && Regex("\\(open\\): ").findAll(prompt).count() > 1
@@ -124,7 +124,7 @@ class ResearchRoundsTest {
         val world = World(0)
         journal("a").initialize()
         research("a", world)
-        assertEquals(listOf("parts", "plan", "choose", "extract", "judge").map { it to false }.toSet() + setOf("report" to true, "review" to true), world.asked.toSet())
+        assertEquals(listOf("parts", "check", "plan", "choose", "extract", "judge").map { it to false }.toSet() + setOf("report" to true, "review" to true), world.asked.toSet())
         assertEquals(8, world.tools.count { it == "web_search" })
         assertEquals(16, world.tools.count { it == "read_web_page" })
     }
@@ -205,7 +205,7 @@ class ResearchRoundsTest {
     @Test fun givingWhatItHasEndsTheSearchAndStillWritesTheReport() {
         val log = log("enough")
         journal("enough").initialize()
-        val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.FINISH) }
+        val world = World(0, log = log) { if (it == 3) log.order(WorkLog.Wish.FINISH) }
         val answer = research("enough", world)
         assertEquals(6, world.tools.count { it == "web_search" })
         assertEquals(1, world.asked.count { it.first == "report" })

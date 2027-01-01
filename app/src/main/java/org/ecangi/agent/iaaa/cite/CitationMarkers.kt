@@ -6,10 +6,10 @@ package org.ecangi.agent.iaaa.cite
  * Each form is rewritten to plain markers before the answer is checked; nothing else in the text changes.
  */
 object CitationMarkers {
-    private val TRAILING = Regex("\\[\\s*(\\d{1,2})\\s*[-–—,،:]?\\s*(?:في هذه الفقرة|في الفقرة|هنا|in this paragraph|" +
+    private val TRAILING = Regex("\\[\\s*(\\d{1,3})\\s*[-–—,،:]?\\s*(?:في هذه الفقرة|في الفقرة|هنا|in this paragraph|" +
         "in this sentence|here|dans ce paragraphe|ici)\\s*]", RegexOption.IGNORE_CASE)
-    private val LEADING = Regex("\\[\\s*(?:المصدر|مصدر|المرجع|مرجع|source|src|ref\\.?|réf\\.?)\\s*(\\d{1,2})\\s*]", RegexOption.IGNORE_CASE)
-    private val LIST = Regex("\\[\\s*(\\d{1,2}(?:\\s*[,،;]\\s*\\d{1,2})+)\\s*]")
+    private val LEADING = Regex("\\[\\s*(?:المصدر|مصدر|المرجع|مرجع|source|src|ref\\.?|réf\\.?)\\s*(\\d{1,3})\\s*]", RegexOption.IGNORE_CASE)
+    private val LIST = Regex("\\[\\s*(\\d{1,3}(?:\\s*[,،;]\\s*\\d{1,3})+)\\s*]")
 
     fun normalize(text: String, declared: Set<Int>? = null): String = LiteralSpans.prose(text) { part ->
         var out = TRAILING.replace(part) { "[${it.groupValues[1]}]" }

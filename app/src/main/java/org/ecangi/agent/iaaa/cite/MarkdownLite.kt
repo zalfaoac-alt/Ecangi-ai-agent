@@ -180,7 +180,7 @@ object MarkdownLite {
         return out
     }
 
-    private val CITE = Regex("\\[(\\d{1,2})]")
+    private val CITE = Regex("\\[(\\d{1,3})]")
     private val CHECK = Regex("^\\[([ xX])]\\s+")
     /** Readable plain text for copy and read-aloud: no Markdown syntax, markers or flags. */
     fun plain(markdown: String): String = parse(markdown).joinToString("\n\n") { block ->

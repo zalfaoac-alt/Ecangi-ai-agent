@@ -14,17 +14,18 @@ import org.json.JSONObject
 internal object FreeAnswer {
     /** What stood under the closing line. [done] null: nothing was said about actions. */
     data class Notes(val quotes: List<Pair<Int, String>> = emptyList(), val done: List<String>? = null,
-                     val apps: List<String> = emptyList(), val current: Boolean = false)
+                     val apps: List<String> = emptyList(), val current: Boolean = false, val unread: Boolean = false)
 
     /** A sentence that names a page in which Eagle itself did not find it. */
     data class Lost(val claim: String, val page: Int)
 
     private val LINE = Regex("^={3,}\\s*$")
     private val QUOTE = Regex("^[-*]?\\s*\\[(\\d{1,3})]\\s*[:：-]?\\s*(.+)$")
-    private val FIELD = Regex("^[-*]?\\s*(done|apps|current)\\s*[:：]\\s*(.*)$", RegexOption.IGNORE_CASE)
-    private val MARKER = Regex("\\[(\\d{1,2})]")
+    private val FIELD = Regex("^[-*]?\\s*(done|apps|current|unread)\\s*[:：]\\s*(.*)$", RegexOption.IGNORE_CASE)
+    private val MARKER = Regex("\\[(\\d{1,3})]")
     private const val OUTER = "\"'“”«»„` "
-    private const val MOST = 99
+    /** What three digits can number; a longer report than this does not exist in practice. */
+    const val MOST = 999
     private val CLAIMS = setOf("fact", "analysis")
 
     /** The pages of this reply in the order they were read: the first is 1. */
@@ -57,9 +58,10 @@ internal object FreeAnswer {
         fun field(name: String) = under.firstNotNullOfOrNull { l -> FIELD.find(l)?.takeIf { it.groupValues[1].equals(name, true) } }?.groupValues?.get(2)
         fun names(name: String) = field(name)?.lowercase(java.util.Locale.ROOT)?.split(',', '،', ' ')
             ?.map { it.trim(*OUTER.toCharArray(), '.', '[', ']') }?.filter { it.matches(Regex("[a-z0-9_-]{1,80}")) && it != "none" }
+        fun yes(name: String) = field(name)?.trim()?.lowercase(java.util.Locale.ROOT)?.startsWith("y") == true
         val quotes = under.mapNotNull { l -> QUOTE.find(l)?.let { it.groupValues[1].toInt() to it.groupValues[2].trim(*OUTER.toCharArray()) } }
         return lines.take(at).joinToString("\n").trim() to Notes(quotes.filter { it.second.isNotEmpty() }, names("done"),
-            names("apps").orEmpty(), field("current")?.trim()?.lowercase(java.util.Locale.ROOT)?.startsWith("y") == true)
+            names("apps").orEmpty(), yes("current"), yes("unread"))
     }
 
     /**
@@ -75,7 +77,7 @@ internal object FreeAnswer {
         // The language is the mind's own choice; the word "own" is read by nobody as a language to correct to.
         fun fields(answer: String, citations: JSONArray) = out
             .put("mode", if (sources.isEmpty()) "chat" else "research").put("answer", answer).put("citations", citations)
-            .put("apps", JSONArray(notes.apps)).put("current", notes.current).put("language", "own")
+            .put("apps", JSONArray(notes.apps)).put("current", notes.current).put("unread", notes.unread).put("language", "own")
             .apply { notes.done?.let { put("claimed_actions", JSONArray(it)) } }.toString()
         if (sources.isEmpty()) return fields(body, JSONArray())
         val numbered = Numbering(sources, notes, found)

@@ -87,7 +87,7 @@ class AnswerEnvelopeParserTest {
         fun cited(row: String) = reason("""{"mode":"research","answer":"A [1].","citations":[$row]}""")
         for (answer in listOf("""{"a":1}""", "[1]", "5", "true"))
             assertEquals(answer, "bad_answer", reason("""{"mode":"chat","answer":$answer}"""))
-        for (n in listOf("1.9", "1.0", "\"1\"", "0", "100", "-1", "4294967297", "null", "true"))
+        for (n in listOf("1.9", "1.0", "\"1\"", "0", "1000", "-1", "4294967297", "null", "true"))
             assertEquals(n, "bad_citation_number", cited("""{"n":$n,"sourceId":"x","quote":"q"}"""))
         assertEquals("bad_citation_number", cited("""{"sourceId":"x","quote":"q"}"""))
         assertEquals("bad_citation", cited("""{"n":1,"sourceId":{"id":"x"},"quote":"q"}"""))

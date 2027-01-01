@@ -52,7 +52,10 @@ internal object ChatResearchReview {
     }
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String,
-                    judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
+                    judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? {
+        var before: CompletionJudge.Finding? = null
+        var worked = -1
+        return { text, records ->
         val said = (AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer ?: text
         // Both readings are independent of each other, so he waits for the longer one only.
         val work = coroutineScope {
@@ -62,9 +65,14 @@ internal object ChatResearchReview {
             finished.await()
         }
         judged(work)
+        // An answer that was corrected is checked again. It goes back once more only when that closes gaps or brought new
+        // work: a check that keeps finding as much as before is not argued with for ever.
+        val again = before.let { it == null || records.size > worked || (work?.points ?: 0) < it.points }
+        before = work; worked = records.size
         // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
         val evidence = review(text, records)
-        CompletionJudge.request(work)?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
+        CompletionJudge.request(work).takeIf { again }?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
+    }
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {

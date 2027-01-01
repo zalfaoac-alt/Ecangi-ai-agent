@@ -91,8 +91,8 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
         EmulatorEvidence.capture("03_all_three_checkpoints_completed")
         // Panel refreshes every 1.5 sec, then the actual UI must display timestamps.
-        awaitText(tr("المهام المكتملة"))
-        awaitText(tr("مكتملة · عدد الخطوات %s", 3))
+        awaitText(tr("المهام المنتهية"))
+        awaitText(tr("منتهية · عدد الخطوات %s", 3))
         awaitText(tr("اكتملت: %s", "").trim())
         EmulatorEvidence.capture("04_completed_panel_with_times")
         val task = store.list().first { it.steps.first().instruction.startsWith(unique) }

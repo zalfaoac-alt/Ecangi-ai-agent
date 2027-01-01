@@ -44,7 +44,8 @@ class ResearchMeasurementsTest {
         override suspend fun execute(arguments: JSONObject) = action(arguments)
     }
 
-    private class Script(private val fixtures: List<Fixture>, private val requestCounter: Boolean) : LLMProvider {
+    private class Script(private val fixtures: List<Fixture>, private val requestCounter: Boolean,
+                         private val judges: Boolean) : LLMProvider {
         var report: String? = null
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val input = messages.getJSONObject(messages.length() - 1).getString("content")
@@ -65,6 +66,7 @@ class ResearchMeasurementsTest {
                         f.counter?.let { put(JSONObject().put("sourceId", f.id).put("text", it).put("quote", it)) }
                     }
                 }).toString()
+                judges && "Judge the state" in input -> """{"parts":[{"n":1,"state":"answered"}]}"""
                 "Split the request" in input || "Judge the state" in input || "EAGLE_GOAL_REVIEW" in input -> "{}"
                 "Which of these pages" in input -> """{"read":[1,2,3,4]}"""
                 else -> {
@@ -86,7 +88,7 @@ class ResearchMeasurementsTest {
     private suspend fun execute(conflict: Boolean = false, budget: Int = 48,
         requestCounter: Boolean = true): Pair<AgentAnswer, Script> {
         val fixtures = fixtures(conflict)
-        val script = Script(fixtures, requestCounter)
+        val script = Script(fixtures, requestCounter, judges = budget == 48)
         val search = tool("web_search") { args ->
             val indices = when (args.optString("query")) {
                 "port official statistics" -> listOf(0, 1)
@@ -167,5 +169,19 @@ class ResearchMeasurementsTest {
         assertTrue("The notice must remain visible after reopening history",
             org.ecangi.agent.iaaa.cite.VerificationCodec.decode(rendered.message.verification)
                 ?.answer?.startsWith("Not fully answered: ") == true)
+    }
+
+    /** Both figures somewhere in the text are not enough: each must stand beside the one who says it. */
+    @Test fun aFigureWithoutItsSourceOrUnderTheWrongOneIsShownWithWhoSaysIt() {
+        fun row(publisher: String, value: String) = ResearchMeasurements.Row("Exports", "tonnes", "2026", value, value.toBigDecimal(),
+            publisher, "https://$publisher.example/", publisher, "Exports, 2026: $value tonnes")
+        val group = listOf(listOf(row("customs", "120"), row("port", "110")))
+        fun shown(answer: String) = JSONObject(ResearchMeasurements.withBothSides(JSONObject().put("answer", answer).put("citations", JSONArray()
+            .put(JSONObject().put("n", 1).put("sourceId", "customs").put("quote", "x")).put(JSONObject().put("n", 2).put("sourceId", "port")
+                .put("quote", "y"))).toString(), group, emptyList(), "en")).getString("answer")
+        for (fair in listOf("It was 120 [1]. The other office says 110 [2].", "The customs say 120. The port says 110."))
+            assertEquals(fair, shown(fair))
+        for (unfair in listOf("It was 120 or 110.", "It was 110 [1]. Others say 120 [2].", "It was 120 [1]. Some say 110."))
+            assertTrue(unfair, "Sources disagree" in shown(unfair) && "- port: Exports, 2026: 110 tonnes" in shown(unfair))
     }
 }

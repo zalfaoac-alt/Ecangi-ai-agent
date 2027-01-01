@@ -42,7 +42,7 @@ internal class DeepResearchEngine(
      */
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String,
                         val stated: Boolean = true, val measurement: JSONObject? = null, val part: Int = 0,
-                        val around: String = "", val about: String = "")
+                        val around: String = "", val about: String = "", val unread: String = "")
 
     private val limits = ResearchRounds.Limits(maxToolCalls, lanes)
     private val calls = ResearchCalls(provider, limits, dispatch, observationScope)
@@ -65,9 +65,9 @@ internal class DeepResearchEngine(
         // uncertain provider call is never restarted and a better-backed report never discarded.
         var gaps = review.result.missing
         while (gaps.isNotEmpty() && calls.providerFailure == null && calls.toolCalls < maxToolCalls && !rounds.steering.finish) {
-            val before = rounds.learnings.size
+            val before = rounds.plan.parts.sumOf { it.found.size }
             rounds.more(question, gaps.map { "Still missing from the report: $it" })
-            if (rounds.learnings.size == before || calls.providerFailure != null) break
+            if (rounds.plan.parts.sumOf { it.found.size } == before || calls.providerFailure != null) break
             val candidate = synthesize(question, system)
             extraRounds += (candidate?.modelRounds ?: calls.modelCalls) - calls.modelCalls
             val nextReview = assessResearchGoal(provider, question, candidate, synthesized, calls.providerFailure)
@@ -82,7 +82,11 @@ internal class DeepResearchEngine(
         val evidence = DeepResearchGate.assess(all).also {
             it.lang = lang; it.goalAssessment = review.result
             // Parts are answered in a report, or not at all.
-            if (synthesized) it.plan = DeepResearchGate.Coverage(rounds.plan.parts.size, rounds.plan.short.filter { p -> p.own }.map { p -> p.ask })
+            if (synthesized) it.plan = rounds.plan.short.filter { p -> p.own }.partition { p -> p.unsure }.let { (unsure, short) ->
+                // The reading of the finished report against his own words, passage by passage, is a judgement too.
+                val open = if (review.result.status == ResearchGoalAssessment.Status.ASSESSED) emptyList() else unsure
+                DeepResearchGate.Coverage(rounds.plan.parts.size, short.map { p -> p.ask }, open.map { p -> p.ask }) }
+            it.partlyRead = rounds.learnings.filter { l -> l.unread.isNotEmpty() }.map { l -> hostOf(l.url) }.distinct()
         }
         if (report == null) DeepResearchText.rethrowIfBlocked(calls.providerFailure, evidence.distinctPages)
         return (report ?: AgentAnswer(JSONObject().put("mode", "chat").put("answer",
@@ -146,9 +150,10 @@ internal class DeepResearchEngine(
             .put("citations", citations).toString(), calls.records.toList(), calls.modelCalls)
     }
 
-    /** [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
-    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "", val publisher: String = "")
+    /** [unread]: what of the page could not be read, empty when all of it was. [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
+    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "", val publisher: String = "",
+                    val unread: String = "")
 
-    /** The app's own form knows two-digit numbers. */
-    private companion object { const val MOST_QUOTES = 99 }
+    /** The app's own form knows three-digit numbers. */
+    private companion object { const val MOST_QUOTES = 999 }
 }

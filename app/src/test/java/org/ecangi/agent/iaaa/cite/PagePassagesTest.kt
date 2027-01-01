@@ -24,4 +24,17 @@ class PagePassagesTest {
         assertEquals(emptyList<String>(), passages.near("كلام لا علاقة له", "p", emptyList()))
         assertEquals(listOf("Staff numbers stayed at 300 people."), passages.near("كلام لا علاقة له", "p", listOf("Staff numbers stayed at 300 people.")))
     }
+
+    /** Dot M4-11, M4-13. */
+    @Test fun amongPassagesWithTheSameFigureTheNearestWordsWinAndAShortSentenceIsFoundToo() {
+        val p = PagePassages(mapOf("p" to "The port handled 40 ships.\nThe old hotel rents 40 rooms.\nThe market counts 40 stalls."))
+        assertEquals(listOf("The old hotel rents 40 rooms."), p.near("The hotel has 40 rooms", "p", emptyList()))
+        assertEquals(listOf("The firm opened two shops in Lyon."), passages.near("Lyon shops inaugurated", "p", emptyList()))
+    }
+
+    /** Dot M4-17: a figure keeps its row and the headings just above it. */
+    @Test fun aCellKeepsTheLabelsThatStandAboveIt() {
+        val near = PagePassages.adjacent("Exchange rates\n\nCentral bank\n\nEuro\n\n96,370.33 LBP", setOf("96370.33")).toList()
+        assertTrue(near.toString(), near.any { it.startsWith("Exchange rates") })
+    }
 }

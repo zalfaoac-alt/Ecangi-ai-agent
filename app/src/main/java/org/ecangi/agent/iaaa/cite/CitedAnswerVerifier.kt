@@ -71,7 +71,9 @@ object CitedAnswerVerifier {
         fun assessment(claim: String, quotes: List<String>): SemanticSupport.Verdict? = null
     }
 
-    private val MARKER = Regex("\\[(\\d{1,2})]")
+    private val MARKER = Regex("\\[(\\d{1,3})]")
+    /** The numbers of the pages a text names, in order. */
+    fun markersIn(text: String): List<Int> = MARKER.findAll(text).map { it.groupValues[1].toInt() }.toList()
 
     /** The quotes of [markers], each as written in its own source. */
     fun quotesOf(result: Result, markers: List<Int>): List<String> = markers.flatMap { n ->
@@ -96,10 +98,10 @@ object CitedAnswerVerifier {
             .replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?)\u061F\u060C])"), "$1").trim()
 
     /** "… في [4])": a preposition that only points at a marker goes with the marker; other words are untouched. */
-    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(\\[\\d{1,2}])(?=[ \\t]*(?:[)\\].,;:\u060C]|$))",
+    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(\\[\\d{1,3}])(?=[ \\t]*(?:[)\\].,;:\u060C]|$))",
         RegexOption.MULTILINE)
     /** "([3])" — brackets that held only a marker. */
-    private val PAREN_MARKER = Regex("[ \\t]*\\(\\s*\\[\\d{1,2}]\\s*\\)")
+    private val PAREN_MARKER = Regex("[ \\t]*\\(\\s*\\[\\d{1,3}]\\s*\\)")
 
     /** C5.4: the sentence passed every check; it is SUPPORTED only when its quotes are shown to state it. */
     private fun positive(sentence: String, quotes: List<String>, markers: List<Int>, check: QuoteCheck): Segment {

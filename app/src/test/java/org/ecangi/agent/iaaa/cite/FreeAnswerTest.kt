@@ -61,7 +61,7 @@ class FreeAnswerTest {
         assertEquals("تم ضبط التذكير.", JSONObject(o).getString("answer"))
         assertEquals(listOf("remind_at", "save_to_file"), AnswerEnvelopeParser.actionClaims(o))
         assertEquals(listOf("gmail"), TurnCorrections.apps(o))
-        assertTrue(TurnCorrections.current(o))
+        assertTrue(TurnCorrections.current(o)); assertTrue(!TurnCorrections.unread(o))
     }
 
     @Test fun aSentenceInAnotherLanguageUsesTheQuoteGivenOrIsLookedFor() {
@@ -90,5 +90,22 @@ class FreeAnswerTest {
         assertTrue(FreeAnswer.isForm("```json\n$old\n```"))
         assertFalse(FreeAnswer.isForm("""[{"name":"bread","text":"2"}]"""))
         assertFalse(FreeAnswer.isForm("[1] first, [2] second"))
+    }
+
+    /** Dot's 98, 99 and 100: a long report keeps every reference, and each still leads to its own sentence. */
+    @Test fun aReportWithMoreThanNinetyNineReferencesKeepsThemAll() {
+        fun word(n: Int) = "w" + n.toString().map { 'a' + (it - '0') }.joinToString("")
+        for (count in listOf(98, 99, 100, 130)) {
+            val records = (1..count).map { page("%08d-1111-4111-8111-111111111111".format(it), "The harbour ${word(it)} was reopened in spring after long works.") }
+            val result = checked((1..count).joinToString("\n\n") { "The harbour ${word(it)} was reopened in spring after long works [$it]." }, records)
+            assertEquals(count, result.validCitations.size)
+            assertEquals(count, result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED })
+        }
+    }
+
+    /** Dot M4-01, M4-03. */
+    @Test fun theParagraphsHeSeesAreTheOnesThatWereWritten() {
+        val said = "First.\r\n\r\n- one\r\n- two\r\n===\r\ndone: remind_at"
+        assertEquals("First.\n\n- one\n- two", JSONObject(FreeAnswer.form(said, emptyList())).getString("answer"))
     }
 }
