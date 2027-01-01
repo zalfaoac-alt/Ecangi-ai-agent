@@ -256,15 +256,10 @@ object ChatTurn {
         val malformed = nonEmptyResponse && !AnswerEnvelopeParser.isLegacyClaimsArray(raw)
         if (malformed && AnswerEnvelopeParser.looksLikeEnvelope(raw) &&
             parsed is AnswerEnvelopeParser.Parsed.Invalid) {
-            val recovered = recoverAnswer(raw)
-            val plain = recovered ?: raw.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
-            val safe = if (recovered == null)
-                when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
-                    "ar" -> "تعذّر استخراج الإجابة."
-                    "fr" -> "Impossible de récupérer la réponse."
-                    else -> "Unable to recover the answer."
-                } else plain
-            val display = safe.lineSequence().filterNot { it.trim().startsWith("```") }
+            // Nothing readable came: he is told so in plain words, and there is no answer to call unverified.
+            val recovered = recoverAnswer(raw) ?: return Reply(ChatMessage("assistant",
+                ChatInternalText.notShown("json_parse_failed", ToolLimitEnding.languageOf(question.ifBlank { raw })), rawReply = raw), null, null)
+            val display = recovered.lineSequence().filterNot { it.trim().startsWith("```") }
                 .joinToString("\n") { CitedAnswerVerifier.stripMarkers(it) }.trim()
             val label = when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
                 "ar" -> "غير موثّق"
