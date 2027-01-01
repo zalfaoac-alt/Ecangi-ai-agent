@@ -9,10 +9,12 @@ class ScreenTargetFreshnessTest {
     private val target = ScreenElement(1, "Draft", "EditText", 10, 20, 220, 70, true, true, false)
     private val node = ScreenTargetFreshness.Node(screen, target, true, true, false)
 
+    private val permit = ScreenPermit.take(ScreenRun())
+
     private fun matches(
         active: ScreenTargetFreshness.Window = screen, live: ScreenTargetFreshness.Node = node,
         expected: ScreenElement = target, typing: Boolean = true
-    ) = ScreenTargetFreshness.matches(screen, active, expected, live, 300, 500, typing)
+    ) = ScreenTargetFreshness.matches(screen, active, expected, live, 300, 500, typing, permit)
 
     @Test fun aCurrentEditableFieldIsStillUsable() = assertTrue(matches())
 
@@ -46,10 +48,14 @@ class ScreenTargetFreshnessTest {
         for (badWindow in listOf(screen.copy(id = null), screen.copy(packageName = ""),
             screen.copy(packageName = "com.paypal.android.p2pmobile"))) {
             assertFalse(ScreenTargetFreshness.matches(badWindow, badWindow, target,
-                node.copy(window = badWindow), 300, 500, true))
+                node.copy(window = badWindow), 300, 500, true, permit))
         }
         val sensitive = target.copy(text = "Confirm")
         assertFalse(matches(expected = sensitive, live = node.copy(element = sensitive)))
+        permit.approve(sensitive)
+        assertTrue("his yes to this very element", matches(expected = sensitive, live = node.copy(element = sensitive)))
+        assertFalse("not to one that only looks the same",
+            matches(expected = sensitive.copy(), live = node.copy(element = sensitive)))
         for (bad in listOf(target.copy(top = -1), target.copy(bottom = 501))) {
             assertFalse(matches(expected = bad, live = node.copy(element = bad)))
         }

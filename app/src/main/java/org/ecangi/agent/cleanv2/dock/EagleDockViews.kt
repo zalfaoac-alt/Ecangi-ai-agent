@@ -23,7 +23,7 @@ internal class DockViews(
     val approvalBox: LinearLayout, val approvalText: TextView, val input: EditText
 )
 
-private object DockStyle {
+internal object DockStyle {
     const val BLUE = "#1565C0"
     const val RED = "#C62828"
     const val GRAY = "#757575"
@@ -42,7 +42,7 @@ private object DockStyle {
     const val MAX_LINES = 3
 }
 
-private fun px(context: Context, dp: Int) = (dp * context.resources.displayMetrics.density).toInt()
+internal fun px(context: Context, dp: Int) = (dp * context.resources.displayMetrics.density).toInt()
 
 internal fun buildDockViews(context: Context, lang: String, actions: DockActions): DockViews {
     val status = TextView(context).apply {
@@ -120,7 +120,7 @@ private fun inputField(context: Context, lang: String, actions: DockActions) = E
     }
 }
 
-private fun dockButton(context: Context, label: String, onClick: () -> Unit) = TextView(context).apply {
+internal fun dockButton(context: Context, label: String, onClick: () -> Unit) = TextView(context).apply {
     text = label; textSize = DockStyle.BUTTON_TEXT; setTextColor(Color.parseColor(DockStyle.BLUE))
     val h = px(context, DockStyle.PAD_BIG)
     val w = px(context, DockStyle.PAD)

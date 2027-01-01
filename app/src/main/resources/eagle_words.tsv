@@ -1705,3 +1705,12 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 أسمعك: قل نعم أو لا	Listening: say yes or no	Je vous écoute : dites oui ou non
 أجب بصوتك: نعم أو لا	Answer by voice: yes or no	Répondez à voix haute : oui ou non
 سمعت: «%s». لم أفهمها نعم أو لا، فلم يحدث شيء.	I heard: “%s”. It was neither yes nor no, so nothing happened.	J’ai entendu : « %s ». Ce n’était ni oui ni non, donc rien n’a été fait.
+هل أعمل داخل «%s» في هذا الطلب؟	May I work inside “%s” for this request?	Puis-je travailler dans « %s » pour cette demande ?
+هل أضغط زراً بلا اسم في «%s»؟	May I press a button that has no name in “%s”?	Puis-je appuyer sur un bouton sans nom dans « %s » ?
+هل أضغط «%s» في «%s»؟	May I press “%s” in “%s”?	Puis-je appuyer sur « %s » dans « %s » ?
+هل أكتب هذا في «%s»؟	May I type this in “%s”?	Puis-je écrire ceci dans « %s » ?
+ما يظهر على شاشته يقرأه خادم النموذج، بعد إخفاء كلمات السر وأرقام البطاقات. وكل ضغطة أو كتابة فيه سأسألك عنها وحدها.	What its screen shows is read by the model server, after passwords and card numbers are hidden. I will ask you about every press and every text in it.	Ce que son écran affiche est lu par le serveur du modèle, mots de passe et numéros de carte masqués. Je vous demanderai votre accord pour chaque appui et chaque texte.
+هذا تطبيق مالي. راجع النص قبل الموافقة.	This is a money app. Check the text before you agree.	C’est une application financière. Vérifiez le texte avant d’accepter.
+قد تحرّك هذه الضغطة مالك، ولا رجعة عنها بعد التنفيذ.	This press may move your money and cannot be undone.	Cet appui peut déplacer votre argent et ne peut pas être annulé.
+قد ترسل هذه الضغطة شيئاً أو تحذفه أو تؤكده، ولا رجعة عنها بعد التنفيذ.	This press may send, delete or confirm something and cannot be undone.	Cet appui peut envoyer, supprimer ou confirmer quelque chose et ne peut pas être annulé.
+Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permission

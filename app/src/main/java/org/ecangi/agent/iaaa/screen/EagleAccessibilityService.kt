@@ -34,6 +34,9 @@ class EagleAccessibilityService : AccessibilityService() {
 
     @Volatile var currentPackage: String = ""
         private set
+    /** When the app in front last changed what it shows; see ScreenReady. */
+    @Volatile internal var lastChange = 0L
+        private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
     private var snapshotWindowId: Int? = null
     private var snapshotPackage = ""
@@ -56,6 +59,7 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null && isOverlayWindow(event.windowId)) return   // Eagle's own panels are not the app in front
+        if (event != null) lastChange = android.os.SystemClock.uptimeMillis()
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)   // P6: no duplicate buttons over Eagle itself
             event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { overlay?.ownAppInFront(it == packageName) }
@@ -90,6 +94,9 @@ class EagleAccessibilityService : AccessibilityService() {
         return other ?: active
     }
 
+    /** Asks him over the app he is looking at; see ScreenConsent. */
+    internal val consentCard by lazy { org.ecangi.agent.cleanv2.dock.ScreenConsentCard(this) }
+
     fun toggleDock() { if (dock.isShown) dock.hide() else dock.show() }
 
     override fun onInterrupt() = Unit
@@ -115,12 +122,12 @@ class EagleAccessibilityService : AccessibilityService() {
     }
 
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */
-    @Synchronized fun readScreen(): List<ScreenElement> {
+    @Synchronized internal fun readScreen(permit: ScreenPermit): List<ScreenElement> {
         clearSnapshot()
         val root = workRoot() ?: return emptyList()
         val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
         currentPackage = packageName
-        if (ScreenPolicy.isBlockedPackage(packageName) || FactoryResetScreen.shows(root)) return emptyList()
+        if (!permit.mayWorkIn(packageName) || FactoryResetScreen.shows(root)) return emptyList()
         snapshotWindowId = root.windowId
         snapshotPackage = packageName
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
@@ -237,7 +244,7 @@ class EagleAccessibilityService : AccessibilityService() {
                 ScreenTargetFreshness.matches(
                     ScreenTargetFreshness.Window(snapshotWindowId, snapshotPackage), active, target,
                     ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled, node.isPassword),
-                    display.widthPixels, display.heightPixels, typing
+                    display.widthPixels, display.heightPixels, typing, permit
                 ) && workRoot()?.let { again ->
                     again.windowId == active.id && again.packageName?.toString() == active.packageName
                 } == true && permit.valid()

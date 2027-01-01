@@ -46,7 +46,7 @@ class ScreenPermitTest {
 
     @Test fun aValidPermitNeverOpensABlockedOrDisconnectedScreen() {
         val permit = ScreenPermit.take()
-        assertEquals("PERMISSION_DENIED", code(ScreenTools.refusal(permit, true, "com.mybank.app")))
+        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.refusal(permit, true, "com.mybank.app")))
         assertEquals("UNAVAILABLE", code(ScreenTools.refusal(permit, false, "")))
     }
 }

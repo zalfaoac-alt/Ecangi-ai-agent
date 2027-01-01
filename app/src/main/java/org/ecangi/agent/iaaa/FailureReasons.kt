@@ -20,9 +20,9 @@ internal object FailureReasons {
                 "Le service est arrêté sur votre ordre. Écrivez « فعّل الخدمة » pour reprendre.",
                 "Eagle is stopped by your Stop. Write «فعّل الخدمة» to resume.")
             "PERMISSION_DENIED" -> l(
-                "لا أتحكم أبدًا بتطبيقات البنوك والدفع وكلمات السر. قم بذلك بنفسك.",
-                "Je ne pilote jamais les applications de banque, de paiement ou de mots de passe. Faites-le vous-même.",
-                "I never control banking, payment or password apps. Please do that yourself.")
+                "لا أفتح تطبيقات كلمات السر ورموز الدخول. قم بذلك بنفسك.",
+                "Je n’ouvre jamais les applications de mots de passe ou de codes de connexion. Faites-le vous-même.",
+                "I never open password or login-code apps. Please do that yourself.")
             "NOT_FOUND" -> l(
                 "لم أجد على هاتفك تطبيقًا بهذا الاسم.",
                 "Aucune application de ce nom n’est installée sur votre téléphone.",
@@ -36,9 +36,9 @@ internal object FailureReasons {
                 "J’ai appuyé mais je n’ai pas pu confirmer le résultat à l’écran.",
                 "I tapped but could not confirm the result on screen.")
             "NEEDS_OWNER" -> l(
-                "هذه الخطوة تحتاج أن تقوم بها بنفسك.",
-                "Cette étape doit être faite par vous.",
-                "This step needs you to do it yourself.")
+                "هذه الخطوة تنتظر موافقتك، ولم يحدث شيء منها.",
+                "Cette étape attend votre accord ; rien n’a été fait.",
+                "This step waits for your yes; nothing of it was done.")
             else -> null
         }
     }

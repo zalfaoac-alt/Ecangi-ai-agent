@@ -22,6 +22,7 @@ internal object ScreenTap {
     suspend fun execute(
         arguments: JSONObject,
         lookup: (Int) -> ScreenElement?,
+        consent: suspend (ScreenElement) -> String?,
         dispatch: suspend (ScreenElement) -> TapDispatch,
         observe: suspend () -> String
     ): String {
@@ -39,10 +40,9 @@ internal object ScreenTap {
             "That index is not in the current screen snapshot. Read the intended screen again or ask the owner to open it.")
         if (target.index != index || !target.clickable) return error("TAP_SCREEN_CHANGED",
             "That indexed element is not a current clickable control. Read the intended screen again.")
-        if (ScreenPolicy.isSensitive(target.text)) {
-            return error("NEEDS_OWNER",
-                "This button may send, pay, delete or confirm. Stop and ask the owner to press it himself.")
-        }
+        if (ScreenPolicy.isBanned(target.text)) return error(org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN,
+            "Eagle never presses a button that resets, erases or wipes. Nothing was pressed.")
+        consent(target)?.let { return withFailureReason(it) }
         return when (dispatch(target)) {
             TapDispatch.COMPLETED -> {
                 val next = try {

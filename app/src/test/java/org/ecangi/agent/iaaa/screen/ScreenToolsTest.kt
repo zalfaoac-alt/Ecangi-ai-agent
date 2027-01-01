@@ -12,8 +12,13 @@ class ScreenToolsTest {
 
     @Test fun serviceMustBeEnabled() = assertEquals("UNAVAILABLE", code(ScreenTools.guardFor(false, false, "")))
 
-    @Test fun blockedAppsAreRefused() = assertEquals("PERMISSION_DENIED",
-        code(ScreenTools.guardFor(false, true, "com.mybank.app")))
+    @Test fun aMoneyAppWaitsForHisYesAndAPasswordAppStaysClosed() {
+        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.guardFor(false, true, "com.mybank.app")))
+        val permit = ScreenPermit.take(ScreenRun()).apply { enter("com.mybank.app"); enter("com.x8bit.bitwarden") }
+        assertNull(ScreenTools.guardFor(false, true, "com.mybank.app", permit))
+        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.guardFor(false, true, "com.otherbank.app", permit)))
+        assertEquals("PERMISSION_DENIED", code(ScreenTools.guardFor(false, true, "com.x8bit.bitwarden", permit)))
+    }
 
     @Test fun normalAppsMayBeControlled() = assertNull(
         ScreenTools.guardFor(false, true, "com.google.android.apps.photos"))
@@ -41,7 +46,7 @@ class ScreenToolsTest {
         val action: (Any) -> Boolean = { dispatched = true; true }
         assertEquals("STOPPED_BY_OWNER", code(ScreenTools.dispatchGuarded({ service }, { true },
             { "com.android.settings" }, action)))
-        assertEquals("PERMISSION_DENIED", code(ScreenTools.dispatchGuarded({ service }, { false }, { "com.mybank.app" },
+        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.dispatchGuarded({ service }, { false }, { "com.mybank.app" },
             action)))
         assertFalse(dispatched)
     }

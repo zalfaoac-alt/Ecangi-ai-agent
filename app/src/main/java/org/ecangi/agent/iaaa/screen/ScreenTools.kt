@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.screen
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,17 +14,20 @@ import org.json.JSONObject
 
 /**
  * The screen tools follow DroidRun's agent actions (read the numbered screen, tap / type / scroll / back /
- * home / open an app, then read again). Every action checks the Stop button, refuses banking and
- * password apps, and leaves irreversible buttons (send, pay, delete, confirm) to the owner.
+ * home / open an app, then read again). Every action checks the Stop button. A money app, and a button that sends,
+ * pays, deletes or confirms, waits for the owner's yes to that exact act (ScreenConsent); password apps stay closed.
  */
-class ScreenTools(private val context: Context, private val settleMs: Long = 800) {
+class ScreenTools(private val context: Context, private val settleMs: Long = ScreenReady.FIRST_MS) {
     companion object {
         val NAMES = listOf("screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app")
+
+        internal const val MONEY_APP = "MONEY_APP_NEEDS_YES"
+        private const val SECRET_APP_CLOSED = "Password and login-code apps are never opened or read. The owner does this himself."
 
         /** Why an admitted operation may not go on. Off is not Stop: «فعّل الخدمة» does not lift it. */
         internal fun refusal(permit: ScreenPermit, connected: Boolean, currentPackage: String): String? = when {
             ScreenPolicy.stopped.get() -> guardFor(true, connected, currentPackage)
-            permit.valid() -> guardFor(false, connected, currentPackage)
+            permit.valid() -> guardFor(false, connected, currentPackage, permit)
             else -> ScreenPolicy.error("SCREEN_CONTROL_OFF", "The owner switched screen control off or stopped it " +
                 "during this request. Nothing more was done on the screen. Do not use screen tools again in this " +
                 "request; he can switch it on in Eagle's Modules screen.")
@@ -43,13 +47,15 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         }
 
         /** null = the action may run. Pure, tested on the JVM. */
-        fun guardFor(stopped: Boolean, connected: Boolean, currentPackage: String): String? = when {
+        internal fun guardFor(stopped: Boolean, connected: Boolean, currentPackage: String,
+                              permit: ScreenPermit = ScreenPermit.take()): String? = when {
             stopped -> ScreenPolicy.error("STOPPED_BY_OWNER",
                 "Do not use screen tools again in this request. " + EnableService.STOPPED_NOTE)
             !connected -> ScreenPolicy.error("UNAVAILABLE",
                 "Screen control is off. The owner must enable Eagle in Android Settings > Accessibility.")
-            ScreenPolicy.isBlockedPackage(currentPackage) -> ScreenPolicy.error("PERMISSION_DENIED",
-                "Banking, payment and password apps are never controlled. Ask the owner to do this himself.")
+            ScreenPolicy.isSecretApp(currentPackage) -> ScreenPolicy.error("PERMISSION_DENIED", SECRET_APP_CLOSED)
+            !permit.mayWorkIn(currentPackage) -> ScreenPolicy.error(MONEY_APP,
+                "This app moves money and the owner has not allowed working in it during this request.")
             else -> null
         }
     }
@@ -58,6 +64,23 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
 
     private fun guard(permit: ScreenPermit): String? = service().let { s ->
         refusal(permit, s != null, s?.currentPackage.orEmpty())
+    }
+
+    private suspend fun settle() {
+        ScreenReady.await(settleMs, SystemClock::uptimeMillis, { service()?.lastChange ?: 0L }) { delay(it) }
+    }
+
+    private val asker = ScreenConsent.Asker { act -> service()?.consentCard?.ask(act) }
+
+    /** He is asked once, for this request, before Eagle looks into a money app. */
+    private suspend fun enter(app: String, permit: ScreenPermit): String? =
+        ScreenConsent.refusal(ScreenAct(ScreenAct.Kind.ENTER, app, money = true), asker) ?: run { permit.enter(app); null }
+
+    private suspend fun consent(kind: ScreenAct.Kind, element: ScreenElement, words: String, permit: ScreenPermit): String? {
+        val app = service()?.currentPackage.orEmpty()
+        if (!permit.asksFirst(element, app)) return null
+        return ScreenConsent.refusal(ScreenAct(kind, app, words, permit.money(app)), asker)
+            ?: run { permit.approve(element); null }
     }
 
     private suspend fun dispatchAction(permit: ScreenPermit, action: (EagleAccessibilityService) -> Boolean): String {
@@ -69,7 +92,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             }
         }
         if (failure != null) return failure
-        delay(settleMs)
+        settle()
         return readNow(permit)
     }
 
@@ -77,9 +100,10 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         withContext(Dispatchers.Main.immediate) {
             if (s == null || service() !== s) return@withContext refusal(permit, false, "")!!
             refusal(permit, true, s.currentPackage)?.let { return@withContext it }
-            val elements = s.readScreen()
+            val elements = s.readScreen(permit)
             refusal(permit, service() === s, s.currentPackage)?.let { return@withContext it }
-            ScreenPolicy.toJson(s.currentPackage, elements)
+            ScreenPolicy.toJson(s.currentPackage, if (!permit.money(s.currentPackage)) elements else
+                elements.map { it.copy(text = org.ecangi.agent.iaaa.deepmemory.SecretFilter.mask(it.text)) })
         }
 
     private fun tool(name: String, description: String, schema: String,
@@ -87,10 +111,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         object : NativeTool {
             override val definition = ToolDefinition(name, description, JSONObject(schema))
             override suspend fun execute(arguments: JSONObject): String {
-                val permit = ScreenPermit.take()
+                val permit = ScreenPermit.take(kotlin.coroutines.coroutineContext[ScreenRun])
                 if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext))
                     return ScreenPolicy.error("SELFCHECK_EFFECT_BLOCKED", "Self-Audit cannot act on the screen.")
-                return guard(permit)?.let { error -> if (name == "screen_tap") ScreenTap.withFailureReason(error) else error }
+                val app = service()?.currentPackage.orEmpty()
+                val closed = guard(permit)?.let { no -> if (MONEY_APP in no) enter(app, permit) ?: guard(permit) else no }
+                return closed?.let { error -> if (name == "screen_tap") ScreenTap.withFailureReason(error) else error }
                     ?: run(arguments, permit)
             }
         }
@@ -106,8 +132,8 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             "Never guess an index, blindly repeat a tap, or use it to bypass a denied permission.",
             indexArg) { a, permit ->
             val s = service() ?: return@tool ScreenTap.withFailureReason(guardFor(false, false, "")!!)
-            ScreenTap.execute(a, s::element, { s.tap(it, permit) }) {
-                delay(settleMs)
+            ScreenTap.execute(a, s::element, { consent(ScreenAct.Kind.TAP, it, it.text, permit) }, { s.tap(it, permit) }) {
+                settle()
                 readNow(permit, s)
             }
         },
@@ -125,9 +151,10 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             }
             val target = s.element(index) ?: return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended screen again before typing.")
             if (target.index != index || !target.editable) return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended editable field again before typing.")
+            (ScreenConsent.privateText(value) ?: consent(ScreenAct.Kind.TYPE, target, value, permit))?.let { return@tool it }
             when (s.type(target, value, permit)) {
                 TapDispatch.COMPLETED -> {
-                    delay(settleMs)
+                    settle()
                     val next = ScreenPolicy.readableObservation(readNow(permit, s))
                     if (next != null) {
                         next.put("set_text_accepted", true)
@@ -160,8 +187,9 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a, permit ->
             val app = AppLauncher.find(context, a.getString("name"))
                 ?: return@tool ScreenPolicy.error("NOT_FOUND", "No installed app matches that name.")
-            if (ScreenPolicy.isBlockedPackage(app.second) || ScreenPolicy.isBlockedPackage(app.first)) return@tool ScreenPolicy.error("PERMISSION_DENIED",
-                "Banking, payment and password apps are never controlled.")
+            val names = listOf(app.second, app.first)
+            if (names.any(ScreenPolicy::isSecretApp)) return@tool ScreenPolicy.error("PERMISSION_DENIED", SECRET_APP_CLOSED)
+            if (names.any(permit::money)) enter(app.second, permit)?.let { return@tool it }
             val intent = context.packageManager.getLaunchIntentForPackage(app.second)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")
             PhoneActionTools.requestHandoff(context, intent, "app", "open_app") { guard(permit) }

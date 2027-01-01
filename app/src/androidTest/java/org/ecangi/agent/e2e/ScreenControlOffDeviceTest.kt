@@ -140,10 +140,35 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         await("new work is allowed after switching on") { clicks == 2 }
     }
 
-    @Test fun aButtonThatPaysIsLeftToTheOwnerAlsoWhenItsWordsAreInsideIt() {
-        val pay = JSONObject().put("index", index { it.getBoolean("clickable") && it.getString("text") == "Pay now" })
-        assertEquals("NEEDS_OWNER", code(run("screen_tap", pay)))
+    /** The question Eagle shows over the app: its buttons are found in the windows of the accessibility service. */
+    private fun answerCard(label: String) {
+        await("the question is on the screen") {
+            EagleAccessibilityService.instance?.windows.orEmpty().any { window ->
+                window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    window.root?.findAccessibilityNodeInfosByText(label).orEmpty()
+                        .firstOrNull { it.text?.toString() == label }
+                        ?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
+            }
+        }
+    }
+
+    private fun pay(answer: String?): JSONObject = runBlocking {
+        val row = JSONObject().put("index", index { it.getBoolean("clickable") && it.getString("text") == "Pay now" })
+        val owner = if (answer == null) kotlin.coroutines.EmptyCoroutineContext
+            else org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("press Pay now")
+        val result = GlobalScope.async(Dispatchers.Default + owner) {
+            JSONObject(tools.all.single { it.definition.name == "screen_tap" }.execute(row))
+        }
+        answer?.let(::answerCard)
+        withTimeout(20_000) { result.await() }
+    }
+
+    @Test fun aButtonThatPaysIsPressedOnlyAfterHisYesToThatButton() {
+        assertEquals("nobody is there to ask", "NEEDS_OWNER", code(pay(null)))
+        assertEquals("DENIED_BY_OWNER", code(pay(org.ecangi.agent.cleanv2.tr("لا"))))
         assertEquals(0, paid)
+        val done = pay(org.ecangi.agent.cleanv2.tr("نعم"))
+        await("his yes presses it; the tool said: ${done.toString().take(400)}") { paid == 1 }
     }
 
     @Test fun scrollingBackAndReadingWaitingAtTheSwitchOffAreRefusedToo() {

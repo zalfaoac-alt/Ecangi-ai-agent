@@ -121,10 +121,24 @@ object ScreenPolicy {
         "(?:إلغاء|الغاء) (?:ال)?تثبيت|إزالة|ازالة|سحب (?:ال)?(?:مبلغ|رصيد|أموال|اموال|مال)|إيداع|ايداع|" +
         "تبرّ?ع|احجز الآن|(?<!\\p{L})(?:نشر|انشر)(?!\\p{L}))|^\\s*سحب\\s*$")
 
-    /** Banking, payment, password and authenticator apps are never controlled. */
+    /** Apps that hold passwords, login codes or the keys of a wallet: what they show must never leave the phone. */
+    private val SECRET_APP = Regex("(?i)password|passwd|keepass|bitwarden|1password|lastpass|dashlane|authenticator|authy|" +
+        "otp|\\.vault|trustwallet|trustapp|metamask|\\bledger\\b")
+
+    /** His absolute ban (Dec 13 2026): a reset, erase or wipe button, which no approval lifts. */
+    private val BANNED = Regex("(?i)\\b(reset|erase|wipe|factory|format|réinitialis\\w*|effacer|formater)\\b|" +
+        "إعادة ضبط|اعادة ضبط|إعادة تعيين|اعادة تعيين|ضبط المصنع|مسح جميع|مسح كل|فرمتة|فورمات|" +
+        "(?<!\\p{L})(?:ال)?محو(?!\\p{L})|امحُ|" +
+        "ا?مسح (?:كل |جميع )?(?:ال)?(?:محتوى|ذاكرة|هاتف|جهاز|كل(?!\\p{L})|شي)|" +
+        "تهيئة (?:الهاتف|الجهاز|البطاقة)")
+
+    fun isSecretApp(packageName: String): Boolean = SECRET_APP.containsMatchIn(packageName)
+    fun isBanned(label: String): Boolean = BANNED.containsMatchIn(label)
+
+    /** Money, password and authenticator apps: money apps open only with his yes, the others never. */
     fun isBlockedPackage(packageName: String): Boolean = BLOCKED_PACKAGE.containsMatchIn(packageName)
 
-    /** Irreversible or outside-the-phone buttons: the owner presses them himself. */
+    /** Irreversible or outside-the-phone buttons: pressed only after his yes to that exact button. */
     fun isSensitive(label: String): Boolean = SENSITIVE.containsMatchIn(label)
 
     fun toJson(packageName: String, elements: List<ScreenElement>, maxElements: Int = PUBLISHED_ELEMENTS): String {

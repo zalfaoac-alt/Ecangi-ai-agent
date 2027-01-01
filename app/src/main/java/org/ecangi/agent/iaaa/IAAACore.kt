@@ -68,7 +68,7 @@ class NativeToolOrchestrator(
         }
         val said = context.filter { it.first == "user" }.map { it.second } + ActionPolicy.userQuestion(prompt)
         val result = kotlinx.coroutines.withContext(route + OwnerRequest(said) +
-            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() +
+            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() + org.ecangi.agent.iaaa.screen.ScreenRun() +
             org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
                 coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text,
                 coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData]?.context

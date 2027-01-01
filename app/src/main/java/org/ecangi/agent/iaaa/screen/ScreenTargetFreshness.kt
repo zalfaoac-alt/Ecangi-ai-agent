@@ -9,16 +9,16 @@ internal object ScreenTargetFreshness {
 
     fun matches(
         published: Window, active: Window, target: ScreenElement, node: Node,
-        displayWidth: Int, displayHeight: Int, typing: Boolean
+        displayWidth: Int, displayHeight: Int, typing: Boolean, permit: ScreenPermit
     ): Boolean {
-        return windowMatches(published, active, node) && node.element == target &&
-            !ScreenPolicy.isSensitive(target.text) && inViewport(target, displayWidth, displayHeight) &&
+        return windowMatches(published, active, node, permit) && node.element == target &&
+            permit.mayTouch(target, active.packageName) && inViewport(target, displayWidth, displayHeight) &&
             if (typing) target.editable else target.clickable
     }
 
-    private fun windowMatches(published: Window, active: Window, node: Node): Boolean =
+    private fun windowMatches(published: Window, active: Window, node: Node, permit: ScreenPermit): Boolean =
         published.id != null && published.packageName.isNotBlank() && published == active && active == node.window &&
-            !ScreenPolicy.isBlockedPackage(active.packageName) && node.visible && node.enabled && !node.password
+            permit.mayWorkIn(active.packageName) && node.visible && node.enabled && !node.password
 
     private fun inViewport(target: ScreenElement, width: Int, height: Int): Boolean =
         target.left >= 0 && target.top >= 0 && target.right <= width && target.bottom <= height &&
