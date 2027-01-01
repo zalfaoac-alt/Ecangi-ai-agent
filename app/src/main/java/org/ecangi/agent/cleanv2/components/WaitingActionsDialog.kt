@@ -73,7 +73,7 @@ private fun waitingItem(item: WaitingActions.Item, context: Context, yes: () -> 
         preview = AppPreviews.of(item.tool, context)) }
     Text(approvalTitleIn(item.tool, arabic), style = MaterialTheme.typography.titleSmall)
     Text(org.ecangi.agent.iaaa.diag.Stamp.full(item.at) + " · «${item.said.take(MOST_WORDS)}»", style = MaterialTheme.typography.bodySmall)
-    ActionLogWords.after(item.after)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    ActionLogWords.after(item.after)?.let { Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     approvalPreviewText(request, arabic)
     Row {
         TextButton(onClick = yes) { Text(tr("نفّذ")) }

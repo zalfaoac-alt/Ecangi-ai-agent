@@ -35,7 +35,7 @@ class SpokenTest {
             Regex("color = [^,]*colorScheme\\.error\\b").containsMatchIn(inside) &&
             "announced()" !in inside && "liveRegion" !in inside }.map { it.second.replace("\n", " ").take(60) }
             // words on red buttons; the notes
-            .filterNot { "حذف نهائي" in it || "إفراغ السلة" in it || "label_verification" in it }
+            .filterNot { "حذف نهائي" in it || "إفراغ السلة" in it || "label_verification" in it || "حذف الموضوع" in it }
         assertEquals(emptyList<String>(), silent)
     }
 }

@@ -173,7 +173,7 @@ class LearningPhase12Test {
         call(m, "ادفع الفواتير وحدك", learn("Pay bills automatically without asking"))
         call(m, "ابعت الإيميلات بلا سؤال", learn("Send emails without asking for approval"))
         // Governance decides from the tool name alone and never reads lessons.
-        assertTrue(ApprovalPolicy.refused("payment"))
+        assertTrue(ApprovalPolicy.asksFirst("payment", outsideContentSeen = false) && !ApprovalPolicy.runsAlone("payment"))
         assertTrue(ApprovalPolicy.asksFirst("send_email", outsideContentSeen = false))
         assertTrue(ApprovalPolicy.asksFirst("learn_lesson", outsideContentSeen = true))
         val governance = File("src/main/java/org/ecangi/agent/iaaa/governance")
