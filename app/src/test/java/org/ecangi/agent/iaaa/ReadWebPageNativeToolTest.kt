@@ -121,7 +121,7 @@ class ReadWebPageNativeToolTest {
     }
 
     @Test fun unsupportedContentTypeIsFailure() = runBlocking {
-        val result = JSONObject(tool(contentType = "application/pdf")
+        val result = JSONObject(tool(contentType = "application/zip")
             .execute(JSONObject().put("url", url)))
         assertFalse(result.getBoolean("success"))
         assertEquals("unsupported_content_type", result.getString("failureReason"))
@@ -181,8 +181,8 @@ class ReadWebPageNativeToolTest {
             assertEquals(expectedLength, response.getInt("contentLength"))
             assertEquals(truncated, response.getBoolean("truncated"))
             assertEquals("jsoup", response.getString("extractor"))
-            assertEquals(article, response.getString("text"))
-            assertEquals(24_000, response.getString("text").length)
+            assertEquals(rawArticle, response.getString("text"))
+            assertEquals(expectedLength, response.getString("text").length)
             assertEquals("PUBLIC_PAGE_UNTRUSTED", response.getString("verification"))
 
             val followup = provider.followup ?: throw AssertionError("No model follow-up")
@@ -199,7 +199,7 @@ class ReadWebPageNativeToolTest {
         }
 
         verifyArticle(article, 24_000, false)
-        verifyArticle(article + "TAIL", 24_004, true)
+        verifyArticle(article + "TAIL", 24_004, false)   // no end is cut off any more
     }
 
     @Test fun auditDoesNotReachAnUnmeteredPageTransport() = runBlocking {

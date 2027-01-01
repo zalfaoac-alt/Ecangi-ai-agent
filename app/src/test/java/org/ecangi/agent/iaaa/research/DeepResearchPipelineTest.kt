@@ -80,11 +80,15 @@ class DeepResearchPipelineTest {
             val p = messages.getJSONObject(messages.length() - 1).getString("content"); prompts += p
             val out = when {
                 p.contains("Nothing verifiable was found") -> """{"queries":[{"query":"tva restauration bofip","goal":"primary source"}]}"""
-                p.startsWith("Research request") && p.contains("Write up to") -> """{"queries":[
+                "Split the request" in p -> """{"parts":["rate","exceptions"]}"""
+                "Judge the state" in p -> "{}"
+                "Which of these pages" in p -> """{"read":[1,2,3,4,5,6]}"""
+                "The part to answer now: exceptions" in p ->
+                    """{"queries":[{"query":"restaurant VAT exemptions France","goal":"exceptions"}]}"""
+                p.contains("Write the web searches") -> """{"queries":[
                     {"query":"taux TVA restauration France 2025","goal":"official rate in the original language"},
-                    {"query":"restaurant VAT France 2025","goal":"secondary sources"},
-                    {"query":"restaurant VAT exemptions France","goal":"exceptions"}]}"""
-                p.contains("Extract up to 5 learnings") -> JSONObject().put("followUps", JSONArray()).put("learnings",
+                    {"query":"restaurant VAT France 2025","goal":"secondary sources"}]}"""
+                p.contains("Extract every learning") -> JSONObject().put("followUps", JSONArray()).put("learnings",
                     JSONArray().apply {
                     if (p.contains(official)) put(
                         learning("Le taux de TVA de 10 % s'applique à la restauration sur place", official, frQuote))
@@ -112,11 +116,11 @@ class DeepResearchPipelineTest {
 
     @Test fun theRealPipelineKeepsEvidenceHonest() = runBlocking {
         SemanticSupport.clear()
-        val answer = DeepResearchEngine(model, search, read, breadth = 3, depth = 2, pagesPerQuery = 3)
+        val answer = DeepResearchEngine(model, search, read)
             .run("What VAT rate applies to restaurants in France in 2025?", JSONArray())!!
         // The planner is told to choose languages by where the evidence is; its (scripted) French query reaches search
         // as is.
-        assertTrue(prompts.first().contains("Choose each query's language by where the evidence is"))
+        assertTrue(prompts.any { "Write the web searches" in it && it.contains("Choose each query's language by where the evidence is") })
         assertTrue(searches.contains("taux TVA restauration France 2025"))
         val report = prompts.first { it.startsWith("Owner's request") }
         assertTrue("original-language quote", report.contains(frQuote))

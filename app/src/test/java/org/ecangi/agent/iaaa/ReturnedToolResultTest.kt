@@ -115,4 +115,26 @@ class ReturnedToolResultTest {
             }
         }
     }
+
+    /** His complaint: a long page was cut and the rest never read. The model now asks for the next part by position. */
+    @Test fun aLongPageReachesTheModelWholePartByPartAndTheReceiptKeepsItAll() {
+        val text = (1..9_000).joinToString("\n") { "line \"$it\" of the report" }
+        fun receipt(from: Int) = org.json.JSONObject().put("success", true).put("url", "https://a.example/").put("text", text)
+            .apply { if (from > 0) put("from", from) }.toString()
+        val read = StringBuilder()
+        var from = 0
+        var parts = 0
+        while (true) {
+            val record = ReturnedToolResult.record("p", "read_web_page", receipt(from))
+            assertEquals(text, org.json.JSONObject(record.output).getString("text"))
+            val sent = ReturnedToolResult.modelOutput(record)
+            assertTrue(sent.length <= 64_000)
+            val part = org.json.JSONObject(sent)
+            read.append(part.getString("text"))
+            parts++
+            from = part.optInt("next_from", 0).takeIf { it > 0 } ?: break
+        }
+        assertEquals(text, read.toString())
+        assertTrue(parts in 3..8)
+    }
 }

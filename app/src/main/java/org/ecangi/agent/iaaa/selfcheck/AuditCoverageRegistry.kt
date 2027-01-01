@@ -35,7 +35,7 @@ internal object AuditCoverageRegistry {
             "exact integer multiplication", "AuditDecisionTest; AuditExecutorTest"),
         Algorithm("trajectory", "TrajectoryEvaluators", "strict, unordered, subset and superset preserve multiplicity",
             "explicit allowed order and count", "TrajectoryEvaluatorsTest"),
-        Algorithm("research-coverage", "DeepResearchGate", "distinct nonempty reads plus executed counter search",
+        Algorithm("research-coverage", "DeepResearchGate", "every part of the question answered from pages that were read",
             "normalized fixture URLs, payloads and counter call", "DeepResearchGateTest; AuditResearchFixtureTest"),
         Algorithm("memory-authority", "KnowledgeAuthority / MemorySearch.rank", "confirmed, conflicting, superseded and unavailable",
             "separate fixture record and outcome reference", "AuditMemoryFixtureTest"),

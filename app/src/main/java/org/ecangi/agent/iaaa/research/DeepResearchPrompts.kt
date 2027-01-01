@@ -1,6 +1,5 @@
 package org.ecangi.agent.iaaa.research
 
-import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.cite.NumberMatch
 import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.cite.SemanticSupport
@@ -16,32 +15,39 @@ internal object DeepResearchPrompts {
 
     const val REPORT_HEAD = "Owner's request: "
 
-    fun queries(question: String, direction: String, n: Int, known: List<String>): String = buildString {
+    /** [part]: the part of the plan these searches serve; [next]: what the last look left open in it. */
+    fun queries(question: String, part: String, next: String, known: List<String>): String = buildString {
         appendLine("Research request: $question")
-        if (direction != question) appendLine("Current direction:\n$direction")
-        if (known.isNotEmpty()) appendLine("Already learned (do not repeat):\n" + known.takeLast(20).joinToString("\n") { "- $it" })
-        appendLine("Write up to $n distinct, short web search queries (keywords, not sentences) that cover different")
-        appendLine("angles. Choose each query's language by where the evidence is, not by the language of the request:")
-        appendLine("the language of the country, institution, law, company or original document concerned (for example")
-        appendLine("French for a French regulation, German for German technical documentation, Chinese for a Chinese")
-        appendLine("company, Arabic for regional legislation), plus English when it adds sources. At least one query")
-        appendLine("must look for evidence against the obvious answer, and one for the primary or official source.")
-        appendLine("It is now ${java.time.Year.now()}: for current facts aim at data from the last two years (add the year")
-        appendLine("to some queries); for historical or legal facts look for the original and its effective date.")
-        append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish","purpose":"counter"}]}""")
+        if (part != question) appendLine("The part to answer now: $part")
+        if (next.isNotEmpty() && next != part) appendLine("Current direction:\n$next")
+        if (known.isNotEmpty()) appendLine("Already learned (do not repeat):\n" + known.joinToString("\n") { "- $it" })
+        appendLine("Write the web searches this part needs now: short queries (keywords, not sentences), one when one is enough,")
+        appendLine("several when it has several sides. Choose each query's language by where the evidence is, not by the language")
+        appendLine("of the request: the language of the country, institution, law, company or original document concerned (for")
+        appendLine("example French for a French regulation, Chinese for a Chinese company, Arabic for regional legislation),")
+        appendLine("plus English when it adds sources; for a local subject search in both. Where it matters, one query looks for")
+        appendLine("evidence against the obvious answer, and one for the primary or official source.")
+        appendLine("It is now ${java.time.LocalDate.now()}: for current facts aim at the newest data; for historical or legal facts look for")
+        appendLine("the original and its effective date. since (YYYY-MM-DD) keeps only pages from that day on; site keeps only one")
+        appendLine("site (example.org). Use them only when they help: a narrow search that finds nothing is lost.")
+        append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish","purpose":"counter","site":"...","since":"..."}]}""")
         append(" Write each goal as a few plain words in the language of the research request: the owner reads it.")
         append(" Include purpose: counter only for a query that actually seeks evidence against the initial hypothesis.")
     }
 
-    fun extract(question: String, query: String, goal: String, pages: List<DeepResearchEngine.Page>, maxChars: Int): String =
+    fun extract(question: String, query: String, goal: String, pages: List<DeepResearchEngine.Page>,
+                parts: List<String> = emptyList()): String =
         buildString {
             appendLine("Research request: $question")
             appendLine("Search query: $query (goal: $goal)")
+            if (parts.size > 1) appendLine("Parts still open:\n" + parts.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n"))
             appendLine("Pages:")
             pages.forEach { appendLine("=== sourceId: ${it.sourceId}\nURL: ${it.url}" +
-                (if (it.about.isNotEmpty()) "\nPage declares: ${it.about}" else "") + "\n${it.text.take(maxChars)}") }
-            appendLine("Extract up to 5 learnings that matter for the request: each one concise, with exact figures,")
-            appendLine("dates and names; give the sourceId of its page and a quote copied character for character from")
+                (if (it.about.isNotEmpty()) "\nPage declares: ${it.about}" else "") + "\n${it.text}") }
+            appendLine("Extract every learning that matters for the request, as many as the pages really hold and none when they")
+            appendLine("hold none (for a list or a comparison, every item): each one concise, with exact figures, dates and names;")
+            if (parts.size > 1) appendLine("give part, the number of the open part it answers;")
+            appendLine(" give the sourceId of its page and a quote copied character for character from")
             appendLine("that page in its original language, never translated (a full sentence or table row of at least")
             appendLine("20 characters containing the figure). Keep each fact's sign, unit, currency, period, conditions,")
             appendLine("uncertainty and who says it (a claim or allegation stays attributed). Say in the text when the page")
@@ -52,44 +58,60 @@ internal object DeepResearchPrompts {
             appendLine("quote with exactly one measured figure. Give originQuote, a verbatim line from that same page")
             appendLine("that explicitly identifies the declared publisher as the author of these data. Never assign")
             appendLine("original=true to a secondary report or based only on the domain. Use a separate quote for each")
-            appendLine("period. Then up to 3 follow-up questions that would deepen the research.")
-            append("""JSON: {"learnings":[{"text":"...","sourceId":"...","quote":"..."}],"followUps":["..."],""" +
+            appendLine("period. Then the follow-up questions these pages raise and the request needs, if any.")
+            append("""JSON: {"learnings":[{"text":"...","part":1,"sourceId":"...","quote":"..."}],"followUps":["..."],""" +
                 """"news":"...","important":false}""")
             append(" news: one short sentence, in the language of the research request, with the one thing of this page set " +
                 "that matters most to the owner, resting on the learnings above only; empty when there is none. " +
                 "important: true only when it changes the expected answer.")
         }
 
-    fun report(question: String, found: List<DeepResearchEngine.Learning>): String = buildString {
+    /** [page]: the number the writer puts after what it takes from a page. */
+    fun report(question: String, found: List<DeepResearchEngine.Learning>, plan: ResearchPlan = ResearchPlan(),
+               earlier: String = "", page: (DeepResearchEngine.Learning) -> Int = { l -> found.map { it.sourceId }.distinct().indexOf(l.sourceId) + 1 }): String = buildString {
         appendLine(REPORT_HEAD + question)
         appendLine()
-        appendLine(DeepAnalysis.METHOD)
-        appendLine()
-        appendLine("Verified learnings (each quote is verbatim from its page; cite them with these sourceIds and quotes):")
+        appendLine("Verified learnings, page by page (every quote is verbatim from its page; the text around it shows what it is about):")
         val copies = repeatedWording(found)
         val conflicts = conflicts(found)
         val sameSite = sameSite(found)
-        found.forEachIndexed { i, l ->
-            appendLine("[L${i + 1}] ${l.text}\n  sourceId: ${l.sourceId}\n  url: ${l.url} (tier: ${SourceTier.of(l.url)})\n  quote: \"${l.quote}\"")
-            if (!l.stated) appendLine("  note: the quote is verbatim, but this learning's wording is not in it: state only what the quote says")
-            copies[i]?.let { appendLine("  note: identical wording also on $it: possible duplication (common origin not established); not independent corroboration") }
-            sameSite[i]?.let { appendLine("  note: same site as $it: not an independent source") }
-            conflicts[i]?.let { appendLine("  note: possible conflict with $it: different figures for a similar statement; report both, do not reconcile") }
+        found.withIndex().groupBy { it.value.sourceId }.forEach { (_, rows) ->
+            val first = rows.first().value
+            appendLine("PAGE [${page(first)}] sourceId: ${first.sourceId}\n  url: ${first.url} (tier: ${SourceTier.of(first.url)})" +
+                if (first.about.isEmpty()) "" else "\n  page declares: ${first.about}")
+            rows.forEach { (i, l) ->
+                appendLine("  [L${i + 1}] ${l.text}\n    quote: \"${l.quote}\"")
+                if (l.around.length > l.quote.length) appendLine("    around it: ${l.around}")
+                if (!l.stated) appendLine("    note: the quote is verbatim, but this learning's wording is not in it: state only what the quote says")
+                copies[i]?.let { appendLine("    note: identical wording also on $it: possible duplication (common origin not established); not independent corroboration") }
+                sameSite[i]?.let { appendLine("    note: same site as $it: not an independent source") }
+                conflicts[i]?.let { appendLine("    note: possible conflict with $it: different figures for a similar statement; report both, do not reconcile") }
+            }
         }
+        if (plan.parts.isNotEmpty()) {
+            appendLine("\nThe parts this answer must cover:")
+            plan.parts.forEachIndexed { i, p -> appendLine("${i + 1}. ${p.ask}" + when (p.state) {
+                ResearchPlan.State.ANSWERED -> ""
+                ResearchPlan.State.NOT_FOUND -> " (searched: nothing reliable was found; say so)"
+                else -> " (not fully answered; say what is missing: ${p.next})"
+            }) }
+        }
+        if (earlier.isNotBlank()) appendLine("\nWhat Eagle had found earlier (as it stood on its date; never a source here). Say in a line what has " +
+            "changed since, where a page above shows it:\n$earlier")
         appendLine()
-        appendLine("Write the final report in the language of the owner's request, as the research JSON envelope:")
-        appendLine("""{"mode":"research","answer":"...","citations":[{"n":1,"sourceId":"...","quote":"..."}]}""")
-        appendLine("Quotes stay in their original language; a translation you give is marked as yours and never replaces")
-        appendLine("the quote. Keep each source's uncertainty, conditions and attributions. Do not treat the newest page as")
-        appendLine("the authority by default: an original or official document outranks a later summary of it; when")
-        appendLine("authoritative sources disagree, say so and do not invent a reconciliation.")
-        append("Every figure must come from the quotes above or be computed from them; give each quote its own " +
-            "number; copy sourceIds and quotes exactly. Hypotheses go in the new-angles section, labelled as such. " +
-            "Write each citation marker exactly as [n] with only the number inside. Mark every conclusion that no quote " +
-            "states directly as an inference, in the report's language (استنتاج / inference / déduction), and compare " +
-            "figures from different sites only after saying they come from different sources. Give the year of every " +
-            "figure; when the newest figure is more than two years old, say so beside it.")
+        append(REPORT_RULES)
     }
+
+    private val REPORT_RULES = """Write the report in the language of the owner's request, as free text in Markdown.
+- Begin with the answer itself in a few sentences, so that he who reads no further knows it. Then the detail, in the order and the shape (sections, table, list, steps) that serve this subject best, or the one he asked for. As long as the matter needs and not longer.
+- Cover every part above. Do not retell the search; no section about the method.
+- After every statement taken from a page put its number exactly as [n]. A statement that rests on two pages gets both.
+- Explain what the facts mean together: causes, effects, what follows for him. Mark every conclusion that no page states as an inference, in the report's language (استنتاج / inference / déduction), and say what it rests on. A good inference is wanted; a fact without a page is not.
+- When pages disagree, give both with who says which, and the reason as far as the pages show it (definition, date, method, interest); say which you would rely on and why, as an inference. The newest page is not the authority by itself: an original or official document outranks a later summary of it.
+- Keep each fact's conditions, uncertainty and attribution. Give the year of every figure, and say so when the newest one is more than two years old. Every figure comes from the quotes above or is computed from them.
+- Quotes stay in their original language; a translation is marked as yours.
+- End with what could not be found or is uncertain, in a line or two, when there is any.
+Then, on a line of its own, write === and under it for the app only, one line for each important figure: [n] the sentence of that page that states it, copied exactly."""
 
     /** C5.6: learnings whose quotes carry the same wording on different pages (possibly one statement republished).
      *  Signs, decimal marks and percent signs are kept, so "-5" and "5" are never the same wording. */
@@ -104,12 +126,10 @@ internal object DeepResearchPrompts {
         }.toMap()
     }
 
-
-
     /** C5.6: learnings from the same site as an earlier one (not independent of each other). */
     fun sameSite(found: List<DeepResearchEngine.Learning>): Map<Int, String> = found.indices.mapNotNull { i ->
-        val h = host(found[i].url)
-        val first = found.indices.firstOrNull { j -> j < i && h.isNotEmpty() && host(found[j].url) == h }
+        val h = hostOf(found[i].url)
+        val first = found.indices.firstOrNull { j -> j < i && h.isNotEmpty() && hostOf(found[j].url) == h && found[j].sourceId != found[i].sourceId }
         first?.let { i to "[L${it + 1}]" }
     }.toMap()
 
@@ -131,39 +151,39 @@ internal object DeepResearchPrompts {
         return out.mapValues { it.value.joinToString(", ") }
     }
 
-    private fun json(raw: String?): JSONObject? {
-        val text = raw ?: return null
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        return if (start < 0 || end <= start) null
-        else runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
-    }
-
     /** The line he may be shown while the research still runs, and whether it is worth telling him at once. */
-    fun news(raw: String?): Pair<String, Boolean>? = json(raw)?.let { o ->
+    fun news(raw: String?): Pair<String, Boolean>? = researchJson(raw)?.let { o ->
         (o.opt("news") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { it to (o.opt("important") == true) }
     }
 
-    data class Query(val text: String, val goal: String, val counter: Boolean)
+    /** [site] and [since] narrow the search; empty when they do not. */
+    data class Query(val text: String, val goal: String, val counter: Boolean, val site: String = "", val since: String = "") {
+        /** Two searches are the same only when they also look in the same place. */
+        val key get() = "$text|$site|$since"
 
-    fun parseQueries(raw: String?, n: Int): List<Pair<String, String>> =
-        typedQueries(raw, n).map { it.text to it.goal }
+        fun arguments(): JSONObject = JSONObject().put("query", text).apply {
+            if (counter) put("purpose", "counter")
+            if (site.isNotEmpty()) put("site", site)
+            if (since.isNotEmpty()) put("since", since)
+        }
+    }
 
-    fun typedQueries(raw: String?, n: Int): List<Query> {
-        val rows = json(raw)?.optJSONArray("queries") ?: return emptyList()
+    fun typedQueries(raw: String?): List<Query> {
+        val rows = researchJson(raw)?.optJSONArray("queries") ?: return emptyList()
         return (0 until rows.length()).mapNotNull { i ->
             val o = rows.optJSONObject(i) ?: return@mapNotNull null
-            val q = (o.opt("query") as? String)?.trim() ?: return@mapNotNull null
-            val goal = (o.opt("goal") as? String)?.trim() ?: return@mapNotNull null
+            fun word(key: String) = (o.opt(key) as? String)?.trim().orEmpty()
+            val text = word("query")
+            val goal = word("goal")
             val purpose = o.opt("purpose")
-            if (q.length !in 2..200 || goal.isEmpty() || goal.length > 600 ||
-                purpose != null && purpose != JSONObject.NULL && purpose != "counter") null
-            else Query(q, goal, purpose == "counter")
-        }.distinctBy { it.text.lowercase() }.take(n)
+            if (text.length !in 2..200 || goal.isEmpty() || goal.length > 600 ||
+                purpose != null && purpose != JSONObject.NULL && purpose != "counter" && purpose != "") null
+            else Query(text, goal, purpose == "counter", SearchNarrow.site(word("site")), SearchNarrow.since(word("since")))
+        }.distinctBy { it.key.lowercase() }
     }
 
     fun parseExtract(raw: String?): Pair<List<DeepResearchEngine.Learning>, List<String>> {
-        val o = json(raw) ?: return emptyList<DeepResearchEngine.Learning>() to emptyList()
+        val o = researchJson(raw) ?: return emptyList<DeepResearchEngine.Learning>() to emptyList()
         val rows = o.optJSONArray("learnings") ?: JSONArray()
         val found = (0 until rows.length()).mapNotNull { i ->
             val l = rows.optJSONObject(i) ?: return@mapNotNull null
@@ -171,12 +191,10 @@ internal object DeepResearchPrompts {
             val id = l.optString("sourceId").trim()
             val quote = l.optString("quote").trim()
             if (text.isEmpty() || id.isEmpty() || quote.isEmpty()) null
-            else DeepResearchEngine.Learning(text.take(600), id, "", quote.take(600), measurement = l.optJSONObject("measurement"))
-        }.take(5)
+            else DeepResearchEngine.Learning(text, id, "", quote, measurement = l.optJSONObject("measurement"), part = l.optInt("part"))
+        }
         val ups = o.optJSONArray("followUps") ?: JSONArray()
-        val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf { q -> q.isNotEmpty() && q.length <= 200 } }.take(3)
+        val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf(String::isNotEmpty) }
         return found to followUps
     }
 }
-
-private fun host(url: String) = runCatching { java.net.URI(url).host.orEmpty().lowercase().removePrefix("www.") }.getOrDefault("")

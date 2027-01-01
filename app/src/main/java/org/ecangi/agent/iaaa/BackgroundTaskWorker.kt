@@ -8,16 +8,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.deepmemory.MemorySwitch
+import org.ecangi.agent.iaaa.library.LibraryKeeper
+import org.ecangi.agent.iaaa.library.ResearchLibrary
+import org.ecangi.agent.iaaa.library.ResearchLibraryTool
 import org.ecangi.agent.iaaa.modules.WorkLease
 import org.ecangi.agent.iaaa.progress.WorkLog
 import org.ecangi.agent.iaaa.progress.WorkOrders
 import org.ecangi.agent.iaaa.progress.WorkReporter
+import org.ecangi.agent.iaaa.progress.ListedTaskStep
 import org.ecangi.agent.iaaa.progress.StepOrders
-import org.ecangi.agent.iaaa.research.ResearchTaskReport
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import org.ecangi.agent.GroqKeyStore
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** One short WorkRequest executes exactly one checkpointed step. */
 class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
@@ -70,76 +71,12 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         }
 
         fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
-            val previous = task.steps.take(task.next).mapNotNull { it.answer }
+            val previous = task.steps.take(task.next).mapNotNull { step -> step.answer?.let { "${step.instruction}\n$it" } }
             if (previous.isEmpty()) return instruction
             return "Previous step results (context only, NOT a citation source):\n" +
-                previous.joinToString("\n") +
-                "\nUse sourceIds only from read_web_page calls made during THIS step; " +
+                previous.joinToString("\n\n") +
+                "\nCite only pages read during THIS step; " +
                 "reread original pages before supporting a claim.\nCurrent step: " + instruction
-        }
-
-        /** A model's claim that it checked something is not itself source evidence. */
-        fun selfVerificationClaim(text: String): Boolean = Regex(
-            "(?iu)(تحققت(?:ُ| فعلياً| فعليا)?|تحققنا|راجعت(?:ُ| المصدر| الصفحة)?|" +
-                "اطلعت على (?:المصدر|الصفحة)|قمنا بالتحقق|" +
-                "\\b(?:i|we) (?:verified|checked|reviewed)\\b)"
-        ).containsMatchIn(text)
-
-        /** Accept a legacy fact {text,quote,sourceId} or a typed fact {type:"fact",text,quote,sourceId}; nothing else. */
-        fun normalizedFactClaim(item: JSONObject?): JSONObject? {
-            if (item == null) return null
-            val typed = item.has("type")
-            if (typed && item.optString("type") != "fact") return null
-            val expected = if (typed) 4 else 3
-            if (item.length() != expected || !item.has("text") ||
-                !item.has("quote") || !item.has("sourceId")) return null
-            return JSONObject().put("text", item.opt("text"))
-                .put("quote", item.opt("quote")).put("sourceId", item.opt("sourceId"))
-        }
-
-        /** Each claim is independently checked; only supported literal citations survive. */
-        fun verifiedFinal(raw: String, sources: Map<String, String>): BackgroundTaskStore.Verified {
-            val start = raw.indexOf('[')
-            val end = raw.lastIndexOf(']')
-            if (start < 0 || end < start) throw VerificationFailure("verification_failed")
-            val rows = try { JSONArray(raw.substring(start, end + 1)) }
-                catch (_: Exception) { throw VerificationFailure("verification_failed") }
-            if (rows.length() == 0) throw VerificationFailure("verification_failed")
-            val checker = AnswerSourceFlow()
-            val supported = mutableListOf<BackgroundTaskStore.Citation>()
-            var discarded = 0
-            var lastReason = "unverified_claim"
-            for (i in 0 until rows.length()) {
-                val claim = normalizedFactClaim(rows.optJSONObject(i))
-                if (claim == null) {
-                    discarded++
-                    lastReason = "verification_failed"
-                    continue
-                }
-                val text = claim.optString("text")
-                if (selfVerificationClaim(text)) {
-                    discarded++
-                    lastReason = "unverified_claim"
-                    continue
-                }
-                val verdict = checker.verifyClaims(JSONArray().put(claim).toString(), sources)
-                val verified = verdict.lines?.singleOrNull()
-                if (verified?.status == AnswerSourceFlow.Status.SUPPORTED &&
-                    verified.quote != null && verified.sourceId != null) {
-                    // Match the actual source substring: the saved text must equal quote byte for byte.
-                    supported += BackgroundTaskStore.Citation(
-                        verified.quote, verified.quote, verified.sourceId)
-                } else {
-                    discarded++
-                    lastReason = verified?.reason ?:
-                        verdict.displayText.substringAfter("(السبب: ", "verification_failed")
-                            .substringBefore(')')
-                    if (lastReason == "missing_quote" || lastReason == "missing_source_id")
-                        lastReason = "unverified_claim"
-                }
-            }
-            if (supported.isEmpty()) throw VerificationFailure(lastReason)
-            return BackgroundTaskStore.Verified(supported, discarded)
         }
 
         fun failureReason(error: Exception): String = when (error) {
@@ -177,12 +114,16 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val notifier = BackgroundTaskNotifier(applicationContext)
         val log = WorkLog.of(applicationContext, taskId)
         store.get(taskId)?.steps?.forEach { log.note(WorkLog.Kind.PLANNED, it.id, it.instruction) }
+        val provider = ModelProviderFactory.create(applicationContext, freeFirstChat = true)
         return try {
             val outcome = advanceOne(store, taskId, lease, expectedStepId) { instruction ->
                 log.note(WorkLog.Kind.LOOKING, expectedStepId, instruction)
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))
-                executeVerifiedResearch(expectedStepId, instruction, StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders))
+                step(expectedStepId, instruction, StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders), provider)
+            }
+            if (outcome == Outcome.CHECKPOINTED) store.get(taskId)?.let { task ->
+                ListedTaskStep.reviewed(provider, task)?.let { store.replan(taskId, expectedStepId, it) }
             }
             store.get(taskId)?.steps?.firstOrNull { it.id == expectedStepId && it.answer != null }?.let {
                 log.note(WorkLog.Kind.FOUND, it.id, it.answer.orEmpty())
@@ -213,18 +154,13 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     private fun title(store: BackgroundTaskStore, taskId: String): String =
         store.get(taskId)?.steps?.firstOrNull()?.instruction.orEmpty()
 
-    private suspend fun executeVerifiedResearch(stepId: String, instruction: String, prompt: String): BackgroundTaskStore.Verified {
-        val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(applicationContext.filesDir))
-        val search = WebSearchNativeTool.forApp(applicationContext)
-        val tools = listOf<NativeTool>(search, readWeb)
-        val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val provider = ModelProviderFactory.create(applicationContext, freeFirstChat = true)
-        val response = NativeToolOrchestrator(provider, tools, permissions, allowModules = false).run(prompt)
-        currentCoroutineContext().ensureActive()
-        // Only this step's successful read_web_page observations supply permissible citations.
-        return verifiedFinal(response.text, AnswerSourceFlow().sessionSources(response.toolResults)).also { found ->
-            org.ecangi.agent.iaaa.library.LibraryKeeper.fromTask(applicationContext, stepId, instruction,
-                ResearchTaskReport(found.citations.joinToString("\n") { it.text }, null, true), response, null)
-        }
+    private suspend fun step(stepId: String, instruction: String, prompt: String, provider: LLMProvider): BackgroundTaskStore.Verified {
+        val context = applicationContext
+        val (found, answer) = ListedTaskStep.run(provider, listOf(WebSearchNativeTool.forApp(context),
+            ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir)),
+            ResearchLibraryTool({ ResearchLibrary.of(context) })).filter { MemorySwitch.permits(MemorySwitch.off(context), it.definition.name) },
+            instruction, prompt)
+        LibraryKeeper.fromTask(context, stepId, instruction, ListedTaskStep.report(found), answer, null)
+        return found
     }
 }

@@ -29,7 +29,10 @@ class ExaPages(
     data class Hit(val url: String, val title: String, val text: String, val published: String = "", val author: String = "")
 
     companion object {
-        fun body(query: String, n: Int, maxChars: Int): String = JSONObject().put("query", query.take(200))
+        fun body(query: String, n: Int, maxChars: Int, site: String = "", since: String = ""): String = JSONObject().apply {
+            if (site.isNotEmpty()) put("includeDomains", JSONArray().put(site))
+            if (since.isNotEmpty()) put("startPublishedDate", since + "T00:00:00.000Z")
+        }.put("query", query.take(200))
             .put("type", "auto").put("numResults", n)
             .put("contents", JSONObject().put("text", JSONObject().put("maxCharacters", maxChars))).toString()
 

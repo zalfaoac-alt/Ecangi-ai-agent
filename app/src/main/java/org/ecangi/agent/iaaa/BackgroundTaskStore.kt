@@ -12,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 
-/** Checkpoints store supported sentences, not fetched page bodies or raw model answers. */
+/** Checkpoints store each step's written answer with its checked quotes, not fetched page bodies. */
 class BackgroundTaskStore(
     privateFilesDir: File,
     private val nowMillis: () -> Long = System::currentTimeMillis
@@ -26,9 +26,10 @@ class BackgroundTaskStore(
             require(sourceId.isNotBlank()) { "unknown_source" }
         }
     }
-    data class Verified(val citations: List<Citation>, val discarded: Int) {
+    /** [text]: the written answer, as the chat would show it; [verification]: what of it is backed by which page. */
+    data class Verified(val citations: List<Citation>, val discarded: Int, val text: String = "", val verification: String? = null) {
         init {
-            require(citations.isNotEmpty()) { "unverified_claim" }
+            require(citations.isNotEmpty() || text.isNotBlank()) { "unverified_claim" }
             require(discarded >= 0)
         }
     }
@@ -38,9 +39,13 @@ class BackgroundTaskStore(
         val state: StepState = StepState.PENDING,
         val citations: List<Citation> = emptyList(),
         val discarded: Int = 0,
-        val completedAt: Long? = null
+        val completedAt: Long? = null,
+        val text: String = "",
+        val verification: String? = null,
+        /** He wrote it; the others joined on the way. */
+        val own: Boolean = true
     ) {
-        val answer: String? get() = citations.takeIf { it.isNotEmpty() }
+        val answer: String? get() = text.ifBlank { null } ?: citations.takeIf { it.isNotEmpty() }
             ?.joinToString("\n") { it.text }
     }
     data class Task(
@@ -137,11 +142,21 @@ class BackgroundTaskStore(
             val steps = task.steps.toMutableList()
             steps[task.next] = steps[task.next].copy(
                 state = StepState.COMPLETED, citations = result.citations,
-                discarded = result.discarded, completedAt = nowMillis())
+                discarded = result.discarded, completedAt = nowMillis(), text = result.text, verification = result.verification)
             val next = task.next + 1
             task.copy(steps = steps, next = next, lease = null, errorCode = null,
                 state = if (next == steps.size) State.COMPLETED else State.QUEUED) to true
         } ?: false
+
+    /** The steps still to come, said anew after step [after]; each keeps its place and its owner, new ones come last. */
+    fun replan(id: String, after: String, instructions: List<String>): Boolean = update(id) { task ->
+        val left = task.steps.drop(task.next)
+        if (task.research != null || task.state != State.QUEUED || task.steps.getOrNull(task.next - 1)?.id != after ||
+            instructions.size < left.size || instructions.any { it.isBlank() }) return@update task to false
+        task.copy(steps = task.steps.take(task.next) + instructions.mapIndexed { i, words ->
+            left.getOrNull(i)?.copy(instruction = words) ?: Step(UUID.randomUUID().toString(), words, own = false)
+        }) to true
+    } ?: false
 
     fun pause(id: String, workId: String, code: String): Boolean = update(id) { task ->
         if (task.state != State.RUNNING || task.lease != workId) return@update task to false
@@ -235,20 +250,7 @@ class BackgroundTaskStore(
         val json = JSONArray(text)
         return (0 until json.length()).map { i ->
             val obj = json.getJSONObject(i)
-            val rows = obj.getJSONArray("steps")
-            val steps = (0 until rows.length()).map { j ->
-                val row = rows.getJSONObject(j)
-                val citations = row.optJSONArray("citations") ?: JSONArray()
-                Step(row.getString("id"), row.getString("instruction"),
-                    StepState.valueOf(row.getString("state")),
-                    (0 until citations.length()).map { k ->
-                        val item = citations.getJSONObject(k)
-                        Citation(item.getString("text"), item.getString("quote"),
-                            item.getString("sourceId"))
-                    }, row.optInt("discarded", 0),
-                    if (row.has("completedAt") && !row.isNull("completedAt"))
-                        row.getLong("completedAt") else null)
-            }
+            val steps = BackgroundStepCodec.decode(obj.getJSONArray("steps"))
             Task(obj.getString("id"), State.valueOf(obj.getString("state")), steps,
                 obj.getInt("next"), obj.optString("lease").takeIf { !obj.isNull("lease") },
                 obj.optString("errorCode").takeIf { !obj.isNull("errorCode") },
@@ -266,21 +268,7 @@ class BackgroundTaskStore(
                 .put("errorCode", task.errorCode)
                 .put("research", task.research?.let(ResearchTaskCodec::encode))
                 .put("report", task.report?.let(ResearchTaskCodec::encode))
-                .put("steps", JSONArray().also { rows ->
-                    task.steps.forEach { step ->
-                        rows.put(JSONObject().put("id", step.id)
-                            .put("instruction", step.instruction).put("state", step.state.name)
-                            .put("discarded", step.discarded)
-                            .put("completedAt", step.completedAt)
-                            .put("citations", JSONArray().also { verified ->
-                                step.citations.forEach { sentence ->
-                                    verified.put(JSONObject().put("text", sentence.text)
-                                        .put("quote", sentence.quote)
-                                        .put("sourceId", sentence.sourceId))
-                                }
-                            }))
-                    }
-                }))
+                .put("steps", BackgroundStepCodec.encode(task.steps)))
         }
         val temp = File.createTempFile("background-tasks-", ".tmp", folder)
         try {

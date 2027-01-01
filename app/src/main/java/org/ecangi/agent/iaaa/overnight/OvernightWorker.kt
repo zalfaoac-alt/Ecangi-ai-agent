@@ -6,24 +6,21 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import org.ecangi.agent.cleanv2.tr
-import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.provider.BoundMind
 import org.ecangi.agent.iaaa.provider.BudgetHandover
 import org.ecangi.agent.iaaa.NativeTool
-import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
-import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.iaaa.notice.Notice
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.Notices
+import org.ecangi.agent.iaaa.progress.ListedTaskStep
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
@@ -33,8 +30,8 @@ import java.time.ZoneId
 /**
  * One overnight move per run (see [OvernightRunner]). The step chain runs only while the phone charges on an
  * unmetered network; the closing run at the night's end has no constraints, so the morning brief is never held back.
- * A step is the same verified research as a background task: web search and page reading, both read-only, and only
- * sentences quoted from pages read in that step are kept.
+ * A step is the same as in a background task ([ListedTaskStep]): web search and page reading, both read-only, and a
+ * written answer whose statements are checked against the pages read in that step.
  */
 class OvernightWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     companion object {
@@ -160,17 +157,14 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             WebSearchNativeTool(tavilyKey = { "" }), // paid key off; keyless search still runs
             ModelProviderFactory.createReadWebTool(SourceLedger(app.filesDir)),
         )
-        val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
         val recordUnknown: (String) -> Unit = { meter.record(SpendMeter.account(it), Instant.now(), null) }
         val primary = authorization.wireGuard(recordUnknown).let { wire ->
             val reply = authorization.responseGuard(recordUnknown)
             mind?.provider(app, wire, reply) ?: ModelProviderFactory.deepSeek(app, wire, reply)
         }
         val model = BudgetHandover.of(app, authorization.model(primary), allowed = authorization::requireRunning)
-        val response = NativeToolOrchestrator(model, tools, permissions, allowModules = false).run(prompt)
-        currentCoroutineContext().ensureActive()
-        val sources = AnswerSourceFlow().sessionSources(response.toolResults)
-        return BackgroundTaskWorker.verifiedFinal(response.text, sources)
+        val instruction = tasks.get(taskId)?.let { it.steps.getOrNull(it.next)?.instruction } ?: prompt
+        return ListedTaskStep.run(model, tools, instruction, prompt).first
     }
 
     private fun notifyBrief(text: String) {

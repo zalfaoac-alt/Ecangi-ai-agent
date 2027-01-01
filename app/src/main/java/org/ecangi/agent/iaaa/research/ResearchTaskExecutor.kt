@@ -27,6 +27,8 @@ import java.io.File
 /** Uses exactly the public-read engine and native authorization path, now with a sealed replay adapter. */
 internal class ResearchTaskExecutor(private val provider: LLMProvider, private val tools: List<NativeTool>,
                                     private val log: WorkLog? = null,
+                                    /** What the library already holds on a question. */
+                                    private val earlier: (String) -> String = { "" },
                                     /** Everything it read, with the report, for the library. */
                                     private val keep: (AgentAnswer, ResearchTaskReport) -> Unit = { _, _ -> }) {
     private companion object {
@@ -51,6 +53,7 @@ internal class ResearchTaskExecutor(private val provider: LLMProvider, private v
             val answer = DeepResearchEngine(replay.provider(provider), registered.getValue("web_search"),
                 registered.getValue("read_web_page"), arithmetic = registered.getValue("arithmetic"),
                 observationScope = task.id, lanes = LANES, watch = log?.let { LoggedWatch(it, replay::orders) } ?: WorkWatch.Silent,
+                library = { asked -> replay.earlier { earlier(asked) } },
                 dispatch = { call ->
                     replay.dispatch(call) { request -> native.execute(request, policy, null) {} }
                         .also { policy.observe(call.name, it) }

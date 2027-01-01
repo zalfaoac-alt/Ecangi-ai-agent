@@ -40,17 +40,18 @@ class BackgroundResearchReplayTest {
             if (trace.failFirstModel) throw java.io.IOException("synthetic connection interrupted after dispatch")
             val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
-                prompt.contains("Write up to") -> {
+                prompt.contains("Write the web searches") -> {
                     trace.plans++
                     """{"queries":[{"query":"synthetic employers","goal":"find jobs"}]}"""
                 }
-                prompt.contains("Extract up to 5 learnings") -> """{"learnings":[
+                prompt.contains("Extract every learning") -> """{"learnings":[
                     {"text":"$quote","quote":"$quote","sourceId":"$pageId"}],"followUps":[]}"""
                 prompt.contains("Verified learnings") -> """{"mode":"research","answer":"$quote [1]",
                     "citations":[{"n":1,"sourceId":"$pageId","quote":"$quote"}]}"""
                 prompt.contains("EAGLE_GOAL_REVIEW_V1") -> """{"allExplicitGoalsAccountedFor":true,
                     "goals":[{"requestQuote":"synthetic job listings","status":"covered",
                     "answerQuote":"$quote [1]","citations":[1]}]}"""
+                "Split the request" in prompt || "Judge the state" in prompt || "Which of these pages" in prompt -> "{}"
                 else -> error("Unexpected fixture call")
             })
         }
@@ -71,8 +72,7 @@ class BackgroundResearchReplayTest {
             trace.reads++
             """{"success":true,"httpCode":200,"url":"https://fixture.example/jobs","sourceId":"$pageId","text":"$quote"}"""
         }
-        return DeepResearchEngine(replay.provider(model(trace)), search, read, breadth = 1, depth = 1,
-            pagesPerQuery = 1, observationScope = job, dispatch = { call ->
+        return DeepResearchEngine(replay.provider(model(trace)), search, read, observationScope = job, dispatch = { call ->
                 if (stopBeforeWeb) throw CancellationException("simulated process stopped between operations")
                 replay.dispatch(call) { request ->
                     val selected = if (request.name == "web_search") search else read

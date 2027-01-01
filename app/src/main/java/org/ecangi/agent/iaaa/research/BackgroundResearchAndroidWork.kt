@@ -10,7 +10,9 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.iaaa.governance.StrictLocal
+import org.ecangi.agent.iaaa.deepmemory.MemorySwitch
 import org.ecangi.agent.iaaa.library.LibraryKeeper
+import org.ecangi.agent.iaaa.library.ResearchLibrary
 import org.ecangi.agent.iaaa.progress.WorkLog
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
@@ -32,7 +34,9 @@ internal object BackgroundResearchAndroidWork {
                 val ledger = SourceLedger(context.filesDir)
                 ResearchTaskExecutor(ModelProviderFactory.create(context, freeFirstChat = true),
                     listOf(WebSearchNativeTool.forApp(context), ModelProviderFactory.createReadWebTool(ledger),
-                        ArithmeticNativeTool()), WorkLog.of(context, taskId)) { answer, report ->
+                        ArithmeticNativeTool()), WorkLog.of(context, taskId), { asked ->
+                        if (MemorySwitch.off(context)) "" else EarlierResearch.of(ResearchLibrary.of(context), asked, spec.project)
+                    }) { answer, report ->
                     LibraryKeeper.fromTask(context, taskId, spec.request, report, answer, spec.project)
                 }.execute(task, journal, owns)
             }

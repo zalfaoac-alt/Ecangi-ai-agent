@@ -47,13 +47,14 @@ internal object DeepResearchText {
         if (pages == 0 && failure is ProviderFailure.Unavailable) throw failure
     }
 
-    fun notice(pages: Int, needed: Int, opposed: Boolean, lang: String): String = say(lang,
-        "بحث محدود ($pages/$needed صفحات مميّزة؛ البحث المعارض: " +
-            if (opposed) "نُفِّذ)." else "لم يُنفَّذ بنجاح).",
-        "Recherche limitée ($pages/$needed pages distinctes ; recherche contraire : " +
-            if (opposed) "faite)." else "non aboutie).",
-        "Limited research ($pages/$needed separate pages; search for opposing evidence: " +
-            if (opposed) "done)." else "not completed).")
+    /** What stayed open, by name: that is what he can act on. */
+    fun notice(pages: Int, short: List<String>, lang: String): String = when {
+        pages == 0 -> say(lang, "لم أقرأ أي صفحة في هذا البحث.", "Aucune page n’a pu être lue pour cette recherche.",
+            "No page could be read for this research.")
+        short.isEmpty() -> say(lang, "لم يثبت أن البحث اكتمل.", "Rien ne prouve que la recherche soit complète.",
+            "Nothing proves that this research is complete.")
+        else -> say(lang, "لم أجد جواباً كاملاً عن: ", "Sans réponse complète : ", "Not fully answered: ") + short.joinToString("; ")
+    }
 
     fun goalNotice(result: ResearchGoalAssessment.Result, lang: String): String = when (result.status) {
         ResearchGoalAssessment.Status.ASSESSED -> ""

@@ -6,7 +6,7 @@ import java.util.UUID
 private const val MAX_QUESTION_LENGTH = 4000
 private const val MAX_PROJECT_LENGTH = 256
 internal const val MAX_SUBJECT_LENGTH = 500
-private const val MAX_REPORT_LENGTH = 200_000
+private const val MAX_REPORT_LENGTH = 1_000_000
 
 /** His words stay whole and first; what they point to follows, so a short follow-up is not researched as it stands. */
 internal fun researchRequest(question: String, subject: String): String =
@@ -35,7 +35,7 @@ data class ResearchTaskSpec(val turnId: String, val question: String, val projec
         require(policyToken.matches(Regex("[0-9a-f]{64}")))
     }
     override fun toString() = "ResearchTaskSpec(turnId=$turnId)"
-    companion object { const val JOURNAL_VERSION = "research-replay-v3" }
+    companion object { const val JOURNAL_VERSION = "research-replay-v4" }
 }
 
 data class ResearchTaskReport(val answer: String, val verification: String?, val assessedComplete: Boolean) {

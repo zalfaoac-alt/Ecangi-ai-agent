@@ -33,8 +33,10 @@ class DeepResearchTextTest {
             assertEquals(3, texts.toSet().size)
             assertTrue(texts.drop(1).none { text -> text.any { it in '\u0600'..'\u06ff' } })
         }
-        assertTrue(DeepResearchText.notice(0, 4, false, "ar").startsWith("بحث محدود (0/4"))
-        assertTrue(DeepResearchText.notice(1, 4, true, "fr").startsWith("Recherche limitée (1/4"))
+        val short = listOf("كم الكلفة؟", "متى؟")
+        assertEquals("لم أجد جواباً كاملاً عن: كم الكلفة؟; متى؟", DeepResearchText.notice(3, short, "ar"))
+        assertEquals("Aucune page n’a pu être lue pour cette recherche.", DeepResearchText.notice(0, short, "fr"))
+        assertEquals("Nothing proves that this research is complete.", DeepResearchText.notice(2, emptyList(), "en"))
     }
 
     @Test fun aSpentBudgetIsReportedAsItselfNotAsMissingPages() {

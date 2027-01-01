@@ -11,12 +11,12 @@ class DeepResearchPromptsTest {
             "capacity reached 1,081 MW in 2024")))
         assertTrue(p.contains("Verified learnings"))
         assertTrue(p.contains("sourceId: id-1"))
-        assertTrue(p.contains("labelled as a hypothesis"))
-        assertTrue(p.contains("\"mode\":\"research\""))
+        assertTrue(p.contains("Mark every conclusion that no page states as an inference"))
+        assertTrue("PAGE [1] sourceId: id-1" in p)
     }
 
     @Test fun queryPromptAsksForCounterEvidence() {
-        assertTrue(DeepResearchPrompts.queries("q", "q", 3,
+        assertTrue(DeepResearchPrompts.queries("q", "q", "",
             listOf("known")).contains("evidence against the obvious answer"))
     }
 

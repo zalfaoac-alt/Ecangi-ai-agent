@@ -22,7 +22,8 @@ internal object DeepResearchEntry {
         if (persistable && !org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(question))
             handoff?.invoke(question, subject)?.let { return it }
         return DeepResearchEngine(provider, search, read, dispatch = dispatch, maxToolCalls = budget,
-            arithmetic = tools["arithmetic"] ?: ArithmeticNativeTool()).runAccepted(researchRequest(question, subject), lessons)
+            arithmetic = tools["arithmetic"] ?: ArithmeticNativeTool(),
+            library = { asked -> EarlierResearch.of(tools[org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME], asked) }).runAccepted(researchRequest(question, subject), lessons)
     }
 
     private fun unavailable() = AgentAnswer(

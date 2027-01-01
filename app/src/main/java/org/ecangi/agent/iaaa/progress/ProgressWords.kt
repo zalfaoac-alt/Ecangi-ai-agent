@@ -8,7 +8,6 @@ internal object ProgressWords {
     const val MINUTE = 60_000L
     /** An obstacle or an important find is told at once, but two of them together are one message. */
     private const val APART = MINUTE
-    private const val PLAN_SHOWN = 6
     private const val LINE = 220
     /** Before two parts are finished there is nothing to reckon a remaining time from. */
     private const val ENOUGH_TO_RECKON = 2
@@ -27,8 +26,7 @@ internal object ProgressWords {
         val done = done(state)
         val head = tr("%s، بعد %s.", short(title), minutes(now - state.started))
         if (state.said == null && planned.isNotEmpty() && done == 0) return (listOf(head, tr("بدأتُ، وهذه خطتي:")) +
-            planned.take(PLAN_SHOWN).map { "• " + short(it.text) } +
-            listOfNotNull((planned.size - PLAN_SHOWN).takeIf { it > 0 }?.let { tr("و%s غيرها.", it) })).joinToString("\n")
+            planned.map { "• " + short(it.text) } + tr("غيّر فيها ما تريد، وأنا أكمل.")).joinToString("\n")
         val since = state.said?.at ?: 0
         val found = state.events.filter { it.kind == Kind.FOUND && it.text.isNotBlank() }
         val best = found.lastOrNull { it.major } ?: found.lastOrNull()
@@ -56,7 +54,7 @@ internal object ProgressWords {
     /** A part that was searched and gave nothing is never counted as one that found something. */
     private fun searched(state: WorkLog.State, done: Int, planned: Int): String {
         val goals = state.events.filter { it.kind == Kind.PLANNED }.mapTo(HashSet()) { it.key }
-        val fruitful = state.events.count { it.kind == Kind.FOUND && it.key in goals }
+        val fruitful = state.events.filter { it.kind == Kind.FOUND && it.key in goals }.distinctBy { it.key }.size
         return tr("بحثتُ في %s من %s نقاط، ووجدتُ ما يفيد في %s منها.", done, planned, fruitful)
     }
 

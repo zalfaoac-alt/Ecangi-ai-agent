@@ -41,10 +41,30 @@ internal object ReturnedToolResult {
     fun modelOutput(record: ToolExecutionRecord): String {
         val limit = if (record.name in setOf("read_web_page", "research_library")) 64_000 else 8_000
         val raw = record.output
+        if (record.name == "read_web_page" && (raw.length > limit || "\"from\":" in raw)) pageWindow(raw, limit)?.let { return it }
         val privateProjection = nativeProjection(record.name, raw, limit)
         return privateProjection ?: if (raw.length <= limit || record.name !in setOf("read_saved_file", "read_document"))
             boundedPreview(raw, limit)
         else boundedSavedFile(raw, if (record.name == "read_document") "text" else "content", limit)
+    }
+
+    /** A long page reaches the model in parts it asks for; the receipt keeps the whole page for the checks. */
+    private fun pageWindow(raw: String, limit: Int): String? {
+        val page = StrictJson.objectOrNull(raw) ?: return null
+        val text = page.opt("text") as? String ?: return null
+        val from = (page.opt("from") as? Int ?: 0).coerceAtMost(text.length)
+        fun part(end: Int) = JSONObject(raw).put("text", text.substring(from, end)).put("from", from).put("page_chars", text.length)
+            .apply { if (end < text.length) put("next_from", end) }.toString()
+        if (part(text.length).length <= limit) return part(text.length)
+        // JSON escapes may lengthen the text: shrink the part until it fits.
+        var size = limit
+        while (size > 0) {
+            val end = minOf(text.length, from + size).let { if (it in from + 2 until text.length && text[it - 1].isHighSurrogate()) it - 1 else it }
+            val out = part(end)
+            if (out.length <= limit) return out
+            size -= maxOf(1, out.length - limit)
+        }
+        return null
     }
 
     private fun nativeProjection(name: String, raw: String, limit: Int): String? {

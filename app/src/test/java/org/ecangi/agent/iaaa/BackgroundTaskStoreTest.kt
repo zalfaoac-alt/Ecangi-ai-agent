@@ -91,23 +91,16 @@ class BackgroundTaskStoreTest {
         catch (e: IllegalArgumentException) { assertTrue(e.message!!.isNotBlank()) }
     }
 
-    @Test fun persistedFileContainsOnlyVerifiedSentenceFieldsAndNeverPageBody() {
+    @Test fun aStepKeepsItsQuotesInTheirOwnFields() {
         val task = store().create(listOf("Read synthetic research"))
         val step = requireNotNull(store().begin(task.id, "worker"))
         val quote = "Artificial rainfall observations increased in the experimental basin."
-        val other = "SYNTHETIC_PAGE_BODY_SECRET_".repeat(800)
-        val raw = JSONArray().put(JSONObject().put("text", quote).put("quote", quote)
-            .put("sourceId", id)).put(JSONObject().put("text", "Unsupported metadata.")
-            .put("quote", JSONObject.NULL).put("sourceId", JSONObject.NULL)).toString()
-        val result = BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "$other\n$quote\n$other"))
-        assertEquals(1, result.discarded)
+        val result = BackgroundTaskStore.Verified(listOf(BackgroundTaskStore.Citation(quote, quote, id)), 1)
         assertTrue(store().complete(task.id, "worker", step.id, result))
         val saved = File(temp.root, "background_tasks.json").readText()
         assertTrue(saved.contains(quote))
         assertTrue(saved.contains(id))
         assertTrue(saved.contains("\"discarded\":1"))
-        assertFalse(saved.contains("SYNTHETIC_PAGE_BODY_SECRET"))
-        assertFalse(saved.contains("Unsupported metadata"))
         val savedStep = JSONArray(saved).getJSONObject(0).getJSONArray("steps").getJSONObject(0)
         val citation = savedStep.getJSONArray("citations").getJSONObject(0)
         assertEquals(setOf("text", "quote", "sourceId"), citation.keys().asSequence().toSet())
@@ -181,5 +174,30 @@ class BackgroundTaskStoreTest {
         assertTrue(store().delete(first.id))
         assertNull(store().get(first.id))
         assertEquals(other.id, store().list().single().id)
+    }
+
+    @Test fun aWrittenAnswerAndItsChecksSurviveARestartAndStandAsTheAnswerOfTheStep() {
+        val task = store().create(listOf("one"))
+        val step = requireNotNull(store().begin(task.id, "w"))
+        assertTrue(store().complete(task.id, "w", step.id, BackgroundTaskStore.Verified(emptyList(), 0, "What was found.", "{}")))
+        val kept = store().get(task.id)!!.steps.single()
+        assertEquals("What was found.", kept.answer)
+        assertEquals("{}", kept.verification)
+        try { BackgroundTaskStore.Verified(emptyList(), 0); fail("nothing was found") } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun theStepsToComeAreSaidAnewButNeverDroppedAndOnlyAfterTheStepJustDone() {
+        val task = store().create(listOf("one", "two", "three"))
+        val first = requireNotNull(store().begin(task.id, "w"))
+        assertFalse(store().replan(task.id, first.id, listOf("x", "y")))   // it is still being worked on
+        assertTrue(store().complete(task.id, "w", first.id, verified("first verified")))
+        assertFalse(store().replan(task.id, first.id, listOf("only one left")))
+        assertFalse(store().replan(task.id, first.id, listOf("two", " ")))
+        assertFalse(store().replan(task.id, task.steps[1].id, listOf("two", "three")))
+        assertTrue(store().replan(task.id, first.id, listOf("two, in Tripoli", "three", "four")))
+        val steps = store().get(task.id)!!.steps
+        assertEquals(listOf("one", "two, in Tripoli", "three", "four"), steps.map { it.instruction })
+        assertEquals(task.steps.map { it.id }, steps.take(3).map { it.id })
+        assertEquals(listOf(true, true, true, false), steps.map { it.own })
     }
 }

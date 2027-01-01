@@ -65,11 +65,11 @@ class DeepResearchGoalOutcomeTest {
                 val p = messages.getJSONObject(messages.length() - 1).getString("content")
                 return ModelTurn(when {
                     p.contains("EAGLE_GOAL_REVIEW_V1") -> reviewReply ?: error("No goal assessment fixture")
-                    p.contains("Write up to") -> """{"queries":[
+                    p.contains("Write the web searches") -> """{"queries":[
                         {"query":"current jobs direct employers","goal":"find current jobs"},
                         {"query":"current jobs second employers","goal":"find other current jobs"},
                         {"query":"are the openings inactive","goal":"test whether openings are inactive","purpose":"counter"}]}"""
-                    p.contains("Extract up to 5 learnings") -> JSONObject().put("learnings", JSONArray().apply {
+                    p.contains("Extract every learning") -> JSONObject().put("learnings", JSONArray().apply {
                         for ((id, quote) in evidence) if (p.contains(links.getValue(id)))
                             put(JSONObject().put("sourceId", sourceIds.getValue(id)).put("text", quote).put("quote", quote))
                     }).put("followUps", JSONArray()).toString()
@@ -86,7 +86,7 @@ class DeepResearchGoalOutcomeTest {
                 })
             }
         }
-        return DeepResearchEngine(provider, search, read, breadth = 3, depth = 1, pagesPerQuery = 2)
+        return DeepResearchEngine(provider, search, read)
             .runAccepted(request)
     }
 

@@ -4,8 +4,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -17,9 +15,6 @@ class BackgroundTaskWorkerTest {
     private val id = "123e4567-e89b-12d3-a456-426614174000"
     private fun proof(text: String) = BackgroundTaskStore.Verified(
         listOf(BackgroundTaskStore.Citation(text, text, id)), 0)
-    private fun claim(text: String, quote: String? = text, sourceId: String? = id) =
-        JSONObject().put("text", text)
-            .put("quote", quote ?: JSONObject.NULL).put("sourceId", sourceId ?: JSONObject.NULL)
 
     @Test fun workerAdvancesOneCheckpointAtATime() = runBlocking {
         val task = store().create(listOf("one", "two", "three"))
@@ -102,121 +97,6 @@ class BackgroundTaskWorkerTest {
         assertEquals(BackgroundTaskStore.State.CANCELLED, left.state)
         assertEquals("first", left.steps.first().answer)
         assertEquals(1, left.next)
-    }
-
-    @Test fun syntheticSelfVerificationClaimIsNotAcceptedAsFact() {
-        val self = "تحققتُ فعلياً من الصفحة والمعلومات المذكورة."
-        assertTrue(BackgroundTaskWorker.selfVerificationClaim(self))
-        assertTrue(BackgroundTaskWorker.selfVerificationClaim("راجعت المصدر بنفسي"))
-        assertFalse(BackgroundTaskWorker.selfVerificationClaim("المحصول ارتفع سنة 2025"))
-        val raw = JSONArray().put(claim(self, null, null)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "example")); fail("Must not store") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("unverified_claim", e.code)
-        }
-    }
-
-    @Test fun validSourceQuotationIsAcceptedByExistingPhaseThreeChecker() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val result = BackgroundTaskWorker.verifiedFinal(
-            JSONArray().put(claim(quote)).toString(), mapOf(id to quote))
-        assertEquals(quote, result.citations.single().text)
-        assertEquals(quote, result.citations.single().quote)
-        assertEquals(id, result.citations.single().sourceId)
-    }
-
-
-    @Test fun typedFactWithFourExactKeysIsSupportedWithoutDiscard() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val typed = claim(quote).put("type", "fact")
-        val result = BackgroundTaskWorker.verifiedFinal(
-            JSONArray().put(typed).toString(), mapOf(id to quote))
-        assertEquals(1, result.citations.size)
-        assertEquals(0, result.discarded)
-        assertEquals(quote, result.citations.single().quote)
-        assertEquals(id, result.citations.single().sourceId)
-    }
-
-    @Test fun legacyAndTypedFactsBothProduceCitationsWithoutDiscard() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val raw = JSONArray().put(claim(quote)).put(claim(quote).put("type", "fact"))
-        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
-        assertEquals(2, result.citations.size)
-        assertEquals(0, result.discarded)
-        assertTrue(result.citations.all { it.quote == quote && it.sourceId == id })
-    }
-
-    @Test fun typedFactAndAnalysisKeepOnlyFactAndCountDiscard() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val analysis = claim(quote).put("type", "analysis")
-        val raw = JSONArray().put(claim(quote).put("type", "fact")).put(analysis)
-        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
-        assertEquals(1, result.citations.size)
-        assertEquals(1, result.discarded)
-        assertEquals(quote, result.citations.single().quote)
-    }
-
-    @Test fun calcClaimAloneThrowsVerificationFailure() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val raw = JSONArray().put(claim(quote).put("type", "calc")).toString()
-        try {
-            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
-            fail("Calc-only result must be rejected")
-        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("verification_failed", e.code)
-        }
-    }
-
-    @Test fun typedFactWithFifthExtraKeyThrowsVerificationFailure() {
-        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val extra = claim(quote).put("type", "fact").put("unexpected", true)
-        val raw = JSONArray().put(extra).toString()
-        try {
-            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
-            fail("A typed claim with an extra key must not produce citations")
-        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("verification_failed", e.code)
-        }
-    }
-
-    @Test fun mixedSupportedAndUnverifiedIsPartiallySaved() {
-        val quote = "A synthetic irrigation study measured soil moisture over time."
-        val raw = JSONArray().put(claim(quote)).put(claim("Source description is not backed", null, null)).toString()
-        val result = BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
-        assertEquals(1, result.citations.size)
-        assertEquals(1, result.discarded)
-        assertEquals(quote, result.citations.single().text)
-        assertFalse(result.citations.any { it.text.contains("Source description") })
-    }
-
-    @Test fun unsupportedCitationFromPreviousStepIsRejectedAsUnknownSource() {
-        val quote = "The previous investigation reported an experimental outcome."
-        val oldSource = "123e4567-e89b-12d3-a456-426614174001"
-        val raw = JSONArray().put(claim(quote, quote, oldSource)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote)); fail("Old source must fail") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("unknown_source", e.code)
-        }
-    }
-
-    @Test fun verificationFailureRetainsPreciseReason() {
-        try { BackgroundTaskWorker.verifiedFinal("not json", emptyMap()); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("verification_failed", e.code)
-        }
-        val raw = JSONArray().put(claim("Some unsupported conclusion.", null, null)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, emptyMap()); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("unverified_claim", e.code)
-        }
-    }
-
-    @Test fun shortQuotationStoresActualFailureCode() {
-        val raw = JSONArray().put(claim("Short quote.")).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "Short quote.")); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
-            assertEquals("quote_too_short", e.code)
-        }
     }
 
     @Test fun nextStepReceivesOnlyVerifiedCheckpointAnswersAsContext() {

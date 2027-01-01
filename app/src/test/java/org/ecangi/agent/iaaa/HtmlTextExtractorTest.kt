@@ -66,8 +66,8 @@ class HtmlTextExtractorTest {
     @Test fun clipsOnlyExtractedTextAndReportsOriginalLength() {
         val article = "a".repeat(SafePublicPageFetcher.MAX_CHARS + 200)
         val result = HtmlTextExtractor.extract("<article><p>$article</p></article>", true)
-        assertEquals(24_200, result.contentLength)
-        assertEquals(24_000, result.text.length)
+        assertEquals(1_000_200, result.contentLength)
+        assertEquals(1_000_000, result.text.length)
         assertTrue(result.truncated)
     }
 

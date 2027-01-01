@@ -175,7 +175,7 @@ class SafePublicPageFetcherTest {
     }
 
     @Test fun rejectsNonTextAndHttpErrors() = runBlocking {
-        val binary = fetcher({ Stub(200, "binary", "application/pdf") })
+        val binary = fetcher({ Stub(200, "binary", "application/zip") })
             .fetch("https://example.org/document")
         assertFalse(binary.success)
         assertEquals("unsupported_content_type", binary.failureReason)

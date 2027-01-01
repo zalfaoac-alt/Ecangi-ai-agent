@@ -53,19 +53,21 @@ class DeepResearchRecoveryTest {
                         .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id)
                             .put("quote", quote))).toString()
                 }
-                prompt.contains("Extract up to 5 learnings") -> {
+                prompt.contains("Extract every learning") -> {
                     val rows = JSONArray()
                     Regex("sourceId: (\\S+)").findAll(prompt).map { it.groupValues[1] }.distinct().forEach { id ->
                         rows.put(JSONObject().put("text", quote).put("sourceId", id).put("quote", quote))
                     }
                     JSONObject().put("learnings", rows).put("followUps", JSONArray()).toString()
                 }
-                prompt.contains("Write up to") -> {
+                prompt.contains("Write the web searches") -> {
                     val queries = if (prompt.contains("Current direction")) listOf("different source") else initial
                     JSONObject().put("queries", JSONArray().also { rows ->
                         queries.forEach { rows.put(JSONObject().put("query", it).put("goal", "vacancies")) }
                     }).toString()
                 }
+                "Which of these pages" in prompt -> """{"read":[1,2,3,4]}"""
+                "Split the request" in prompt || "Judge the state" in prompt -> "{}"
                 else -> error("Unexpected synthetic model prompt")
             })
         }
@@ -74,8 +76,7 @@ class DeepResearchRecoveryTest {
     @Test fun repeatedResultsDoNotLoseUnattemptedPagesWhenReadLimitIsReached() = runBlocking {
         val search = WebTool("web_search") { results("a", "b", "c", "d") }
         val read = pages("a")
-        val answer = DeepResearchEngine(Model(listOf("primary jobs", "alternative jobs")), search, read,
-            breadth = 2, depth = 1, pagesPerQuery = 2).runAccepted(question)
+        val answer = DeepResearchEngine(Model(listOf("primary jobs", "alternative jobs")), search, read).runAccepted(question)
         assertEquals(listOf("a", "b", "c", "d"), read.calls.map { java.net.URI(it.getString("url")).host.substringBefore('.') })
         assertEquals(3, answer.researchEvidence?.distinctPages)
     }
@@ -85,8 +86,7 @@ class DeepResearchRecoveryTest {
             if (args.getString("query") == "primary jobs") results("a") else results("b")
         }
         val read = pages("a")
-        val answer = DeepResearchEngine(Model(listOf("primary jobs")), search, read,
-            breadth = 1, depth = 2, pagesPerQuery = 1).runAccepted(question)
+        val answer = DeepResearchEngine(Model(listOf("primary jobs")), search, read).runAccepted(question)
         assertEquals(listOf("primary jobs", "different source"), search.calls.map { it.getString("query") })
         assertEquals(1, answer.researchEvidence?.distinctPages)
         assertTrue(JSONObject(answer.text).getString("answer").contains("advertises"))
@@ -96,7 +96,7 @@ class DeepResearchRecoveryTest {
         val search = WebTool("web_search") { results("a") }
         val read = pages()
         val model = Model(listOf("primary jobs"), emptySynthesisOnce = true)
-        val answer = DeepResearchEngine(model, search, read, breadth = 1, depth = 1).runAccepted(question)
+        val answer = DeepResearchEngine(model, search, read).runAccepted(question)
         assertEquals(2, model.synthesisAttempts)
         assertEquals(1, search.calls.size)
         assertEquals(1, read.calls.size)
@@ -107,7 +107,7 @@ class DeepResearchRecoveryTest {
         val search = WebTool("web_search") { results("a") }
         val read = pages()
         val model = Model(listOf("primary jobs"), blockedSynthesis = true)
-        val answer = DeepResearchEngine(model, search, read, breadth = 1, depth = 1).runAccepted(question)
+        val answer = DeepResearchEngine(model, search, read).runAccepted(question)
         assertEquals(1, model.synthesisAttempts)
         assertEquals(1, search.calls.size)
         assertEquals(1, read.calls.size)

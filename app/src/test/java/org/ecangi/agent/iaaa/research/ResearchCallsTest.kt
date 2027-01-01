@@ -25,7 +25,7 @@ class ResearchCallsTest {
         }
     }
     private fun calls(lanes: Int, budget: Int = 48, answer: (String) -> String = { it }) =
-        ResearchCalls(model(answer), ResearchRounds.Limits(2, 8000, budget, lanes), null, "scope")
+        ResearchCalls(model(answer), ResearchRounds.Limits(budget, lanes), null, "scope")
     private val tool = object : NativeTool {
         override val definition = ToolDefinition("web_search", "", JSONObject())
         override suspend fun execute(arguments: JSONObject) = """{"results":[]}"""

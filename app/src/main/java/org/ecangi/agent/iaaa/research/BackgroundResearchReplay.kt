@@ -48,6 +48,9 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
     /** His orders as they stood at this point: a run repeated after a cut takes the same turns. */
     suspend fun orders(read: () -> String): String = cursor.perform("ORDERS", "owner orders") { read() }
 
+    /** What the library held when the work began: a repeated run begins from the same. */
+    suspend fun earlier(read: () -> String): String = cursor.perform("LIBRARY", "earlier research") { read() }
+
     suspend fun dispatch(call: NativeToolCall, live: suspend (NativeToolCall) -> ToolExecutionRecord): ToolExecutionRecord {
         checkReplay(call.name in setOf("web_search", "read_web_page", "arithmetic"))
         val input = JSONObject().put("id", call.id).put("name", call.name).put("arguments", call.arguments).toString()

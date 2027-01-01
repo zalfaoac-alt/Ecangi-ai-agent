@@ -32,7 +32,9 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
     /** True when it is new. The record is a service to him: a phone that cannot keep it never stops the work. */
     fun note(kind: Kind, key: String, text: String = key, major: Boolean = false): Boolean = synchronized(this) {
         val old = state()
-        if (kind in ONCE && old.events.any { it.kind == kind && it.key == key }) return@synchronized false
+        // One part of the work can give several finds; each is written once.
+        if (kind in ONCE && old.events.any { it.kind == kind && it.key == key.take(LONGEST) && (kind != Kind.FOUND || it.text == text.take(LONGEST)) })
+            return@synchronized false
         val event = Event(now(), kind, key.take(LONGEST), text.take(LONGEST), major)
         keep(old.copy(events = (old.events + event).let(::bounded)))
         true

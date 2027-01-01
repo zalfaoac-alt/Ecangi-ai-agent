@@ -41,22 +41,24 @@ class DeepResearchEngineTest {
                 JSONObject().put("url", "http://insecure.org/x"))).toString()
     }
 
-    private class Script(val critic: Boolean = false) : LLMProvider {
+    private fun onePage() = Tool("web_search") { """{"results":[{"url":"https://example.org/a"}]}""" }
+
+    private class Script : LLMProvider {
         var calls = 0
+        var judged = 0
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             calls++
             val last = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
-                critic && last.startsWith("Report:") -> "- The report ignores counter-evidence."
-                critic && last.contains("independent reviewer found") ->
-                    """{"mode":"research","answer":"Revised report.","citations":[]}"""
+                last.contains("Judge the state") -> if (judged++ > 0) """{"parts":[{"n":1,"state":"answered"}]}""" else
+                    """{"parts":[{"n":1,"state":"open","next":"Who installed it?"}]}"""
                 last.contains("Verified learnings") -> {
                     val id = Regex("sourceId: (\\S+)").find(last)!!.groupValues[1]
                     JSONObject().put("mode", "research").put("answer", "Solar capacity reached 1,081 MW in 2024 [1].")
                         .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id)
                             .put("quote", "Installed solar capacity reached 1,081 MW at the end of 2024."))).toString()
                 }
-                last.contains("Extract up to 5 learnings") -> {
+                last.contains("Extract every learning") -> {
                     val id = Regex("sourceId: (\\S+)").find(last)!!.groupValues[1]
                     """{"learnings":[{"text":"Solar reached 1,081 MW in 2024","sourceId":"$id","quote":"Installed solar capacity reached 1,081 MW at the end of 2024."},
                        {"text":"Invented","sourceId":"$id","quote":"This sentence is not on the page at all."}],"followUps":["Who installed it?"]}"""
@@ -67,10 +69,10 @@ class DeepResearchEngineTest {
         }
     }
 
-    @Test fun researchesRecursivelyKeepsOnlyQuotedLearningsAndWritesACitedReport() = runBlocking {
+    @Test fun goesOnWhileAPartIsOpenKeepsOnlyQuotedLearningsAndWritesACitedReport() = runBlocking {
         val search = searchTool()
         val read = readTool()
-        val engine = DeepResearchEngine(Script(), search, read, breadth = 2, depth = 2)
+        val engine = DeepResearchEngine(Script(), search, read)
         val answer = engine.run("Analyze solar power in Lebanon", JSONArray())!!
         val envelope = JSONObject(answer.text)
         assertEquals("research", envelope.getString("mode"))
@@ -79,7 +81,7 @@ class DeepResearchEngineTest {
         // success.
         assertTrue(answer.toolResults.all { it.success == org.ecangi.agent.iaaa.ReturnedToolResult.record(it.id,
             it.name, it.output).success })
-        assertTrue(search.calls.size >= 3)
+        assertEquals(listOf("solar installers"), search.calls.map { it.getString("query").substringBeforeLast(" ") }.filter { "installers" in it })
         assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
         assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
     }
@@ -109,7 +111,7 @@ class DeepResearchEngineTest {
             }
         }
         val job = launch(journal) {
-            assertNotNull(DeepResearchEngine(model, searchTool(), read, breadth = 1, depth = 1)
+            assertNotNull(DeepResearchEngine(model, onePage(), read)
                 .run("Analyze solar power in Lebanon", JSONArray()))
         }
         try {
@@ -137,7 +139,7 @@ class DeepResearchEngineTest {
             webReceipt().put("success", false).put("httpCode", 403).toString()
         }
         kotlinx.coroutines.withContext(rejected) {
-            assertNull(DeepResearchEngine(Script(), searchTool(), read, breadth = 1, depth = 1)
+            assertNull(DeepResearchEngine(Script(), onePage(), read)
                 .run("Analyze solar power in Lebanon", JSONArray()))
         }
         assertEquals(LivePhase.FAILED, rejected.events.value.single().phase)
@@ -155,7 +157,7 @@ class DeepResearchEngineTest {
         }
         val cancelled = LiveExecutionJournal("deep-cancelled")
         val job = launch(cancelled) {
-            DeepResearchEngine(Script(), searchTool(), blocked, breadth = 1, depth = 1)
+            DeepResearchEngine(Script(), onePage(), blocked)
                 .run("Analyze solar power in Lebanon", JSONArray())
         }
         try {
@@ -178,9 +180,9 @@ class DeepResearchEngineTest {
     }
 
     @Test fun lenientParsers() {
-        val q = DeepResearchPrompts.parseQueries(
-            "Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
-        assertEquals(listOf("a b" to "g"), q)
+        val q = DeepResearchPrompts.typedQueries(
+            "Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done")
+        assertEquals(listOf("a b" to "g"), q.map { it.text to it.goal }.take(1))
         val (found, ups) = DeepResearchPrompts.parseExtract(
             "{\"learnings\":[{\"text\":\"t\",\"sourceId\":\"s\",\"quote\":\"q\"},{\"text\":\"\"}],\"followUps\":[\"f\"]}")
         assertEquals(1, found.size)
@@ -188,17 +190,6 @@ class DeepResearchEngineTest {
         assertTrue(DeepResearchPrompts.parseExtract("no json").first.isEmpty())
     }
 
-    private fun withCritic(keepOriginal: Boolean): String = runBlocking {
-        DeepResearchEngine(Script(critic = true), searchTool(), readTool(), breadth = 1, depth = 1,
-            preferOriginal = { _, _, _ -> keepOriginal }, critic = true).run("Analyze solar power in Lebanon",
-            JSONArray())!!.text
-    }
-
-    @Test fun worseCriticRevisionIsDiscarded() =
-        assertTrue(JSONObject(withCritic(true)).getString("answer").startsWith("Solar capacity"))
-
-    @Test fun betterCriticRevisionIsKept() =
-        assertEquals("Revised report.", JSONObject(withCritic(false)).getString("answer"))
     @Test fun synthesisFailurePreservesOnlyVerifiedQuotesAndRecordsFailure() = runBlocking {
         val script = Script()
         val failing = object : LLMProvider {
@@ -208,7 +199,7 @@ class DeepResearchEngineTest {
                 return script.complete(messages, tools, toolChoice)
             }
         }
-        val answer = DeepResearchEngine(failing, searchTool(), readTool(), breadth = 1, depth = 1)
+        val answer = DeepResearchEngine(failing, searchTool(), readTool())
             .run("Analyze solar power in Lebanon", JSONArray())!!
         val envelope = JSONObject(answer.text)
         assertEquals("research", envelope.getString("mode"))

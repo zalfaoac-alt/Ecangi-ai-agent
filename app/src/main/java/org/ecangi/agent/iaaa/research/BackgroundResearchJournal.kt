@@ -4,7 +4,6 @@ import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import org.ecangi.agent.iaaa.ProviderFailure
@@ -18,7 +17,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Device-local, sealed, bounded event history for deterministic research replay.
+ * Device-local, sealed event history for deterministic research replay. Long replies stand beside it ([JournalReplies]),
+ * so that the length of a research is set by the research and not by this file.
  * Pending means the call may have gone out and its reply was lost. Every operation here only reads (the model, a web
  * search, a page, a sum), so asking again harms nothing and costs at most one more reply. It is asked again when the
  * job runs again, at most [MAX_TRIES] times; after that the owner decides ([allowAnotherTry]).
@@ -31,9 +31,11 @@ internal class BackgroundResearchJournal(
     private val owns: () -> Boolean
 ) {
     class Blocked(val code: String) : CancellationException(code)
-    private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1) {
+    private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1,
+                             /** The name of a long reply, kept beside the history. */
+                             val reply: String? = null) {
         val vacant get() = operation.isEmpty()
-        val pending get() = !vacant && result == null
+        val pending get() = !vacant && result == null && reply == null
         /** The model's service said no: true then, not for ever. */
         val refused get() = operation == "MODEL" && result != null &&
             StrictJson.objectOrNull(result)?.opt("kind") == BackgroundResearchReplay.UNAVAILABLE
@@ -41,8 +43,7 @@ internal class BackgroundResearchJournal(
 
     companion object {
         private val lock = Any()
-        private const val MAX_EVENTS = 192
-        private const val MAX_BYTES = 8 * 1024 * 1024
+        private const val LONG = 1_000
         private const val SCHEMA = 1
         /** A call that never comes back must not be paid for without end. */
         internal const val MAX_TRIES = 4
@@ -64,7 +65,18 @@ internal class BackgroundResearchJournal(
         fun erase(file: File) = synchronized(lock) {
             listOf("", ".prev", ".tmp", ".prev.tmp").map { File(file.path + it) }
                 .forEach { Files.deleteIfExists(it.toPath()) }
+            JournalReplies(file).erase()
         }
+    }
+
+    private val replies = JournalReplies(file)
+
+    private fun told(row: Entry): String? = row.result ?: row.reply?.let { replies.read(it) ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE") }
+
+    /** A refusal stays in the history itself, because it is recognised there. */
+    private fun answered(row: Entry, text: String): Entry = row.copy(result = text).let { whole ->
+        if (text.length <= LONG || whole.refused) whole
+        else row.copy(reply = runCatching { replies.keep(text) }.getOrElse { throw Blocked("RESEARCH_JOURNAL_UNWRITABLE") })
     }
 
     /** Only a newly authorized task initializes its unique file, before scheduling. Never reset an existing journal. */
@@ -72,7 +84,7 @@ internal class BackgroundResearchJournal(
         if (file.exists()) {
             read()
         } else {
-            if (listOf(".prev", ".tmp", ".prev.tmp").any { File(file.path + it).exists() })
+            if (!replies.isEmpty() || listOf(".prev", ".tmp", ".prev.tmp").any { File(file.path + it).exists() })
                 throw Blocked("RESEARCH_JOURNAL_MISSING")
             write(emptyList())
         }
@@ -100,12 +112,12 @@ internal class BackgroundResearchJournal(
             requireDispatchAuthority()
             requireOwner()
             checkJournal(operationName.matches(operation), "RESEARCH_OPERATION_INVALID")
-            val hash = digest(input)
+            val hash = JournalReplies.digest(input)
             val place = place()
             val reserved = reserve(place, operation, hash)
             requireDispatchAuthority()
             requireOwner()
-            val result = reserved.result ?: run {
+            val result = told(reserved) ?: run {
                 val fresh = invokeUncertainExternal(reserved.tries, execute)
                 requireDispatchAuthority()
                 requireOwner()
@@ -113,7 +125,7 @@ internal class BackgroundResearchJournal(
                     requireOwner()
                     val rows = read()
                     checkJournal(rows.getOrNull(place) == reserved, "RESEARCH_REPLAY_MISMATCH")
-                    write(rows.replaced(place, reserved.copy(result = fresh)))
+                    write(rows.replaced(place, answered(reserved, fresh)))
                 }
                 fresh
             }
@@ -134,12 +146,12 @@ internal class BackgroundResearchJournal(
             requireOwner()
             val rows = read()
             val existing = rows.getOrNull(place)?.takeUnless { it.vacant }
-            if (existing?.result != null) {
+            if (existing != null && !existing.pending) {
                 checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
                 return@synchronized existing
             }
             val next = if (existing == null) {
-                checkJournal(place - rows.size < ResearchLane.MOST && place < MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
+                checkJournal(place - rows.size < ResearchLane.MOST, "RESEARCH_JOURNAL_LIMIT")
                 Entry(operation, hash, null)
             } else {
                 checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
@@ -168,10 +180,6 @@ internal class BackgroundResearchJournal(
         if (!owns()) throw Blocked("RESEARCH_LEASE_REVOKED")
     }
 
-    private fun digest(input: String): String =
-        MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-
     private fun read(): List<Entry> {
         val bytes = readBytes()
         checkJournal(!DeviceKey.onPhone || MemoryCrypto.isSealed(bytes), "RESEARCH_JOURNAL_UNSEALED")
@@ -180,13 +188,11 @@ internal class BackgroundResearchJournal(
         checkJournal(parsed.opt("schema") == SCHEMA && parsed.opt("taskId") == taskId, "RESEARCH_REPLAY_MISMATCH")
         checkJournal(parsed.opt("version") == version, EARLIER_VERSION)
         val rows = parsed.optJSONArray("operations") ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE")
-        checkJournal(rows.length() <= MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
         return List(rows.length()) { index -> readEntry(rows, index) }
     }
 
     private fun readBytes(): ByteArray {
-        checkJournal(file.isFile && !Files.isSymbolicLink(file.toPath()) &&
-            file.length() in 1..MAX_BYTES.toLong(), "RESEARCH_JOURNAL_MISSING")
+        checkJournal(file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() > 0, "RESEARCH_JOURNAL_MISSING")
         return runCatching { file.readBytes() }.getOrElse { throw Blocked("RESEARCH_JOURNAL_UNREADABLE") }
     }
 
@@ -198,12 +204,13 @@ internal class BackgroundResearchJournal(
         checkJournal(operation != null && operationName.matches(operation), "RESEARCH_JOURNAL_UNREADABLE")
         checkJournal(hash != null && hex.matches(hash), "RESEARCH_JOURNAL_UNREADABLE")
         val returned = row.opt("state") == "RETURNED" && row.opt("result") is String
+        val reply = (row.opt("reply") as? String)?.takeIf { row.opt("state") == "KEPT" && hex.matches(it) }
         val pending = row.opt("state") == "PENDING" && rows.length() - index <= ResearchLane.MOST &&
             row.isNull("result")
-        checkJournal(returned || pending, "RESEARCH_JOURNAL_UNREADABLE")
+        checkJournal(returned || pending || reply != null, "RESEARCH_JOURNAL_UNREADABLE")
         val tries = row.opt("tries") as? Int ?: 1
         checkJournal(tries in 0..MAX_TRIES, "RESEARCH_JOURNAL_UNREADABLE")
-        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null, tries)
+        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null, tries, reply)
     }
 
     private fun write(rows: List<Entry>) {
@@ -211,10 +218,10 @@ internal class BackgroundResearchJournal(
             .put("operations", JSONArray(rows.map { entry ->
                 if (entry.vacant) JSONObject().put("state", "VACANT")
                 else JSONObject().put("operation", entry.operation).put("hash", entry.inputHash)
-                    .put("state", if (entry.result == null) "PENDING" else "RETURNED")
+                    .put("state", if (entry.pending) "PENDING" else if (entry.reply != null) "KEPT" else "RETURNED")
+                    .put("reply", entry.reply ?: JSONObject.NULL)
                     .put("result", entry.result ?: JSONObject.NULL).put("tries", entry.tries)
             })).toString()
-        checkJournal(text.toByteArray(Charsets.UTF_8).size < MAX_BYTES, "RESEARCH_JOURNAL_LIMIT")
         try {
             SecureJson.write(file, text)
             FileChannel.open(file.absoluteFile.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) }

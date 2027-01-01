@@ -58,7 +58,7 @@ class BackgroundResearchHandoffTest {
                 }
                 first = false
                 val p = messages.getJSONObject(messages.length() - 1).getString("content")
-                return if (p.contains("Write up to"))
+                return if (p.contains("Write the web searches"))
                     ModelTurn("""{"queries":[{"query":"synthetic hiring","goal":"jobs"}]}""")
                 else ModelTurn("""{"mode":"chat","answer":"Fixture response.","citations":[]}""")
             }

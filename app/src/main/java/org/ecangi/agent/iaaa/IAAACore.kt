@@ -210,6 +210,7 @@ class NativeToolOrchestrator(
                 })
             if (reply.reasoningContent != null) assistant.put("reasoning_content", reply.reasoningContent)
             messages.put(assistant)
+            val together = ReadsTogether.run(ReadsTogether.of(reply.toolCalls, seenReadCalls, policy, permits)) { executeOne(it, policy) }
             for (proposal in reply.toolCalls) {
                 val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1,
                     observations); val call = mapped ?: proposal
@@ -225,7 +226,7 @@ class NativeToolOrchestrator(
                     permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" +
                         call.arguments + cognitionReadDedupSuffix(call.name)) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
-                    else -> { routed = true; executeOne(call, policy) }
+                    else -> { routed = true; together[call.id] ?: executeOne(call, policy) }
                 }; if (!routed) TraceRuntime.refused(call, rawRecord.output)
                 if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output,
                     boundAuditId)
@@ -248,7 +249,7 @@ class NativeToolOrchestrator(
                 if (requireTool == null && envelopeMode && request.mayStudy())
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
-                        minOf(maxTotalToolCalls - totalToolCalls, DEEP_RESEARCH_CALLS),
+                        maxTotalToolCalls - totalToolCalls,
                         org.ecangi.agent.iaaa.cognitive.Lessons.inSystem(
                             if (coroutineContext[MemoryReplayFence]?.initialAllowed() == false) JSONArray() else systemMessages),
                         researchHandoff.takeIf { observations.count { it.name != OwnerRequest.NAME } == 1 }) { request ->
@@ -294,5 +295,4 @@ class NativeToolOrchestrator(
         if (name == org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.DISCOVER)
             coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn]?.discoveryDedupSuffix().orEmpty()
         else ""
-    private companion object { const val DEEP_RESEARCH_CALLS = 48 }   // the research engine's own plan, until phase 5
 }

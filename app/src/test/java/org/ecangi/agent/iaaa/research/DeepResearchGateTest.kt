@@ -13,18 +13,28 @@ class DeepResearchGateTest {
     private fun search(purpose: String?, success: Boolean = true) =
         ToolExecutionRecord("q", "web_search", success, """{"results":[],"purpose":"counter"}""", purpose = purpose)
 
-    @Test fun requiresFourDistinctFetchedPagesAndExecutedCounter() {
-        val pages = (1..4).map { page(it) }
-        assertEquals(DeepResearchGate.Status.PARTIAL, DeepResearchGate.assess(pages + search(null)).status)
-        assertEquals(DeepResearchGate.Status.PARTIAL, DeepResearchGate.assess(pages + search("counter", false)).status)
-        assertEquals(DeepResearchGate.Status.COMPLETE, DeepResearchGate.assess(pages + search("counter")).status)
+    private fun status(records: List<ToolExecutionRecord>, plan: DeepResearchGate.Coverage?) =
+        DeepResearchGate.assess(records).also { it.plan = plan }.status
+    private val whole = DeepResearchGate.Coverage(3, emptyList())
+
+    /** One official page may answer a question; forty pages may leave a part of it open. */
+    @Test fun completeMeansEveryPartIsAnsweredFromPagesThatWereRead() {
+        assertEquals(DeepResearchGate.Status.COMPLETE, status(listOf(page(1)), whole))
+        assertEquals(DeepResearchGate.Status.PARTIAL, status((1..40).map { page(it) } + search("counter"),
+            DeepResearchGate.Coverage(3, listOf("how much"))))
+        assertEquals(DeepResearchGate.Status.PARTIAL, status((1..4).map { page(it) } + search("counter"), null))
+        assertEquals(DeepResearchGate.Status.PARTIAL, status(listOf(page(1)), DeepResearchGate.Coverage(0, emptyList())))
     }
 
-    @Test fun fourUrlsButTwoValidPagesCannotCompleteResearch() {
-        val pages = listOf(page(1), page(2), page(3, success = false, code = 404), page(4, text = " \n "))
-        assertEquals(2, DeepResearchGate.assess(pages + search("counter")).distinctPages)
-        assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE,
-            DeepResearchGate.assess(pages + search("counter")).status)
+    @Test fun pagesThatWereNotReadAnswerNothing() {
+        val failed = listOf(page(3, success = false, code = 404), page(4, text = " \n "))
+        assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, status(failed + search("counter"), whole))
+        assertEquals(2, DeepResearchGate.assess(failed + page(1) + page(2)).distinctPages)
+    }
+
+    @Test fun theNoticeNamesWhatStayedOpen() {
+        val evidence = DeepResearchGate.assess(listOf(page(1))).also { it.plan = DeepResearchGate.Coverage(2, listOf("how much")); it.lang = "en" }
+        assertEquals(true, "Not fully answered: how much" in DeepResearchGate.notice(evidence))
     }
 
     @Test fun repeatedAndAliasedSourcesCountOnlyOnceWithoutDiscardingMaterialQueries() {

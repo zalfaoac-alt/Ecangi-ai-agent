@@ -56,14 +56,15 @@ class BackgroundResearchWorkerJourneyTest {
             trace.cancel?.invoke()
             val p = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
-                p.contains("Write up to") -> """{"queries":[{"query":"synthetic jobs","goal":"jobs"}]}"""
-                p.contains("Extract up to 5 learnings") -> """{"learnings":[
+                p.contains("Write the web searches") -> """{"queries":[{"query":"synthetic jobs","goal":"jobs"}]}"""
+                p.contains("Extract every learning") -> """{"learnings":[
                     {"text":"$quote","quote":"$quote","sourceId":"$pageId"}],"followUps":[]}"""
                 p.contains("Verified learnings") -> """{"mode":"research","answer":"$quote [1]",
                     "citations":[{"n":1,"sourceId":"$pageId","quote":"$quote"}]}"""
                 p.contains("EAGLE_GOAL_REVIEW_V1") -> """{"allExplicitGoalsAccountedFor":true,
                     "goals":[{"requestQuote":"synthetic jobs","status":"covered",
                     "answerQuote":"$quote [1]","citations":[1]}]}"""
+                "Split the request" in p || "Judge the state" in p || "Which of these pages" in p -> "{}"
                 else -> error("Unexpected model call")
             })
         }
@@ -96,14 +97,14 @@ class BackgroundResearchWorkerJourneyTest {
             ResearchTaskExecutor(model(trace), tools(trace)).execute(current, File(root, "${task.id}.json"), owns)
         }
 
-    @Test fun realWorkerPublishesOneTypedPartialResearchReportAndNeverRepeatsIt() = runBlocking {
+    @Test fun realWorkerPublishesOneTypedResearchReportAndNeverRepeatsIt() = runBlocking {
         val task = create()
         val trace = Trace()
         assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker"))
         val complete = requireNotNull(store.get(task.id))
         val report = requireNotNull(complete.report)
         assertTrue(report.answer.contains(quote))
-        assertFalse(report.assessedComplete)
+        assertTrue("every part answered, every sentence supported", report.assessedComplete)
         assertNotNull(report.verification)
         assertEquals(1, trace.searches)
         assertEquals(1, trace.reads)
@@ -171,7 +172,7 @@ class BackgroundResearchWorkerJourneyTest {
         assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(calm, Trace(), "calm"))
         val whole = requireNotNull(store.get(calm.id)?.report).answer
         assertTrue(whole, whole.contains(quote))
-        val stages = listOf("Extract up to 5 learnings", "Verified learnings", "EAGLE_GOAL_REVIEW_V1")
+        val stages = listOf("Extract every learning", "Verified learnings", "EAGLE_GOAL_REVIEW_V1")
         for (stage in stages) for (lost in listOf(true, false)) {
             val name = "$stage lost=$lost"
             val task = create(java.util.UUID.randomUUID().toString())

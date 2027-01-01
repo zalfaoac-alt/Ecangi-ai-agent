@@ -8,8 +8,9 @@ internal interface WorkWatch {
     fun planned(goal: String) = Unit
     fun looking(goal: String) = Unit
     fun reading(site: String) = Unit
-    /** [news]: the model's one line on what this part gave, in his language; empty when it gave nothing. */
-    fun closed(goal: String, news: String, major: Boolean) = Unit
+    /** [news]: the model's one line on what this part gave, in his language. */
+    fun found(goal: String, news: String, major: Boolean) = Unit
+    fun closed(goal: String) = Unit
     fun blocked(what: String) = Unit
     fun changed(words: String) = Unit
     fun writing() = Unit
@@ -27,10 +28,8 @@ internal class LoggedWatch(
     override fun planned(goal: String) { log.note(Kind.PLANNED, goal) }
     override fun looking(goal: String) { log.note(Kind.LOOKING, goal) }
     override fun reading(site: String) { log.note(Kind.READING, site) }
-    override fun closed(goal: String, news: String, major: Boolean) {
-        if (news.isNotBlank()) log.note(Kind.FOUND, goal, news, major)
-        log.note(Kind.CLOSED, goal)
-    }
+    override fun found(goal: String, news: String, major: Boolean) { if (news.isNotBlank()) log.note(Kind.FOUND, goal, news, major) }
+    override fun closed(goal: String) { log.note(Kind.CLOSED, goal) }
     override fun blocked(what: String) { log.note(Kind.BLOCKED, what) }
     override fun changed(words: String) { log.note(Kind.CHANGED, words) }
     override fun writing() { log.note(Kind.WRITING, "") }

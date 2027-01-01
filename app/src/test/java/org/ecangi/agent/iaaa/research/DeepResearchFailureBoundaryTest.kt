@@ -55,10 +55,10 @@ class DeepResearchFailureBoundaryTest {
             if (trace.terminal) trace.afterTerminalModelCalls++
             val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
-                prompt.contains("Write up to") -> JSONObject().put("queries", JSONArray(
+                prompt.contains("Write the web searches") -> JSONObject().put("queries", JSONArray(
                     (if (prompt.contains("Current direction")) listOf("recovery query") else initial)
                         .map { JSONObject().put("query", it).put("goal", "find jobs") })).toString()
-                prompt.contains("Extract up to 5 learnings") -> {
+                prompt.contains("Extract every learning") -> {
                     trace.extractionCalls++
                     if (transient && trace.extractionCalls == 1) throw java.io.IOException("temporary synthetic outage")
                     if (terminal && trace.extractionCalls == 2) {
@@ -86,7 +86,7 @@ class DeepResearchFailureBoundaryTest {
         val trace = Trace()
         val model = scripted(trace, listOf("first query", "second query", "third query"), terminal = true)
         val web = search(trace) { q -> listOf(q.substringBefore(' ')) }
-        val answer = DeepResearchEngine(model, web, read(trace), breadth = 3, depth = 1, pagesPerQuery = 1)
+        val answer = DeepResearchEngine(model, web, read(trace))
             .runAccepted(question)
         // All searches of one stage come before the first extraction; after the refusal nothing more is asked.
         assertEquals(listOf("first query", "second query", "third query"), trace.searches)
@@ -101,7 +101,7 @@ class DeepResearchFailureBoundaryTest {
         val trace = Trace()
         val model = scripted(trace, listOf("initial query"), transient = true, emptyDraft = true)
         val web = search(trace) { q -> if (q == "initial query") listOf("initial") else listOf("a") }
-        val answer = DeepResearchEngine(model, web, read(trace), breadth = 1, depth = 2, pagesPerQuery = 1)
+        val answer = DeepResearchEngine(model, web, read(trace))
             .runAccepted(question)
         assertEquals(listOf("initial query", "recovery query"), trace.searches)
         assertEquals(2, trace.synthesisCalls)
@@ -112,8 +112,7 @@ class DeepResearchFailureBoundaryTest {
         val trace = Trace()
         val model = scripted(trace, listOf("initial query"))
         val answer = DeepResearchEngine(model, search(trace) { listOf("bad-one", "bad-two", "a") },
-            read(trace, setOf("bad-one", "bad-two")), breadth = 1, depth = 1,
-            pagesPerQuery = 2, maxToolCalls = 5).runAccepted(question)
+            read(trace, setOf("bad-one", "bad-two")), maxToolCalls = 5).runAccepted(question)
         assertEquals(listOf("bad-one", "bad-two", "a"), trace.reads)
         assertEquals(1, answer.researchEvidence?.distinctPages)
         assertTrue(JSONObject(answer.text).getString("answer").contains(quote))

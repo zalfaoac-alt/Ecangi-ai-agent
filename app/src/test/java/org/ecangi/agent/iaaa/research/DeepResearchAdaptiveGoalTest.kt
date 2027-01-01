@@ -71,12 +71,12 @@ class DeepResearchAdaptiveGoalTest {
                             .put("citations", JSONArray(if (found) listOf(3, 4) else emptyList<Int>())))
                         JSONObject().put("allExplicitGoalsAccountedFor", true).put("goals", goals).toString()
                     }
-                    p.contains("Write up to") && p.contains("Current direction") ->
+                    p.contains("Write the web searches") && p.contains("Still missing from the report") ->
                         """{"queries":[{"query":"primary employer salary notices","goal":"compare their salaries"}]}"""
-                    p.contains("Write up to") ->
+                    p.contains("Write the web searches") ->
                         """{"queries":[{"query":"initial jobs primary","goal":"list current research jobs"},
                         {"query":"test closure status","goal":"counter-check inactive openings","purpose":"counter"}]}"""
-                    p.contains("Extract up to 5 learnings") -> JSONObject().put("learnings", JSONArray().apply {
+                    p.contains("Extract every learning") -> JSONObject().put("learnings", JSONArray().apply {
                         for ((key, quote) in pages) if (p.contains(ids.getValue(key)) && p.contains(quote))
                             put(JSONObject().put("sourceId", ids.getValue(key)).put("text", quote).put("quote", quote))
                     }).put("followUps", JSONArray()).toString()
@@ -90,11 +90,12 @@ class DeepResearchAdaptiveGoalTest {
                                 JSONObject().put("n", i + 1).put("sourceId", ids.getValue(key)).put("quote", pages.getValue(key))
                             })).toString()
                     }
+                    "Split the request" in p || "Judge the state" in p || "Which of these pages" in p -> "{}"
                     else -> error("Unexpected model request")
                 })
             }
         }
-        return DeepResearchEngine(model, search, read, breadth = 2, depth = 1, pagesPerQuery = 2,
+        return DeepResearchEngine(model, search, read,
             maxToolCalls = budget).runAccepted(question)
     }
 

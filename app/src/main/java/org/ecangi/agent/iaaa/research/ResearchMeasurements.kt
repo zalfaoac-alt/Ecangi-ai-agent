@@ -79,21 +79,33 @@ internal object ResearchMeasurements {
             receipt.a.compareTo(BigDecimal.valueOf(a)) == 0 && receipt.b.compareTo(BigDecimal.valueOf(b)) == 0 }
     }
 
-    /** No model response can overwrite the quotes or manufacture a reconciliation after a proven disagreement. */
-    fun unresolved(groups: List<List<Row>>, changes: List<Change>, language: String): String {
-        val cites = JSONArray()
-        val lines = groups.flatten().distinct().map { r ->
-            val n = cites.length() + 1
-            cites.put(JSONObject().put("n", n).put("sourceId", r.sourceId).put("quote", r.quote))
+    /** For the writer: the figures that disagree, so that he is given both with who says which. */
+    fun told(groups: List<List<Row>>): String = if (groups.isEmpty()) "" else groups.joinToString("\n",
+        prefix = "\nProven disagreements (same scope, unit and period). Give every figure with who says it:\n") { group ->
+        group.distinct().joinToString(" | ") { "${it.publisher}: ${it.scope}, ${it.period}: ${it.value} ${it.unit} (${it.sourceId})" } }
+
+    /**
+     * A disagreement between sources stays visible whatever the writer did: a group whose figures are not all in the
+     * report is put under it, with the quotes. The report itself is never thrown away for it.
+     */
+    fun withBothSides(text: String, groups: List<List<Row>>, changes: List<Change>, language: String): String {
+        val reply = org.ecangi.agent.iaaa.StrictJson.objectOrNull(text) ?: return text
+        val answer = reply.optString("answer")
+        val told = NumberTokens.extract(answer)
+        val hidden = groups.filterNot { group -> group.all { NumberTokens.canonical(it.value) in told } }
+        if (answer.isBlank() || hidden.isEmpty()) return text
+        val cites = reply.optJSONArray("citations") ?: JSONArray()
+        var n = (0 until cites.length()).maxOfOrNull { cites.optJSONObject(it)?.optInt("n") ?: 0 } ?: 0
+        val lines = hidden.flatten().distinct().map { r ->
+            cites.put(JSONObject().put("n", ++n).put("sourceId", r.sourceId).put("quote", r.quote))
             val delta = changes.firstOrNull { it.row == r }?.let { " (${it.percent} %)" }.orEmpty()
-            "${r.publisher} — ${r.scope}, ${r.period}: ${r.value} ${r.unit}$delta [$n]"
+            "- ${r.publisher}: ${r.scope}, ${r.period}: ${r.value} ${r.unit}$delta [$n]"
         }
         val heading = when (language) {
-            "ar" -> "المصادر تختلف في الأرقام لهذا النطاق والوحدة والفترة. لا تكفي الأدلة لترجيح أحدها."
-            "fr" -> "Les sources divergent pour ce périmètre, cette unité et cette période. Aucun chiffre n’est retenu."
-            else -> "Sources disagree for the same scope, unit and period. The evidence does not establish which figure to accept."
+            "ar" -> "المصادر تختلف في هذه الأرقام للنطاق والوحدة والفترة نفسها:"
+            "fr" -> "Les sources divergent sur ces chiffres, pour le même périmètre, la même unité et la même période :"
+            else -> "Sources disagree on these figures for the same scope, unit and period:"
         }
-        return JSONObject().put("mode", "research").put("answer", (listOf(heading) + lines).joinToString("\n"))
-            .put("citations", cites).toString()
+        return reply.put("answer", answer + "\n\n" + (listOf(heading) + lines).joinToString("\n")).put("citations", cites).toString()
     }
 }

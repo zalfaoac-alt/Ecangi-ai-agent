@@ -31,7 +31,7 @@ class IndependentCognitionRound12 {
  }
  @Test fun structuredPlannerCannotCoerceObjectOrNumberIntoSearchQuery(){
     val raw="""{"queries":[{"query":{"not":"string"},"goal":"fiction"},{"query":123,"goal":"fiction"}]}"""
-    val queries=DeepResearchPrompts.typedQueries(raw,3)
+    val queries=DeepResearchPrompts.typedQueries(raw)
     println("malformed search plans parsed=${queries.map{it.text}}")
     assertTrue("Invalid typed plan must not become executable query",queries.isEmpty())
  }
@@ -43,7 +43,9 @@ class IndependentCognitionRound12 {
  }
  @Test fun controlsFourGenuineDistinctAndTwoCuts(){
     val pages=(1..4).map{page(it.toString(),"https://p$it.invalid/x","unique $it")}
-    assertEquals(DeepResearchGate.Status.COMPLETE,DeepResearchGate.assess(pages+counter()).status)
+    val covered=DeepResearchGate.assess(pages+counter()).also{it.plan=DeepResearchGate.Coverage(2,emptyList())}
+    assertEquals(DeepResearchGate.Status.COMPLETE,covered.status)
+    assertEquals("pages alone prove nothing",DeepResearchGate.Status.PARTIAL,DeepResearchGate.assess(pages+counter()).status)
     val route=DeepThinking();route.escalate("synthetic")
     assertTrue(route.accepts(ModelTurn("incomplete",finishReason="length")))
     assertFalse(route.accepts(ModelTurn("incomplete",finishReason="length")))

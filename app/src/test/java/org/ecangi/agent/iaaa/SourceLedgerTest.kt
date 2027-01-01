@@ -73,19 +73,19 @@ class SourceLedgerTest {
 
     @Test fun sameFullTextKeepsHashButDifferentUnshownTailChangesIt() = runBlocking {
         val existing = ledger()
-        val prefix = "x".repeat(24_000)
+        val prefix = "x".repeat(SafePublicPageFetcher.MAX_CHARS)
         val a = read(existing, prefix + "A")
         val b = read(existing, prefix + "A")
         val c = read(existing, prefix + "B")
         assertEquals(a.getString("text"), c.getString("text"))
         assertTrue(a.getBoolean("truncated"))
-        assertEquals(24_001, a.getInt("contentLength"))
+        assertEquals(SafePublicPageFetcher.MAX_CHARS + 1, a.getInt("contentLength"))
         val records = ledger().list()
         assertEquals(2, records.size)
         assertEquals(a.getString("sourceId"), b.getString("sourceId"))
         assertNotEquals(a.getString("sourceId"), c.getString("sourceId"))
         assertNotEquals(records[0].contentHash, records[1].contentHash)
-        assertEquals(24_001, records[0].contentLength)
+        assertEquals(SafePublicPageFetcher.MAX_CHARS + 1, records[0].contentLength)
     }
 
     @Test fun sameUrlAndContentReuseSourceIdAfterReload() = runBlocking {

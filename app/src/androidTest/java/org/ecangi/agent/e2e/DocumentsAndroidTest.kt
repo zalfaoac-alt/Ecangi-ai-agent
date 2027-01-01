@@ -181,6 +181,9 @@ class DocumentsAndroidTest {
             assertTrue(actual, actual.contains(expectedArabic))
             assertTrue(actual, actual.contains(expectedLatin))
             assertTrue(actual, actual.indexOf(expectedArabic) < actual.indexOf(expectedLatin))
+            // The same file met on the web is read the same way.
+            val web = org.ecangi.agent.iaaa.WebPdf.text(file.readBytes()).orEmpty()
+            assertTrue(web, web.contains(expectedArabic) && web.contains(expectedLatin))
         } finally { file.delete() }
     }
 }

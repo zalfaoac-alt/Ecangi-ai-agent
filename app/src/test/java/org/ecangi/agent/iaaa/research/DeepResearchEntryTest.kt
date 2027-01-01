@@ -27,7 +27,7 @@ class DeepResearchEntryTest {
                     if (argument != null) return ModelTurn(null, listOfNotNull(note, NativeToolCall("r", "think_deeply", argument)))
                 }
                 return ModelTurn(when {
-                    last.contains("Write up to") -> """{"queries":[{"query":"port growth","goal":"initial"},{"query":"port decline","goal":"against","purpose":"counter"}]}"""
+                    last.contains("Write the web searches") -> """{"queries":[{"query":"port growth","goal":"initial"},{"query":"port decline","goal":"against","purpose":"counter"}]}"""
                     else -> """{"mode":"chat","answer":"Research report.","citations":[]}"""
                 })
             }

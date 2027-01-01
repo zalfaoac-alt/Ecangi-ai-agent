@@ -74,8 +74,8 @@ class SafePublicPageFetcherBodyTest {
         val output = JSONObject(tool.execute(JSONObject().put("url", url)))
         assertTrue(output.getBoolean("success"))
         assertEquals("jsoup", output.getString("extractor"))
-        assertEquals(24_125, output.getInt("contentLength"))
-        assertEquals(24_000, output.getString("text").length)
+        assertEquals(1_000_125, output.getInt("contentLength"))
+        assertEquals(1_000_000, output.getString("text").length)
         assertTrue(output.getBoolean("truncated"))
         assertTrue(output.isNull("failureReason"))
     }

@@ -1602,7 +1602,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 أين وصل العمل	Where the work has got to	Où en est le travail
 %s، بعد %s.	%s, after %s.	%s, après %s.
 بدأتُ، وهذه خطتي:	I have started. This is my plan:	J’ai commencé. Voici mon plan :
-و%s غيرها.	And %s more.	Et %s autres.
 لم أجد بعد ما يجيب عن سؤالك.	I have not yet found anything that answers your question.	Je n’ai encore rien trouvé qui réponde à votre question.
 لا جديد منذ آخر رسالة. الأهم حتى الآن (لم يُراجع بعد): %s	Nothing new since the last message. Most important so far (not reviewed yet): %s	Rien de nouveau depuis le dernier message. Le plus important jusqu’ici (pas encore vérifié) : %s
 الأهم حتى الآن (لم يُراجع بعد): %s	Most important so far (not reviewed yet): %s	Le plus important jusqu’ici (pas encore vérifié) : %s
@@ -1782,3 +1781,4 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 حذف المهارة	Delete the skill	Supprimer ce savoir-faire
 يراجع كيف أنجز عملاً مثله…	Looking at how similar work was done…	Revoit comment un travail semblable a été fait…
 يفحص الرابط…	Checking the link…	Vérifie le lien…
+غيّر فيها ما تريد، وأنا أكمل.	Change what you like in it; I carry on meanwhile.	Changez-y ce que vous voulez ; je continue en attendant.

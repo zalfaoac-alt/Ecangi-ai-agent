@@ -7,7 +7,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,13 +50,13 @@ class ResearchMeasurementsTest {
             val input = messages.getJSONObject(messages.length() - 1).getString("content")
             val a = fixtures[0]; val b = fixtures[1]; val c = fixtures[2]; val d = fixtures[3]
             return ModelTurn(when {
-                input.contains("Write up to") -> JSONObject().put("queries", JSONArray().apply {
+                input.contains("Write the web searches") -> JSONObject().put("queries", JSONArray().apply {
                     put(JSONObject().put("query", "port official statistics").put("goal", "Establish original port statistics"));
                         put(JSONObject().put("query", "port operating reports").put("goal", "Establish operating measurements"))
                     if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("goal", "Test whether recovery extends beyond transit").put("purpose",
                         "counter"))
                 }).toString()
-                input.contains("Extract up to") -> JSONObject().put("learnings", JSONArray().apply {
+                input.contains("Extract every learning") -> JSONObject().put("learnings", JSONArray().apply {
                     for (f in fixtures.filter { input.contains(it.url) }) {
                         for (v in f.facts) put(JSONObject().put("sourceId", f.id).put("text", v.quote).put("quote",
                             v.quote)
@@ -66,9 +65,11 @@ class ResearchMeasurementsTest {
                         f.counter?.let { put(JSONObject().put("sourceId", f.id).put("text", it).put("quote", it)) }
                     }
                 }).toString()
+                "Split the request" in input || "Judge the state" in input || "EAGLE_GOAL_REVIEW" in input -> "{}"
+                "Which of these pages" in input -> """{"read":[1,2,3,4]}"""
                 else -> {
                     report = input
-                    val full = d.counter?.let(input::contains) == true
+                    val full = d.counter?.let(input::contains) == true && c.facts.isNotEmpty()
                     val included = if (full) listOf(a.id to a.facts.last().quote, b.id to b.facts.last().quote,
                         c.id to c.facts.last().quote, d.id to d.counter!!) else listOf(a.id to a.facts.last().quote)
                     JSONObject().put("mode", "research")
@@ -121,7 +122,7 @@ class ResearchMeasurementsTest {
     @Test fun counterEvidenceChangesUnsupportedConclusion() = runBlocking {
         val (shallow, noCounter) = execute(requestCounter = false)
         val (deep, withCounter) = execute()
-        assertEquals(DeepResearchGate.Status.PARTIAL, shallow.researchEvidence!!.status)
+        assertFalse("does not prove full recovery" in JSONObject(shallow.text).getString("answer"))
         assertFalse(noCounter.report!!.contains(counterQuote))
         assertTrue(deep.toolResults.any { it.name == "web_search" && it.purpose == "counter" && it.success })
         assertTrue(deep.toolResults.any { it.name == "read_web_page" && it.success &&
@@ -133,12 +134,13 @@ class ResearchMeasurementsTest {
     @Test fun sameScopeConflictingPrimarySourcesRemainUnresolved() = runBlocking {
         val (answer, model) = execute(conflict = true)
         assertEquals(DeepResearchGate.Status.COMPLETE, answer.researchEvidence!!.status)
-        assertNull("Conflicting claims are rendered natively, not rewritten by the model", model.report)
+        assertTrue("the writer is given both", listOf("120,000", "110,000", "Proven disagreements").all { it in model.report!! })
         val text = JSONObject(answer.text).getString("answer")
         assertTrue(text.contains("Sources disagree"))
         for (required in listOf("120,000", "110,000", "20 %", "10 %", "Port regulator office",
             "Port statistics office"))
             assertTrue(required, text.contains(required))
+        assertTrue("the report itself is kept", "Full recovery is not established." in text)
         assertFalse(text.contains("115,000"))
     }
 
@@ -157,13 +159,13 @@ class ResearchMeasurementsTest {
     @Test fun researchLimitReturnsHonestPartialResult() = runBlocking {
         val (answer, _) = execute(budget = 3)
         assertEquals(3, answer.toolResults.count { it.name == "read_web_page" || it.name == "web_search" })
-        assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, answer.researchEvidence!!.status)
+        assertEquals(DeepResearchGate.Status.PARTIAL, answer.researchEvidence!!.status)
         val rendered = ChatTurn.reply(answer, AnswerSourceFlow(), { "unexpected failure" }, prompt)
-        assertTrue(rendered.message.content.startsWith("Limited research ("))
+        assertTrue(rendered.message.content.startsWith("Not fully answered: "))
         assertTrue("The rich cited view takes its text from cited.answer, not message.content",
-            rendered.cited?.answer?.startsWith("Limited research (") == true)
+            rendered.cited?.answer?.startsWith("Not fully answered: ") == true)
         assertTrue("The notice must remain visible after reopening history",
             org.ecangi.agent.iaaa.cite.VerificationCodec.decode(rendered.message.verification)
-                ?.answer?.startsWith("Limited research (") == true)
+                ?.answer?.startsWith("Not fully answered: ") == true)
     }
 }

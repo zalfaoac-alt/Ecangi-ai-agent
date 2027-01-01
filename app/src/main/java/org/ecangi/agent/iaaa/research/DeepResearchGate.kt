@@ -8,18 +8,20 @@ import java.util.Locale
 
 /** Completion describes observed work, never the correctness of a conclusion. */
 object DeepResearchGate {
-    private const val PAGES = 4
-    private const val MIN_EVIDENCE_PAGES = 3
-
     enum class Status { COMPLETE, PARTIAL, INSUFFICIENT_EVIDENCE }
+    /** The plan as it ended: how many parts it had, and his own ones that are not fully answered. */
+    data class Coverage(val parts: Int, val short: List<String>)
     data class Evidence(val distinctPages: Int, val counterExecuted: Boolean) {
         /** The language of the question, for the notice only. */
         var lang: String = "ar"
         /** Separate from the procedural page/search observation status. */
         internal var goalAssessment: ResearchGoalAssessment.Result? = null
+        /** What the work set out to answer; null when no plan was carried out, and then nothing proves completion. */
+        internal var plan: Coverage? = null
+        /** Complete = every part of the plan is answered from pages that were read. No count of pages stands for that. */
         val status: Status get() = when {
-            distinctPages >= PAGES && counterExecuted -> Status.COMPLETE
-            distinctPages < MIN_EVIDENCE_PAGES -> Status.INSUFFICIENT_EVIDENCE
+            distinctPages == 0 -> Status.INSUFFICIENT_EVIDENCE
+            plan?.let { it.parts > 0 && it.short.isEmpty() } == true -> Status.COMPLETE
             else -> Status.PARTIAL
         }
     }
@@ -81,7 +83,7 @@ object DeepResearchGate {
 
     fun notice(evidence: Evidence): String = listOf(
         if (evidence.status == Status.COMPLETE) "" else
-            DeepResearchText.notice(evidence.distinctPages, PAGES, evidence.counterExecuted, evidence.lang),
+            DeepResearchText.notice(evidence.distinctPages, evidence.plan?.short.orEmpty(), evidence.lang),
         evidence.goalAssessment?.let { DeepResearchText.goalNotice(it, evidence.lang) }.orEmpty()
     ).filter { it.isNotBlank() }.joinToString("\n")
 }

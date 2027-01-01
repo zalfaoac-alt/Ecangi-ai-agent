@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * - every resolved address must be public; the connection is pinned to those exact addresses
  *   (defeats DNS rebinding between the check and the connect);
  * - redirects are never followed by the client; each hop is re-validated, max 3;
- * - bounded body, only text content types; the page text is untrusted data.
+ * - bounded body, only text and PDF; the page text is untrusted data.
  */
 class SafePublicPageFetcher(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -49,11 +49,13 @@ class SafePublicPageFetcher(
     )
 
     companion object {
-        const val MAX_CHARS = 24_000
+        /** A technical size (about 400 pages), so that one page cannot fill the phone's memory. */
+        const val MAX_CHARS = 1_000_000
         const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+        private const val MAX_PDF_BYTES = 20 * 1024 * 1024
         const val MAX_REDIRECTS = 3
         private val HOST_PATTERN = Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
-        internal val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml")
+        internal val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml", WebPdf.TYPE)
 
         /** True when the address is not a public unicast address. */
         fun isForbiddenAddress(address: InetAddress): Boolean {
@@ -136,33 +138,36 @@ class SafePublicPageFetcher(
     private fun decodePage(response: okhttp3.Response, original: String, type: String): Hop {
         val code = response.code
         val body = response.body
+        val pdf = type.startsWith(WebPdf.TYPE)
+        val most = if (pdf) MAX_PDF_BYTES else MAX_RESPONSE_BYTES
         val bytes = when {
             body == null -> ByteArray(0)
-            body.contentLength() > MAX_RESPONSE_BYTES -> null
-            else -> readAtMost(body.byteStream())
+            body.contentLength() > most -> null
+            else -> readAtMost(body.byteStream(), most)
         }
         if (bytes == null) return Hop(fail(original, "response_too_large", code), null)
+        val words = if (pdf) WebPdf.text(bytes) ?: return Hop(fail(original, "unreadable_pdf", code), null) else null
         val charset = type.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
         val extracted = HtmlTextExtractor.extract(
-            String(bytes, charset),
+            words ?: String(bytes, charset),
             type.startsWith("text/html") || type.startsWith("application/xhtml")
         )
         return Hop(Page(
             original, extracted.text.isNotBlank(), code, extracted.text,
             if (extracted.text.isBlank()) "empty_body" else null,
-            extracted.contentLength, "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
+            extracted.contentLength, if (pdf) "pdf" else "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
         ), null)
     }
 
-    /** Read at most 8 MiB into memory; a further byte rejects the entire response. */
-    private fun readAtMost(source: InputStream): ByteArray? = source.use { input ->
+    /** Read at most [most] into memory; a further byte rejects the entire response. */
+    private fun readAtMost(source: InputStream, most: Int): ByteArray? = source.use { input ->
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
             val read = input.read(buffer)
             if (read < 0) break
             if (read == 0) continue
-            if (output.size() + read > MAX_RESPONSE_BYTES) return@use null
+            if (output.size() + read > most) return@use null
             output.write(buffer, 0, read)
         }
         output.toByteArray()

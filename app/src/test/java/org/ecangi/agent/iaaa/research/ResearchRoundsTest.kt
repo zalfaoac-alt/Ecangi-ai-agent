@@ -44,7 +44,8 @@ class ResearchRoundsTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
                 val deep = coroutineContext[DeepThinking]?.deep == true
-                val kind = listOf("Write up to" to "plan", "Extract up to" to "extract", "Verified learnings" to "report",
+                val kind = listOf("Split the request" to "parts", "Write the web searches" to "plan", "Which of these pages" to "choose",
+                    "Judge the state" to "judge", "Extract every learning" to "extract", "Verified learnings" to "report",
                     "EAGLE_GOAL_REVIEW_V1" to "review").first { it.first in prompt }.second
                 asked += kind to deep
                 prompts += prompt
@@ -58,7 +59,14 @@ class ResearchRoundsTest {
         private fun reply(kind: String, prompt: String): String {
             val sources = Regex("sourceId: (\\S+)\\s+URL: (\\S+)").findAll(prompt).map { it.groupValues[2] }.toList()
             return when (kind) {
-                "plan" -> JSONObject().put("queries", JSONArray(List(3) {
+                "parts" -> """{"parts":["goal 0","goal 1","goal 2"]}"""
+                "choose" -> "{}"
+                // The first part needs a second look; everything else is answered at once.
+                "judge" -> JSONObject().put("parts", JSONArray(List(9) {
+                    val open = it == 0 && Regex("\\(open\\): ").findAll(prompt).count() > 1
+                    JSONObject().put("n", it + 1).put("state", if (open) "open" else "answered").put("next", "the smaller offices")
+                })).toString()
+                "plan" -> JSONObject().put("queries", JSONArray(List(2) {
                     JSONObject().put("query", "query " + prompt.hashCode().toString(16) + " $it").put("goal", "goal $it")
                 })).toString()
                 "extract" -> JSONObject().put("learnings", JSONArray(sources.map {
@@ -116,9 +124,9 @@ class ResearchRoundsTest {
         val world = World(0)
         journal("a").initialize()
         research("a", world)
-        assertEquals(setOf("plan" to false, "extract" to false, "report" to true, "review" to true), world.asked.toSet())
-        assertEquals(9, world.tools.count { it == "web_search" })
-        assertEquals(18, world.tools.count { it == "read_web_page" })
+        assertEquals(listOf("parts", "plan", "choose", "extract", "judge").map { it to false }.toSet() + setOf("report" to true, "review" to true), world.asked.toSet())
+        assertEquals(8, world.tools.count { it == "web_search" })
+        assertEquals(16, world.tools.count { it == "read_web_page" })
     }
 
     @Test fun independentStepsWaitTogetherAndTheReportIsTheSame() {
@@ -175,9 +183,9 @@ class ResearchRoundsTest {
         journal("turn").initialize()
         val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.CHANGE, "only Beirut") }
         research("turn", world)
-        val plans = world.prompts.filter { "Write up to" in it }
+        val plans = world.prompts.filter { "Write the web searches" in it }
         assertTrue("the new direction has its own searches", plans.any { "The owner now asks for this: only Beirut" in it })
-        assertTrue("the first round is not repeated", plans.count { "Current direction" !in it } == 1)
+        assertTrue("the first round is not repeated", plans.count { "answer now: goal 1" in it } == 1)
         val report = world.prompts.first { "Verified learnings" in it }
         assertTrue(question in report && "only Beirut" in report)
         assertEquals("only Beirut", log.state().events.first { it.kind == WorkLog.Kind.CHANGED }.text)
@@ -199,7 +207,7 @@ class ResearchRoundsTest {
         journal("enough").initialize()
         val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.FINISH) }
         val answer = research("enough", world)
-        assertEquals(3, world.tools.count { it == "web_search" })
+        assertEquals(6, world.tools.count { it == "web_search" })
         assertEquals(1, world.asked.count { it.first == "report" })
         assertTrue("advertises" in answer.text)
     }

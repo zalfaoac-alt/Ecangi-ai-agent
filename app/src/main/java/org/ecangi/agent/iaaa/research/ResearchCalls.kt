@@ -34,8 +34,6 @@ internal class ResearchCalls(
     /** The service said no, or may be asked nothing more: no further question leaves. */
     val refused get() = providerFailure is ProviderFailure.Unavailable
 
-    fun countModelCall() { modelCalls++ }
-
     suspend fun tool(t: NativeTool, args: JSONObject): ToolExecutionRecord? = toolAll(listOf(t to args)).single()
 
     /** Null for a call beyond the budget. */

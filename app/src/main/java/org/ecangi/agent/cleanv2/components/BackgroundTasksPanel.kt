@@ -290,10 +290,10 @@ private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
         val lines = step.citations.map {
             AnswerSourceFlow.Line(it.text, AnswerSourceFlow.Status.SUPPORTED, it.sourceId, it.quote)
         }
-        if (lines.isNotEmpty()) ChatMessageItem(
-            ChatMessage("assistant", step.answer.orEmpty()),
-            sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
-        )
+        if (step.text.isNotBlank()) ChatMessageItem(ChatMessage("assistant", step.text, verification = step.verification),
+            showTimestamp = checkpointShowsChatTimestamp())
+        else if (lines.isNotEmpty()) ChatMessageItem(ChatMessage("assistant", step.answer.orEmpty()),
+            sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp())
         if (step.discarded > 0) Text(tr("جمل غير موثّقة حُذفت: %s", step.discarded))
         Spacer(Modifier.height(8.dp))
     }

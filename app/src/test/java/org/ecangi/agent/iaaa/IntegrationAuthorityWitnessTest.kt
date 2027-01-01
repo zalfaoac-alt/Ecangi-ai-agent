@@ -63,26 +63,14 @@ class IntegrationAuthorityWitnessTest {
         }
     }
 
-    /** Source-bound constructor replay: verify the actual worker wiring and execute that exact module policy.
-     * This is not an Android WorkManager invocation. */
-    private fun backgroundCore(provider: LLMProvider, tools: List<NativeTool>): NativeToolOrchestrator {
-        val relative = "src/main/java/org/ecangi/agent/iaaa/BackgroundTaskWorker.kt"
-        val source = listOf(File(relative), File("app/$relative")).first { it.isFile }.readText()
-        val invocation = Regex("""NativeToolOrchestrator\(provider, tools, permissions(?:, allowModules = (true|false))?\)\.run\(prompt\)""")
-            .find(source) ?: error("Worker constructor changed; review the actual invocation before replay")
-        val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val explicit = invocation.groupValues[1]
-        return if (explicit.isEmpty()) NativeToolOrchestrator(provider, tools, permissions)
-            else NativeToolOrchestrator(provider, tools, permissions, allowModules = explicit.toBooleanStrict())
-    }
-
     @Test fun publicBackgroundResearchMustNotExposeOrExecuteProjectList() = fixture { phone, _ ->
         val sentinel = "SYNTHETIC_PRIVATE_PROJECT_ALPHA"
         ProjectTools.store(phone).create(sentinel, "Synthetic private objective")
         val calls = mutableListOf<String>()
         val tools = listOf(probe("web_search", calls), probe("read_web_page", calls))
         val provider = Provider(listOf(call("web_search", """{"query":"public test"}"""), call("read_web_page", """{"url":"https://example.invalid/public"}"""), call("project_list")), "Public result")
-        val result = runBlocking { backgroundCore(provider, tools).run(publicPrompt) }
+        // The very function the background worker and the night run call for a step.
+        val result = runBlocking { org.ecangi.agent.iaaa.progress.ListedTaskStep.run(provider, tools, publicPrompt, publicPrompt).second }
         val projectResult = result.toolResults.single { it.name == "project_list" }
         // A successful read (not merely definition exposure) is a privacy breach.
         assertFalse("Private project data reached a public-only research turn: " + projectResult.output,
