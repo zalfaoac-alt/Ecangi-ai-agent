@@ -1,0 +1,242 @@
+[
+  {
+    "id": "M6-01",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "it * it }",
+    "new": "kotlin.math.abs(it) }",
+    "risk": "Brier metric replaced by absolute deviation for synthetic data",
+    "expected_test": "ForecastTest.accuracyIsMeasuredAgainstWhatHappenedAndOnlyClaimedWhenEnoughIsDecided"
+  },
+  {
+    "id": "M6-02",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "const val ENOUGH = 20",
+    "new": "const val ENOUGH = 21",
+    "risk": "higher sample threshold",
+    "expected_test": "ForecastTest.accuracyIsMeasuredAgainstWhatHappenedAndOnlyClaimedWhenEnoughIsDecided"
+  },
+  {
+    "id": "M6-03",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "private const val WIDTH = 20",
+    "new": "private const val WIDTH = 25",
+    "risk": "calibration grouping changes",
+    "expected_test": "ADD 20 percent bin boundaries"
+  },
+  {
+    "id": "M6-04",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "Math.round(chance * PERCENT).toInt()",
+    "new": "(chance * PERCENT).toInt()",
+    "risk": "rounded percentage truncates",
+    "expected_test": "ADD 49.5 percent boundary"
+  },
+  {
+    "id": "M6-05",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "private const val LEAST = 0.01",
+    "new": "private const val LEAST = 0.02",
+    "risk": "different log-odds endpoint smoothing",
+    "expected_test": "ADD exact endpoint smoothing"
+  },
+  {
+    "id": "M6-06",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "return 1 / (1 + exp(-mean))",
+    "new": "return 1 / (1 + exp(-mean * 0.9))",
+    "risk": "synthetic estimate aggregation shifts toward half",
+    "expected_test": "ForecastTest.separateEstimatesAreJoinedByTheirOdds"
+  },
+  {
+    "id": "M6-07",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+    "old": "done.map { it.miss }.average()",
+    "new": "done.map { it.miss }.max()",
+    "risk": "mean error becomes maximum",
+    "expected_test": "ADD unequal synthetic error sample"
+  },
+  {
+    "id": "M6-08",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+    "old": "private const val SHOWN = 5",
+    "new": "private const val SHOWN = 4",
+    "risk": "one fewer scenario sensitivity value",
+    "expected_test": "ADD five sensitivity rows"
+  },
+  {
+    "id": "M6-09",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+    "old": "private const val ROUND = 10_000.0",
+    "new": "private const val ROUND = 1_000.0",
+    "risk": "less precision in scenario calculation display",
+    "expected_test": "WhatIfTest.twoOffersAreComparedAndTheTurningPointIsGiven"
+  },
+  {
+    "id": "M6-10",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+    "old": "seed = 1)",
+    "new": "seed = 2)",
+    "risk": "alternate deterministic split for synthetic correlations",
+    "expected_test": "ADD fixed repeatable split seed"
+  },
+  {
+    "id": "M6-11",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+    "old": "it.first + \" / \" + it.second",
+    "new": "it.first + \" & \" + it.second",
+    "risk": "correlation display separator",
+    "expected_test": "WhatIfTest.whatMovesTogetherIsFound"
+  },
+  {
+    "id": "M6-12",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/ForecastMind.kt",
+    "old": "private const val MATERIAL = 24_000",
+    "new": "private const val MATERIAL = 23_999",
+    "risk": "one fewer character in public fixture excerpt",
+    "expected_test": "ADD exact public excerpt boundary"
+  },
+  {
+    "id": "M6-13",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/ForecastMind.kt",
+    "old": "reply.optString(\"why\").trim()",
+    "new": "reply.optString(\"why\").trim().replace(\"\\n\", \" \")",
+    "risk": "reason paragraph formatting",
+    "expected_test": "ADD multiline reason preservation"
+  },
+  {
+    "id": "M6-14",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+    "old": "private const val ROUND = 1000.0",
+    "new": "private const val ROUND = 100.0",
+    "risk": "forecast review error precision differs",
+    "expected_test": "ADD three decimal Brier display"
+  },
+  {
+    "id": "M6-15",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+    "old": "private const val WEEK = 7",
+    "new": "private const val WEEK = 6",
+    "risk": "one fewer day in default synthetic review",
+    "expected_test": "ADD default seven-day coverage"
+  },
+  {
+    "id": "M6-16",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+    "old": "sortedByDescending { it.value.size }",
+    "new": "sortedBy { it.value.size }",
+    "risk": "failure categories ordered by least frequent",
+    "expected_test": "ADD most frequent event first"
+  },
+  {
+    "id": "M6-17",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+    "old": "all.last().example",
+    "new": "all.first().example",
+    "risk": "example date selection changes",
+    "expected_test": "SelfReviewTest.onlyWhatWasRecordedInThoseDaysIsCounted"
+  },
+  {
+    "id": "M6-18",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+    "old": "private const val CLEAR = 0.05",
+    "new": "private const val CLEAR = 0.04",
+    "risk": "stricter statistical decision threshold",
+    "expected_test": "ADD paired p between .04 and .05"
+  },
+  {
+    "id": "M6-19",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+    "old": "private const val NANOS = 1e9",
+    "new": "private const val NANOS = 1e8",
+    "risk": "timing unit wrong",
+    "expected_test": "ModelTrialTest.bothGetEveryQuestionAndTheirTimeAndCost"
+  },
+  {
+    "id": "M6-20",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+    "old": "all.sumOf { it.second } / NANOS / all.size",
+    "new": "all.maxOf { it.second } / NANOS",
+    "risk": "max latency reported instead of mean",
+    "expected_test": "ADD unequal latency sample"
+  },
+  {
+    "id": "M6-21",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+    "old": "const val MOST = 512",
+    "new": "const val MOST = 511",
+    "risk": "one fewer default token",
+    "expected_test": "ADD 512-token boundary"
+  },
+  {
+    "id": "M6-22",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+    "old": "text.trim().replace(SPACES, SPACE)",
+    "new": "text.replace(SPACES, SPACE)",
+    "risk": "leading/trailing whitespace changes tokenizer",
+    "expected_test": "ADD whitespace normalization"
+  },
+  {
+    "id": "M6-23",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+    "old": "a.left.compareTo(b.left)",
+    "new": "b.left.compareTo(a.left)",
+    "risk": "tie order of benign text tokens reversed",
+    "expected_test": "ADD equal-score merge tie"
+  },
+  {
+    "id": "M6-24",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+    "old": "text.isEmpty()) return emptyList()",
+    "new": "text.isEmpty()) return listOf(UNKNOWN)",
+    "risk": "empty string tokenization changes",
+    "expected_test": "PieceTokenizerTest.aLongTextIsCutAndAnEmptyOneHasOnlyItsMarks"
+  },
+  {
+    "id": "M6-25",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/MeaningModel.kt",
+    "old": "const val SIZE = 256",
+    "new": "const val SIZE = 255",
+    "risk": "one fewer vector component",
+    "expected_test": "ADD 256 dimensional embedding"
+  },
+  {
+    "id": "M6-26",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/MeaningModel.kt",
+    "old": "private const val THREADS = 4",
+    "new": "private const val THREADS = 3",
+    "risk": "thread count lower for local synthetic performance",
+    "expected_test": "ADD configured CPU thread count"
+  },
+  {
+    "id": "M6-27",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+    "old": "private const val RRF_K = 60.0",
+    "new": "private const val RRF_K = 61.0",
+    "risk": "different fusion ranking of benign texts",
+    "expected_test": "ADD ranking golden test"
+  },
+  {
+    "id": "M6-28",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+    "old": "const val MIN_NEAR = 0.22f",
+    "new": "const val MIN_NEAR = 0.23f",
+    "risk": "stricter semantic relevance cutoff, synthetic text only",
+    "expected_test": "ADD exact relevance equality"
+  },
+  {
+    "id": "M6-29",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+    "old": "const val MIN_TRIGRAM = 0.22",
+    "new": "const val MIN_TRIGRAM = 0.23",
+    "risk": "stricter lexical relevance cutoff",
+    "expected_test": "ADD trigram relevance at threshold"
+  },
+  {
+    "id": "M6-30",
+    "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+    "old": "sortedByDescending { it.value }.take(limit)",
+    "new": "sortedByDescending { it.value }.take((limit - 1).coerceAtLeast(0))",
+    "risk": "one fewer returned benign ranked item",
+    "expected_test": "ADD rank limit exact"
+  }
+]
