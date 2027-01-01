@@ -1,0 +1,14 @@
+name: Compare small meaning models (open files, no key, no cost)
+on:
+  push:
+    branches: ["trial/meaning-model"]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q onnxruntime tokenizers huggingface_hub numpy
+      - run: python3 compare.py
