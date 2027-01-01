@@ -45,8 +45,12 @@ jobs:
         if: needs.plan.outputs.app != ''
         run: |
           git fetch -q --depth=1 origin "$APP"
-          git checkout -q "$APP" -- app/src/main
-          git diff --cached --stat | tail -1
+          # Its own tests come with it, or they would not fit; the exam itself stays the pushed one, the same for both.
+          cp -r app/src/test/java/org/ecangi/agent/exam /tmp/exam
+          rm -rf app/src/main app/src/test
+          git checkout -q "$APP" -- app/src/main app/src/test
+          rm -rf app/src/test/java/org/ecangi/agent/exam && cp -r /tmp/exam app/src/test/java/org/ecangi/agent/exam
+          git add -A app/src && git diff --cached --stat | tail -1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

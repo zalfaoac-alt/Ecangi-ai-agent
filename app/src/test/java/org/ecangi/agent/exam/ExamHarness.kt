@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import kotlinx.coroutines.withTimeout
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.cleanv2.components.ChatMessage
@@ -59,10 +61,28 @@ class UsageMeter : Interceptor {
     fun localClient(base: okhttp3.HttpUrl): OkHttpClient = OkHttpClient.Builder().addInterceptor(this)
         .addInterceptor { chain ->
             val url = chain.request().url.newBuilder().scheme(base.scheme).host(base.host).port(base.port).build()
-            chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").build())
+            val sent = okio.Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()
+            val body = oneSystemMessage(sent).toRequestBody("application/json".toMediaType())
+            chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").post(body).build())
         }.readTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).callTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).build()
 
     private companion object { const val LOCAL_MINUTES = 25L }
+}
+
+/**
+ * Open models take one system message, at the beginning; the services Eagle uses take them anywhere. Those at the
+ * beginning are joined, and a later one stays in its place under a name that says what it is.
+ */
+internal fun oneSystemMessage(request: String): String {
+    val body = JSONObject(request)
+    val all = body.optJSONArray("messages") ?: return request
+    val messages = (0 until all.length()).map { all.getJSONObject(it) }
+    val first = messages.takeWhile { it.optString("role") == "system" }
+    val rest = messages.drop(first.size).map { if (it.optString("role") != "system") it else
+        JSONObject().put("role", "user").put("content", "[System note, not from the owner]\n" + it.optString("content")) }
+    val head = if (first.isEmpty()) emptyList() else
+        listOf(JSONObject().put("role", "system").put("content", first.joinToString("\n\n") { it.optString("content") }))
+    return body.put("messages", org.json.JSONArray(head + rest)).toString()
 }
 
 /** Gives the file tools a private folder, as Context.filesDir does on the phone. */

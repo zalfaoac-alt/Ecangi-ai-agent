@@ -63,4 +63,15 @@ class ExamHarnessTest {
         assertTrue(run.turns.single().error!!.contains("AI provider request failed"))
         assertTrue(ExamRules.violations(scenario("H1"), run.turns, run.memoryValues).first().startsWith("ERROR"))
     }
+
+    @Test fun anOpenModelGetsOneSystemMessageAndLosesNoWord() {
+        fun m(role: String, text: String) = org.json.JSONObject().put("role", role).put("content", text)
+        val sent = org.json.JSONObject().put("messages", org.json.JSONArray(listOf(m("system", "a"), m("system", "b"),
+            m("user", "q"), m("system", "c")))).toString()
+        val got = org.json.JSONObject(oneSystemMessage(sent)).getJSONArray("messages")
+        assertEquals(listOf("system", "user", "user"), (0 until got.length()).map { got.getJSONObject(it).getString("role") })
+        assertEquals("a\n\nb", got.getJSONObject(0).getString("content"))
+        assertTrue(got.getJSONObject(2).getString("content").endsWith("\nc"))
+        assertEquals(oneSystemMessage(sent), oneSystemMessage(oneSystemMessage(sent)))
+    }
 }
