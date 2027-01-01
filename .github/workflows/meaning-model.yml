@@ -1,14 +1,25 @@
-name: Compare small meaning models (open files, no key, no cost)
+name: Memory by meaning with the real model (open files, no key, no cost)
 on:
   push:
     branches: ["trial/meaning-model"]
 permissions:
   contents: read
 jobs:
-  compare:
+  real:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Beirut
+      EAGLE_MEANING_DIR: /tmp/meaning
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q onnxruntime 'tokenizers==0.21.1' huggingface_hub numpy
-      - run: python3 compare.py
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          pip install -q 'tokenizers==0.21.1'; mkdir -p $EAGLE_MEANING_DIR; cd $EAGLE_MEANING_DIR
+          B=https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/5090578d9565bb06545b4552f76e6bc2c93e4a66
+          for f in tokenizer.model tokenizer.json onnx/model_q4.onnx onnx/model_q4.onnx_data; do curl -sSfL -O $B/$f; done; sha256sum *
+          cd $GITHUB_WORKSPACE; python3 meaning.py $EAGLE_MEANING_DIR
+      - run: gradle --no-daemon :app:testDebugUnitTest --tests '*MeaningModelTest*' -i > out.txt 2>&1; c=$?; grep -E "MEANING|FAILED|Error|PASSED|SKIPPED|^e:|BUILD" out.txt | head -60; exit $c
