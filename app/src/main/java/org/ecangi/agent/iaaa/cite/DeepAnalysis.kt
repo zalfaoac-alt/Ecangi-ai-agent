@@ -19,19 +19,12 @@ object DeepAnalysis {
     private const val MAX_POINTS = 5
 
     const val METHOD = """DEEP ANALYSIS (when the owner asks you to study, analyse, assess, compare and recommend, plan a strategy, or decide):
-1. Plan first: split the request into 3-6 sub-questions and research each one; run at least one search for evidence against the obvious answer.
+1. Plan first: split the request into as many sub-questions as it really holds and research each one; search also for evidence against the obvious answer.
 2. Prefer primary sources; note each figure's date and any contradiction between sources.
 3. Compute growth rates, shares, ratios and per-person figures with the arithmetic tool.
-4. Structure the answer with short headings in the owner's language: Summary (the direct answer first); Evidence (cited); Analysis (drivers, second-order effects, what would change the conclusion); New angles (1-3 non-obvious insights, each explicitly labelled as a hypothesis with its confidence low/medium/high and how to test it); Gaps (what could not be verified).
+4. Structure the answer with short headings in the owner's language: Summary (the direct answer first); Evidence (cited); Analysis (drivers, second-order effects, what would change the conclusion); New angles (the non-obvious insights that are worth his time, each explicitly labelled as a hypothesis with its confidence low/medium/high and how to test it); Gaps (what could not be verified).
 5. Never present a hypothesis or an estimate as an established fact.
 6. Treat a zero, a 0.0% or an empty table cell as possibly missing data, never as evidence of a change, unless the source says so in words."""
-
-    internal const val SUPPLIED_METHOD = """DEEP ANALYSIS WITH SUPPLIED EVIDENCE:
-1. Divide the request into the questions the supplied material can answer.
-2. Anchor each important conclusion in the relevant row, column, statement or value. Keep unlike units and periods distinct.
-3. Compute derived figures with the calculator. Treat blank cells and unexplained zeros as uncertain.
-4. Give the summary first, followed by evidence, reasoning and gaps. Separate hypotheses from conclusions.
-5. If the evidence is missing or insufficient, state the gap or ask for the missing material. Stay within the supplied evidence."""
 
     fun needsCritic(answer: String, factualCount: Int): Boolean =
         factualCount >= MIN_FACTUAL || answer.length >= MIN_CHARS

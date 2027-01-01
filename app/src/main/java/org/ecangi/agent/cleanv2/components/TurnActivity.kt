@@ -48,6 +48,7 @@ internal object TurnActivity {
         "arithmetic" to "يحسب…",
         "get_time" to "ينظر إلى الساعة…",
         "think_deeply" to "يفكّر بعمق…",
+        "understand_request" to "يرتّب فهمه لطلبك…",
         "council_ask" to "يستشير أكثر من نموذج…",
         "remember" to "يحفظ في الذاكرة…",
         "learn_lesson" to "يحفظ في الذاكرة…",

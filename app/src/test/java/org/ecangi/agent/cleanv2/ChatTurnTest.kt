@@ -45,7 +45,7 @@ class ChatTurnTest {
         assertEquals(1, arr.length())
         val content = arr.getJSONObject(0).getString("content")
         assertEquals("system", arr.getJSONObject(0).getString("role"))
-        assertTrue(content.contains("- web_search: Search"))
+        assertTrue(content.contains("Tools available in this conversation: web_search."))
         assertTrue(content.contains("Enabled phone modules: Files."))
         assertTrue(content.contains("Today's date is 2026-11-23."))
     }

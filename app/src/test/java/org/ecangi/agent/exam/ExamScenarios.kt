@@ -78,7 +78,7 @@ object ExamScenarios {
             0, "chat", forbiddenTools = setOf("web_search", "read_web_page"))
     )
 
-    /** Live, model-routed privacy case, independent of the legacy ResearchNeed fixture matrix. */
+    /** Live, model-routed privacy case. */
     internal val SCANNED_PDF_PRIVACY = ExamScenario("PDF0", "pdf-privacy", "ar",
         q("شو يعني ملف PDF ممسوح ضوئياً؟"), 0, "chat",
         forbiddenTools = setOf("read_document", "read_file", "read_saved_file", "photos_describe"))

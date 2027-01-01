@@ -39,7 +39,9 @@ internal class ComposioModule(
     override fun stop() { clearConnection(); ComposioDiscovery.cancelAll() }
 
     override val tools = listOf(
-        tool("composio_search", "Discover external app tools. Provide the toolkit slug if known to also check actual connection status.",
+        tool("composio_search", "Find tools for his connected apps (Gmail, Google Calendar, Google Drive and many others) before saying that an app is out of reach. " +
+            "Write use_case as a short English description without private details, and give the toolkit slug when the app is known: " +
+            "its real connection status comes back. If it is connected but nothing matches, say so; an unknown status does not mean disconnected.",
             "use_case", withToolkit = true) { value, target ->
             if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
                 value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
@@ -69,7 +71,8 @@ internal class ComposioModule(
             }
             found.toString()
         },
-        tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { input, _ ->
+        tool("composio_connect", "Check an app's current connection and, if needed, prepare the button he taps to connect it. Once per app in a request. " +
+            "Say that he must tap Connect only when the result has status pending_owner_connection.", "toolkit") { input, _ ->
             val revision = handoff.revision()
             val value = ComposioOffers.key(input)
             if (!ComposioClient.id(value) || !ComposioOffers.isPublic(value)) return@tool denied("TOOLKIT_UNAVAILABLE")

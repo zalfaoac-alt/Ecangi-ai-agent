@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.research
 
+import org.ecangi.agent.iaaa.mind.MindNote
+import org.ecangi.agent.iaaa.mind.OwnerRequest.Limit
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.TemporaryChat
@@ -32,7 +34,7 @@ class BackgroundResearchHandoffTest {
     private val request = "Conduct a deep public research study about synthetic jobs and salaries."
     private data class Trace(var queued: Int = 0, var searches: Int = 0, var subject: String? = null)
 
-    private suspend fun run(question: String, trace: Trace, signal: Boolean = true, scheduleConfirmed: Boolean = true): AgentAnswer {
+    private suspend fun run(question: String, trace: Trace, signal: Boolean = true, scheduleConfirmed: Boolean = true, note: NativeToolCall? = null): AgentAnswer {
         val scheduler = object : BackgroundTaskController.Scheduler {
             private val jobs = mutableSetOf<String>()
             override fun enqueue(taskId: String, append: Boolean) { if (scheduleConfirmed) jobs += taskId }
@@ -50,7 +52,7 @@ class BackgroundResearchHandoffTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 if (first && signal) {
                     first = false
-                    return ModelTurn(null, listOf(NativeToolCall("research", DeepThinking.NAME,
+                    return ModelTurn(null, listOfNotNull(note, NativeToolCall("research", DeepThinking.NAME,
                         JSONObject().put("reason", "needs research").put("research", true)
                             .apply { if (trace.subject != null) put("subject", trace.subject) }.toString())))
                 }
@@ -72,7 +74,7 @@ class BackgroundResearchHandoffTest {
             override val definition = ToolDefinition("read_web_page", "", JSONObject())
             override suspend fun execute(arguments: JSONObject) = error("no source in fixture")
         }
-        val tools = listOf(DeepThinking.Tool(), search, read)
+        val tools = listOf(MindNote.tool, DeepThinking.Tool(), search, read)
         return NativeToolOrchestrator(model, tools, tools.associate { it.definition.name to ToolPermission.READ_ONLY },
             allowModules = false, researchHandoff = handoff).run(question, envelopeMode = true)
     }
@@ -110,10 +112,19 @@ class BackgroundResearchHandoffTest {
 
     @Test fun suppliedOnlyAndPlanningOnlyRequestsCannotQueueEvenWithModelProposal() = runBlocking {
         val trace = Trace()
-        run("Do not search the web. Use only the supplied data. $request", trace)
-        run("Plan only, without executing: $request", trace)
+        run("Do not search the web. Use only the supplied data. $request", trace,
+            note = MindNote.limit(Limit.NO_WEB, "Do not search the web"))
+        run("Plan only, without executing: $request", trace, note = MindNote.limit(Limit.PLAN_ONLY, "Plan only"))
         assertEquals(0, trace.queued)
         assertTrue(store.list().isEmpty())
+    }
+
+    /** Writing down what he wants first must not push the long study out of the background. */
+    @Test fun anUnderstoodRequestStillGoesToTheBackground() = runBlocking {
+        val trace = Trace()
+        run(request, trace, note = NativeToolCall("note", "understand_request", """{"goal":"a full study"}"""))
+        assertEquals(1, trace.queued)
+        assertEquals(0, trace.searches)
     }
 
     @Test fun temporaryChatAndNoSemanticDecisionCannotPersistTask() = runBlocking {

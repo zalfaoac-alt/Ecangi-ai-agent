@@ -67,6 +67,7 @@ object AnswerLanguage {
             d == "en" || d.startsWith("english") -> "en"
             d == "fr" || d.startsWith("french") -> "fr"
             d.startsWith("ar") -> "ar"
+            d.isNotEmpty() -> return null   // any other language he wanted: the mind's own choice stands
             // Not stated: the script he wrote in (letters, not a word list).
             else -> ToolLimitEnding.languageOf(question)
         }

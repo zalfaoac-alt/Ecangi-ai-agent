@@ -206,8 +206,12 @@ class ExamHarness(
             ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also {
             it.mkdirs() }) to read,
             ClockNativeTool() to read, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool() to read,
-            org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory) to ask)
+            org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory) to ask) + sinceBaseline().map { it to read }
     }
+
+    /** Core tools added after the version the exam compares with: taken by name, so the same exam runs on both. */
+    private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool").mapNotNull {
+        runCatching { Class.forName(it).getDeclaredConstructor().newInstance() as NativeTool }.getOrNull() }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
                              log: MutableList<JSONObject>, question: String): NativeToolOrchestrator {

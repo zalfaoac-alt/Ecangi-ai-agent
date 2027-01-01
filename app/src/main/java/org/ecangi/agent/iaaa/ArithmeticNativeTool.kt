@@ -5,7 +5,7 @@ import java.math.BigDecimal
 
 /** Deterministic, limited arithmetic tool. No eval, reflection or network. */
 class ArithmeticNativeTool : NativeTool {
-    override val definition = ToolDefinition("arithmetic", "Perform one arithmetic operation on two numbers",
+    override val definition = ToolDefinition("arithmetic", "Perform one exact arithmetic operation on two numbers. Use it for every ratio, difference, percentage or conversion you state; never calculate in your head.",
         JSONObject("""{"type":"object","properties":{"operation":{"type":"string","enum":["add","subtract","multiply","divide"]},"a":{"type":"number"},"b":{"type":"number"}},"required":["operation","a","b"],"additionalProperties":false}"""))
     override suspend fun execute(arguments: JSONObject): String {
         require(arguments.length() == 3 && arguments.has("operation") && arguments.has("a") && arguments.has("b"))

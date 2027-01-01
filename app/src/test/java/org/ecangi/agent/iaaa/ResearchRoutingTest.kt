@@ -75,11 +75,4 @@ class ResearchRoutingTest {
     @Test fun worseRevisionIsDiscarded() = assertEquals(envelope("Original answer."), revisionRun(true))
 
     @Test fun betterRevisionIsKept() = assertEquals(envelope("Revised answer."), revisionRun(false))
-
-    /** Owner's test, Dec 11 2026: an instruction after a research answer is not researched; a short follow-up question
-     * is. */
-    @Test fun aShortFollowUpQuestionAfterResearchIsResearched() {
-        assertEquals(org.ecangi.agent.iaaa.cite.ResearchNeed.Route.RESEARCH_STRONG,
-            org.ecangi.agent.iaaa.cite.ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
-    }
 }

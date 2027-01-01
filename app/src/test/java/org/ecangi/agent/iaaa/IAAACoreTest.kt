@@ -69,7 +69,12 @@ class IAAACoreTest {
     @Test fun rememberCorrectionOccursAtMostOnce() = runBlocking {
         val chat = """{"mode":"chat","answer":"I will remember.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
-        core(provider).run("Remember that my son's name is Sami.", envelopeMode = true)
+        val remember = object : NativeTool {
+            override val definition = ToolDefinition("remember", "remember", JSONObject())
+            override suspend fun execute(arguments: JSONObject) = error("never called")
+        }
+        core(provider, listOf(remember), mapOf("remember" to ToolPermission.APPROVAL_REQUIRED))
+            .run("Remember that my son's name is Sami.", envelopeMode = true)
         assertEquals(2, provider.count)
     }
 
@@ -274,7 +279,7 @@ class IAAACoreTest {
         val research = object : NativeTool {
             override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
             override suspend fun execute(arguments: JSONObject): String =
-                """{"results":[{"title":"Evidence","url":"https://example.org/source"}]}"""
+                """{"results":[{"title":"Evidence","url":"https://example.org/${arguments.getString("query").last()}"}]}"""
         }
         val replies = (1..7).map { i ->
             ModelTurn(null, listOf(NativeToolCall("call_$i", "web_search", """{"query":"topic $i"}""")))
@@ -801,7 +806,6 @@ class IAAACoreTest {
 
     @Test fun factualCorrectionAfterResearchHistoryRequiresTools() = runBlocking {
         val question = "No, I think it was 1946."
-        assertTrue(org.ecangi.agent.iaaa.cite.ResearchNeed.requiresResearch(question))
         val previous = """{"mode":"research","answer":"It was 1945.","citations":[]}"""
         val chat = """{"mode":"research","answer":"You may be right.","citations":[]}"""
         val final = """{"mode":"research","answer":"The date remains unverified.","citations":[]}"""

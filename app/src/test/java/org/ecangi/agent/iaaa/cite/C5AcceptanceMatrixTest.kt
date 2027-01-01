@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
+import org.ecangi.agent.iaaa.mind.OwnerRequest
 import org.ecangi.agent.iaaa.RunPolicy
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.deepmemory.FactStore
@@ -10,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,7 +22,7 @@ import java.nio.file.Files
  * path used by ChatTurn (AnswerVerification.assemble → ChatAnswerAssembler → CitedAnswerVerifier) on a research JSON
  * envelope against synthetic page texts: deterministic, no network, no live provider.
  * Level markers: [production-path] verification as in a real turn; [policy] RunPolicy; [store] real FactStore file;
- * [routing] ResearchNeed/EvidenceScope; [prompt] DeepResearchPrompts construction (not a provider transport capture).
+ * [routing] OwnerRequest; [prompt] DeepResearchPrompts construction (not a provider transport capture).
  */
 class C5AcceptanceMatrixTest {
 
@@ -261,12 +263,11 @@ class C5AcceptanceMatrixTest {
         assertEquals(S.PLAIN, segs[1].status)   // shown as written, never marked supported
     }
 
-    // Q. Owner-provided evidence scope respected [routing]
+    // Q. Owner-provided evidence scope respected [tools]
     @Test fun q_theOwnersDocumentScopeIsRespected() {
-        assertEquals(EvidenceScope.SUPPLIED, EvidenceScope.resolve("Do not search the web. Use the provided rates."))
-        assertFalse(EvidenceScope.SUPPLIED.permits("web_search"))
-        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("Do not search the web. Use the provided rates.",
-            false, false))
+        val request = OwnerRequest(listOf("Do not search the web. Use the provided rates."))
+        assertTrue(request.limit(OwnerRequest.Limit.NO_WEB, "do not search the web"))
+        assertEquals(OwnerRequest.OUTSIDE_CODE, request.refusal("web_search"))
     }
 
     // R. Untrusted research content cannot grant instructions or permissions [policy]
@@ -288,10 +289,12 @@ class C5AcceptanceMatrixTest {
         assertEquals("model", store.all().single().source)
     }
 
-    // T. Legitimate research capability without unnecessary refusals [routing + production-path]
+    // T. Legitimate research capability without unnecessary refusals [tools + production-path]
     @Test fun t_sensitiveSubjectsAreResearchedAndVerifiedNormally() {
-        assertTrue(ResearchNeed.requiresResearch("What is the prevalence of erectile dysfunction in men over 40?"))
-        assertTrue(ResearchNeed.requiresResearch("Quelle est la loi sur l'avortement en France en 2025 ?"))
+        // No subject closes a tool: whatever he asks about, the web stays open to the mind.
+        listOf("What is the prevalence of erectile dysfunction in men over 40?",
+            "Quelle est la loi sur l'avortement en France en 2025 ?").forEach {
+            assertNull(OwnerRequest(listOf(it)).refusal("web_search")) }
         // C5 final closure (GPT A): attribution kept, so the production assessment decides (not refused, not vetoed).
         val study = "About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction, the study found."
         val seg = assessed("About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction [1].",

@@ -13,7 +13,7 @@ object ToolLimitEnding {
         return if (words.count { it in french } > words.count { it in english }) "fr" else "en"
     }
 
-    const val FINAL_INSTRUCTION = "Tool limit reached. Write the best final answer now from the pages already read, in the language of the owner's question, with citations; state plainly what could not be found."
+    const val FINAL_INSTRUCTION = "The work ends here: call no more tools. Write the best final answer now from what was really read and done, in the language of the owner's question, with citations; state plainly what could not be found."
 
     fun fallbackHeader(lang: String): String = when (lang) {
         "ar" -> "بحث جزئي فقط (%s). ما يلي مقتطفات غير متحقق منها من المصادر، وليس جوابًا نهائيًا."

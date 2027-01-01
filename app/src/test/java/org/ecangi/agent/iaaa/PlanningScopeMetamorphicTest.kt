@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.mind.MindNote
+import org.ecangi.agent.iaaa.mind.OwnerRequest.Limit
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
@@ -16,10 +18,11 @@ class PlanningScopeMetamorphicTest {
             return """{"ok":true}"""
         }
     }
-    private class Model : LLMProvider {
+    private class Model(private var note: NativeToolCall?) : LLMProvider {
         private var first = true
         val definitions = mutableSetOf<String>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            note?.let { note = null; return ModelTurn(null, listOf(it)) }
             for (i in 0 until tools.length()) definitions += tools.getJSONObject(i).getJSONObject("function").getString("name")
             if (first) {
                 first = false
@@ -36,10 +39,11 @@ class PlanningScopeMetamorphicTest {
         for ((questions, expected) in listOf(plans to false, direct to true)) {
             for (question in questions) {
                 val invocations = mutableListOf<String>()
-                val model = Model()
+                // Whatever his wording, it is the mind that reads it; the code holds to what it wrote down.
+                val model = Model(MindNote.limit(Limit.PLAN_ONLY, question).takeIf { !expected })
                 val answer = runBlocking(PhoneIntents.Owner(question)) {
-                    NativeToolOrchestrator(model, listOf(probe("project_update", invocations)),
-                        mapOf("project_update" to ToolPermission.READ_ONLY), allowModules = false)
+                    NativeToolOrchestrator(model, listOf(MindNote.tool, probe("project_update", invocations)),
+                        mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY), allowModules = false)
                         .run(question, envelopeMode = true)
                 }
                 assertEquals(question, expected, "project_update" in model.definitions)

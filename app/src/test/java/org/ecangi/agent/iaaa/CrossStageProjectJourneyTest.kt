@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.mind.MindNote
+import org.ecangi.agent.iaaa.mind.OwnerRequest.Limit
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
@@ -38,13 +40,13 @@ class CrossStageProjectJourneyTest {
             val first = registry()
             val project = "Synthetic private roadmap"
             val create = """{"op":"create","name":"$project","objective":"Synthetic objective"}"""
-            fun ask(registry: ModuleRegistry, question: String, id: String, args: String) =
+            fun ask(registry: ModuleRegistry, question: String, id: String, args: String, limit: String? = null) =
                 runBlocking(PhoneIntents.Owner(question)) {
-                    NativeToolOrchestrator(Model(listOf(NativeToolCall(id,"project_update",args))), emptyList(),
-                        emptyMap(), moduleRegistry = registry).run(question, envelopeMode = true)
+                    NativeToolOrchestrator(Model(listOfNotNull(limit?.let { MindNote.limit(Limit.PLAN_ONLY, it) },
+                        NativeToolCall(id,"project_update",args))), listOf(MindNote.tool), mapOf(MindNote.permission), moduleRegistry = registry).run(question, envelopeMode = true)
                 }
-            val plan = ask(first, "Only plan the project without executing.", "plan", create)
-            assertFalse(plan.toolResults.single().success)
+            val plan = ask(first, "Only plan the project without executing.", "plan", create, "without executing")
+            assertFalse(plan.toolResults.last().success)
             assertTrue(ProjectTools.store(phone).all().isEmpty())
             val direct = ask(first, "Create the project now.", "create", create)
             assertTrue(direct.toolResults.single().success)

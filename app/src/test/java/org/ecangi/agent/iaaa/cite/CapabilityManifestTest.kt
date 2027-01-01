@@ -8,7 +8,7 @@ class CapabilityManifestTest {
     @Test fun listsRealToolsModulesAndLimits() {
         val text = CapabilityManifest.build(
             listOf("web_search" to "Search the web", "arithmetic" to "Add\nnumbers"), emptyList(), emptyList())
-        assertTrue(text.indexOf("- arithmetic: Add numbers") < text.indexOf("- web_search: Search the web"))
+        assertTrue(text.startsWith("Tools available in this conversation: arithmetic, web_search."))
         assertTrue(text.contains("Enabled phone modules: none."))
         assertTrue(text.contains("Not available now: reading notifications; reading or sending email;"))
     }
@@ -16,7 +16,7 @@ class CapabilityManifestTest {
     @Test fun enabledModulesAreNamed() {
         val text = CapabilityManifest.build(emptyList(), listOf("Files & Photos"), emptyList())
         assertTrue(text.contains("Enabled phone modules: Files & Photos."))
-        assertFalse(text.contains("none."))
+        assertFalse(text.contains("modules: none."))
     }
 
     /** Owner's report 2026-11-28: Eagle said photos and screen control "are not available" although both modules

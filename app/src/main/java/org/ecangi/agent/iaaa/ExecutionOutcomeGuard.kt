@@ -154,9 +154,8 @@ internal object ExecutionOutcomeGuard {
         // Explicit planning did not request execution. A refused forged action is not a failed owner action.
         // No model prose is verified by an all-refused execution log. An omitted or empty claims
         // field does not prove that the prose is a plan rather than a false completion.
-        val scopedPlan = org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question) &&
-            claims.orEmpty().isEmpty() && records.isNotEmpty() &&
-            records.all { !it.transportSuccess && !it.success && it.output == "OUTSIDE_EVIDENCE_SCOPE" }
+        val scopedPlan = claims.orEmpty().isEmpty() && records.isNotEmpty() && records.all { !it.transportSuccess &&
+            !it.success && it.output == org.ecangi.agent.iaaa.mind.OwnerRequest.PLAN_ONLY_CODE }
         val report = if (scopedPlan) Report(planningFallback(records, all, lang), true)
         else report(records, all, claims, lang) ?: return answer
         val original = if (envelopeMode) {

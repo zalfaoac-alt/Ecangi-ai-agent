@@ -10,7 +10,8 @@ import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
-import org.ecangi.agent.iaaa.cite.EvidenceScope
+import org.ecangi.agent.iaaa.mind.NothingNew
+import org.ecangi.agent.iaaa.mind.OwnerRequest
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
@@ -32,9 +33,9 @@ class NativeToolOrchestrator(
     tools: List<NativeTool>,
     private val permissions: Map<String, ToolPermission>,
     private val authorization: ToolAuthorization = DenyAllAuthorizations(),
-    private val maxRounds: Int = 12,
-    private val maxCallsPerRound: Int = 8,
-    private val maxTotalToolCalls: Int = 48,
+    private val maxRounds: Int = Int.MAX_VALUE,
+    private val maxCallsPerRound: Int = Int.MAX_VALUE,
+    private val maxTotalToolCalls: Int = Int.MAX_VALUE,
     private val moduleRegistry: ModuleRegistry? = null,
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
@@ -53,7 +54,7 @@ class NativeToolOrchestrator(
         ?: ToolPermission.FORBIDDEN
     init {
         require(registered.size == tools.size) { "Duplicate tool names" }
-        require(maxRounds in 1..24 && maxCallsPerRound in 1..16 && maxTotalToolCalls in 1..128)
+        require(maxRounds > 0 && maxCallsPerRound > 0 && maxTotalToolCalls > 0)
         require(registered.keys.all { it in permissions }) { "Missing explicit tool permission" }
     }
     suspend fun run(prompt: String, context: List<Pair<String, String>> = emptyList(),
@@ -65,7 +66,8 @@ class NativeToolOrchestrator(
         val cognitionPermit = activeModules()?.let { registry ->
             org.ecangi.agent.iaaa.modules.ModulePermit.take(registry, org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.ID)
         }
-        val result = kotlinx.coroutines.withContext(route +
+        val said = context.filter { it.first == "user" }.map { it.second } + ActionPolicy.userQuestion(prompt)
+        val result = kotlinx.coroutines.withContext(route + OwnerRequest(said) +
             org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() +
             org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
                 coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text,
@@ -82,18 +84,12 @@ class NativeToolOrchestrator(
         require(requireTool == null || (requireTool in activeTools() &&
             permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
-        val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
-        val planningOnly = EvidenceScope.planningOnly(question)
-        val suppliedOnly = scope == EvidenceScope.SUPPLIED && EvidenceScope.explicitSuppliedOnly(question)
+        val request = checkNotNull(coroutineContext[OwnerRequest])
         val memoryPermit = coroutineContext[MemorySwitch.Permit]
         val permits: (String) -> Boolean = { name ->
-            MemorySwitch.permits(memoryPermit, name) && scope.permits(name, suppliedOnly) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
-                ActionGate.decide(ActionGate.Request(name, question, "", attended = false, stopped = false)).allowed
-            else ExecutionPolicy.levelOf(name) == ExecutionPolicy.Level.READ)
+            MemorySwitch.permits(memoryPermit, name) && request.refusal(name) == null
         }
         val messages = JSONArray(systemMessages.toString())
-        if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
-            .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         org.ecangi.agent.cleanv2.ChatFiles.reminded(context).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", content))
@@ -106,6 +102,7 @@ class NativeToolOrchestrator(
         val policy = RunPolicy(prompt)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
+        val circles = NothingNew()
         var totalToolCalls = 0
         var tapOutcomeUnknown = false
         var requiredSucceeded = false
@@ -195,7 +192,7 @@ class NativeToolOrchestrator(
                 return AgentAnswer(checked.raw, observations.toList(),
                     round + checked.retries)
             }
-            if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
+            if (reply.toolCalls.size > maxCallsPerRound || reply.toolCalls.size > maxTotalToolCalls - totalToolCalls)
                 return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget",
                     prompt, requireTool == null || requiredSucceeded)
             // A malformed batch is one invalid provider receipt, not permission to execute its first valid member.
@@ -221,7 +218,7 @@ class NativeToolOrchestrator(
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
                     !permits(call.name) -> ToolExecutionRecord(call.id, call.name, false,
-                        if (MemorySwitch.permits(memoryPermit, call.name)) "OUTSIDE_EVIDENCE_SCOPE" else MemorySwitch.REVOKED)
+                        if (MemorySwitch.permits(memoryPermit, call.name)) request.refusal(call.name).orEmpty() else MemorySwitch.REVOKED)
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false,
                             "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
@@ -240,6 +237,7 @@ class NativeToolOrchestrator(
                 observations.add(record); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
+                circles.saw(call, record, permissionFor(call.name) == ToolPermission.READ_ONLY)
                 val gmailEnding = org.ecangi.agent.iaaa.composio.GmailEnding(
                     observations, provider, question, round, envelopeMode)
                 GmailIntentExecution.finishInsight(proposal, record, gmailEnding, deviceTime.zone)?.let { return it }
@@ -247,14 +245,13 @@ class NativeToolOrchestrator(
                 GmailIntentExecution.finishAfter(proposal, record, gmailEnding)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
-                val mayEnterResearch = envelopeMode && scope != EvidenceScope.SUPPLIED && !planningOnly
-                if (requireTool == null && mayEnterResearch)
+                if (requireTool == null && envelopeMode && request.mayStudy())
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
-                        maxTotalToolCalls - totalToolCalls,
+                        minOf(maxTotalToolCalls - totalToolCalls, DEEP_RESEARCH_CALLS),
                         org.ecangi.agent.iaaa.cognitive.Lessons.inSystem(
                             if (coroutineContext[MemoryReplayFence]?.initialAllowed() == false) JSONArray() else systemMessages),
-                        researchHandoff.takeIf { observations.size == 1 }) { request ->
+                        researchHandoff.takeIf { observations.count { it.name != OwnerRequest.NAME } == 1 }) { request ->
                         executeOne(request, policy).also {
                             if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output,
                                 boundAuditId)
@@ -266,6 +263,8 @@ class NativeToolOrchestrator(
                     .put("content", JSONObject().put("success", record.success)
                         .put("output", ReturnedToolResult.modelOutput(record)).toString()))
             }
+            if (circles.roundEnded()) return finishAtLimit(messages, observations, round, NothingNew.REASON, prompt,
+                requireTool == null || requiredSucceeded)
         }
         return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt,
             requireTool == null || requiredSucceeded)
@@ -294,5 +293,5 @@ class NativeToolOrchestrator(
         if (name == org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.DISCOVER)
             coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn]?.discoveryDedupSuffix().orEmpty()
         else ""
-
+    private companion object { const val DEEP_RESEARCH_CALLS = 48 }   // the research engine's own plan, until phase 5
 }

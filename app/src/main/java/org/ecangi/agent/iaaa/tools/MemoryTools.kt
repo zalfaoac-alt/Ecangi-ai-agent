@@ -16,7 +16,8 @@ import org.json.JSONObject
 class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
     override val definition = ToolDefinition(
         name = "remember",
-        description = "Save a fact to the agent's persistent memory.",
+        description = "Save a fact to the agent's persistent memory: a short key and the exact fact, with about naming the " +
+            "people, projects or places it concerns. Nothing is kept unless this tool reports it.",
         parameters = JSONObject().apply {
             put("type", "object")
             put("properties", JSONObject().apply {
@@ -68,7 +69,8 @@ class RecallNativeTool(
     override val definition = ToolDefinition(
         name = "recall",
         description = "Retrieve saved notes by key (all notes if key and query are empty). With query, search ALL of the " +
-            "owner's memory at once: notes, facts, projects, conversation summaries, past conversations and sources read.",
+            "owner's memory at once: notes, facts, projects, conversation summaries, past conversations and sources read. What is marked unconfirmed or model " +
+            "inference is not his own word; do not state it as his.",
         parameters = JSONObject().apply {
             put("type", "object")
             put("properties", JSONObject().apply {

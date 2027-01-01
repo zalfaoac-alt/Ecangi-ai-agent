@@ -2,7 +2,6 @@ package org.ecangi.agent.iaaa.governance
 
 import org.ecangi.agent.iaaa.IAAAPrompts
 import org.ecangi.agent.iaaa.cite.ChatPrompts
-import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.SearchCredentials
@@ -82,7 +81,7 @@ object OutboundPolicy {
     private fun publicRules(position: Int, content: String): Boolean = when {
         content.contains(DeepMemory.MARKER) || content.startsWith(LESSONS_HEAD) -> false
         position == 0 -> true
-        else -> content.startsWith("Current device time: ") || content == EvidenceScope.SUPPLIED_INSTRUCTION
+        else -> content.startsWith("Current device time: ")
     }
 
     /**

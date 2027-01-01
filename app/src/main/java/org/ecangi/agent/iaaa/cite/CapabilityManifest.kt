@@ -15,10 +15,9 @@ object CapabilityManifest {
 
     fun build(tools: List<Pair<String, String>>, enabledModules: List<String>,
               offModules: List<String> = switchedOff(), mind: String? = null): String {
-        val lines = mutableListOf("Tools available in this conversation:")
-        tools.sortedBy { it.first }.forEach { (name, description) ->
-            lines += "- $name: ${description.replace('\n', ' ').take(160)}"
-        }
+        // Each tool's own description travels with its definition; the names are enough here.
+        val lines = mutableListOf("Tools available in this conversation: " +
+            tools.map { it.first }.sorted().joinToString(", ").ifEmpty { "none" } + ".")
         lines += if (enabledModules.isEmpty()) "Enabled phone modules: none."
         else "Enabled phone modules: " + enabledModules.sorted().joinToString(", ") + "."
         if (offModules.isNotEmpty()) lines += "Phone modules that exist but are switched off: " +

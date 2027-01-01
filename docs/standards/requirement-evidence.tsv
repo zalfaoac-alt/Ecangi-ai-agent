@@ -10,7 +10,7 @@ COM-07	No unnecessary question repetition		NOT VERIFIED: behaviour
 COM-08	No unnecessary information repetition		NOT VERIFIED: behaviour
 COM-09	Context-appropriate response length	TurnBriefTest	NOT VERIFIED: behaviour
 COM-10	No unnecessary introductions		NOT VERIFIED: behaviour
-COM-11	Appropriate professional terminology	ChatPromptsTest.termsContradictionsOriginAndAuthorsRightsHaveTheirOwnRules	NOT VERIFIED: behaviour
+COM-11	Appropriate professional terminology	ChatPromptsTest.hisStandingWishesAreKept	NOT VERIFIED: behaviour
 COM-12	Explanation of complex terminology		NOT VERIFIED: behaviour
 COM-13	Objectivity		NOT VERIFIED: behaviour
 COM-14	No sycophancy at the expense of accuracy		NOT VERIFIED: behaviour
@@ -55,7 +55,7 @@ LNG-07	Correct email-address rendering	AnswerLanguageAcceptanceTest.numbersAndAd
 LNG-08	Correct URL rendering	AnswerLanguageAcceptanceTest.numbersAndAddressesKeepTheirOrderInsideArabic RichExtrasMoreTest.plainAddressesBecomeTappableWithoutTheirTrailingPunctuation	
 LNG-09	French language support	UiWordsTest.eachScreenTextComesInTheChosenLanguageOnly UiWordsTest.everyDictionaryCallInTheAppHasItsRow UiWordsTest.noScreenTextIsLeftOutsideTheDictionary	
 LNG-10	Paragraph-level language direction	AnswerLanguageAcceptanceTest.eachParagraphFollowsItsOwnLanguage	
-LNG-11	Preservation of original names and terminology	ChatPromptsTest.termsContradictionsOriginAndAuthorsRightsHaveTheirOwnRules	EVIDENCE THIN: the rule is given to the model; that a live model keeps it is NOT VERIFIED.
+LNG-11	Preservation of original names and terminology	ChatPromptsTest.hisStandingWishesAreKept	EVIDENCE THIN: the rule is given to the model; that a live model keeps it is NOT VERIFIED.
 LNG-12	Meaning-preserving translation	TranslationRequestTest AnswerLanguageTest.anEnglishTranslationOfAnArabicTextIsNotSentBackToArabic	That a live model keeps the meaning is NOT VERIFIED.
 LNG-13	Prevention of unintended language mixing	AnswerLanguageTest UiWordsTest.eachScreenTextComesInTheChosenLanguageOnly	
 LNG-14	Correct Arabic table rendering	AnswerLanguageAcceptanceTest.anArabicTableStartsAtTheRightAndAnEnglishOneAtTheLeft	
@@ -175,7 +175,7 @@ VIS-17	Units and data sources	ChartSpecTest.severalRowsOfNumbersShareOneScaleAnd
 VIS-18	Non-misleading visualizations	ChartSpecTest.fractionsPlaceZeroInsideTheRange ChartSpecTest.aPieShowsPartsOfOneWholeAndRefusesWhatIsNotOne ChartSpecTest.anythingBrokenIsNotAChartSoItStaysCode	
 VIS-19	Accessible textual alternatives	ChartViewTest.aChartInWordsLosesNoNumberUnitOrSource DiagramViewTest.aScreenReaderHearsEveryArrowAndASingleBoxIsNamed	
 VIS-20	Responsive mobile presentation	VisualBlocksAcceptanceTest.aLongChartMovesSideways AnswerTextAcceptanceTest.nothingLeavesTheScreen	
-SRC-01	Determine when external research is necessary	EvidenceScopeTest	
+SRC-01	Determine when external research is necessary	OwnerRequestTest	
 SRC-02	Authorized-source research	OutboundRoutesTest OutboundPolicyTest	
 SRC-03	Primary-source prioritization	SourceTierTest ChatPromptsTest	NOT VERIFIED: what a live model picks
 SRC-04	Information freshness verification	ClaimEvidenceTest PageMetaTest	PARTLY. The date is the page's own claim

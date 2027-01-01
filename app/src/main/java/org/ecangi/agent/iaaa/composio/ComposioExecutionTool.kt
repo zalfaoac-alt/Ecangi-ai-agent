@@ -35,7 +35,9 @@ internal class ComposioExecutionTool(
     private fun notReadOnlyGmail(review: ComposioClient.Reviewed): Boolean = review.toolkit != "gmail" ||
         review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
-        "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
+        "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval. " +
+                "Report what the result says and never repeat a call whose outcome is unknown. Delete mail only when he himself asks: " +
+                "first show him the messages and their number, prefer Trash, and say when it cannot be undone.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
     override suspend fun execute(arguments: JSONObject): String {
         val ctx = coroutineContext
