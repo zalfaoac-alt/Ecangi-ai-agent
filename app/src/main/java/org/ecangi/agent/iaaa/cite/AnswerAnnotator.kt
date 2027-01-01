@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
-/** Places a status flag right after every UNVERIFIED or DERIVED statement, ready for MarkdownLite. */
+/** Places a status flag right after every UNVERIFIED, DERIVED or INFERRED statement, ready for MarkdownLite. */
 object AnswerAnnotator {
     /**
      * C5 (AUD-05): the answer as plain text, with a written label after each research sentence that is not established,
@@ -43,6 +43,7 @@ object AnswerAnnotator {
             val flag = when (seg.status) {
                 CitedAnswerVerifier.Status.UNVERIFIED -> MarkdownLite.FLAG_UNVERIFIED
                 CitedAnswerVerifier.Status.DERIVED -> MarkdownLite.FLAG_DERIVED
+                CitedAnswerVerifier.Status.INFERRED -> MarkdownLite.FLAG_INFERRED
                 else -> null
             }
             val at = text.indexOf(seg.text, cursor)

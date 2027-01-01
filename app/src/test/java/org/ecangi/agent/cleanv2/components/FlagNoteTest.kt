@@ -17,10 +17,10 @@ class FlagNoteTest {
     }
 
     @Test fun flagTextHasTheFourForms() {
-        assertEquals("⚠ N", FlagNote.text(false, "N", "D", false))
-        assertEquals("⚠", FlagNote.text(false, "N", "D", true))
-        assertEquals("↑ D", FlagNote.text(true, "N", "D", false))
-        assertEquals("↑", FlagNote.text(true, "N", "D", true))
+        assertEquals("⚠ N", FlagNote.text(MarkdownLite.Flag(false), "N", "D", false))
+        assertEquals("⚠", FlagNote.text(MarkdownLite.Flag(false), "N", "D", true))
+        assertEquals("↑ D", FlagNote.text(MarkdownLite.Flag(true), "N", "D", false))
+        assertEquals("↑", FlagNote.text(MarkdownLite.Flag(true), "N", "D", true))
     }
 
     @Test fun theNoteIsOneLinePerKindAndEmptyWithoutFlags() {

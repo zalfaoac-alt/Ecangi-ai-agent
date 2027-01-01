@@ -11,6 +11,7 @@ object CitedExport {
             val tag = when (s.status) {
                 CitedAnswerVerifier.Status.SUPPORTED -> "[supported]"
                 CitedAnswerVerifier.Status.DERIVED -> "[from cited sources above]"
+                CitedAnswerVerifier.Status.INFERRED -> "[the answer's own conclusion]"
                 CitedAnswerVerifier.Status.UNVERIFIED -> "[not verified: ${s.reason}]"
                 CitedAnswerVerifier.Status.PLAIN -> ""
             }

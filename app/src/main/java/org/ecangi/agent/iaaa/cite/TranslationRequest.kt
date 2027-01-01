@@ -53,6 +53,6 @@ object TranslationRequest {
         if (!wrong) return null
         val name = mapOf("en" to "English", "fr" to "French", "ar" to "Arabic")[target]
         return "Your answer repeats the original text instead of translating it. Translate the whole text into $name now: " +
-            "one short introduction in the owner's language, then the complete translation entirely in $name. Answer with the same JSON envelope."
+            "one short introduction in the owner's language, then the complete translation entirely in $name. " + ChatPrompts.SAME_FORM
     }
 }

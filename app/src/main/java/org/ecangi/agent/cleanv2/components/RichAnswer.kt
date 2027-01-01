@@ -71,8 +71,8 @@ internal fun layoutInlines(
                 is MarkdownLite.Flag -> {
                     if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
                     val s = sb.length
-                    sb.append(FlagNote.text(node.derived, unverifiedLabel, derivedLabel, glyphOnly))
-                    runs += InlineRun(s, sb.length, if (node.derived) RunKind.DERIVED else RunKind.UNVERIFIED)
+                    sb.append(FlagNote.text(node, unverifiedLabel, derivedLabel, glyphOnly))
+                    runs += InlineRun(s, sb.length, if (node.derived || node.inferred) RunKind.DERIVED else RunKind.UNVERIFIED)
                 }
             }
         }

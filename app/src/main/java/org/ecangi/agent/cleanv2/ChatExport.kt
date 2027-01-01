@@ -43,7 +43,8 @@ internal object ChatExport {
         val unsupported = tr("غير موثّق")
         val derived = tr("حساب")
         val text = marked.replace(MarkdownLite.FLAG_UNVERIFIED.toString(), " [$unsupported]")
-            .replace(MarkdownLite.FLAG_DERIVED.toString(), " [$derived]").trim()
+            .replace(MarkdownLite.FLAG_DERIVED.toString(), " [$derived]")
+            .replace(MarkdownLite.FLAG_INFERRED.toString(), " [" + tr("استنتاج") + "]").trim()
         val saved = message.verification?.let(org.ecangi.agent.iaaa.cite.VerificationCodec::decode)
         val missingMarks = (saved?.unverifiedCount ?: 0) > 0 && !marked.contains(MarkdownLite.FLAG_UNVERIFIED) ||
             message.verification != null && saved == null

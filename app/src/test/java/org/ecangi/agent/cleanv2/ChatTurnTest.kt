@@ -239,7 +239,7 @@ class ChatTurnTest {
         val raw = """{"mode":"chat","answer":"The minimum wage varies by country.","citations":[]}"""
         val revision = ChatTurn.review(raw, listOf(readRecord))
         assertNotNull(revision)
-        assertTrue(revision!!.contains("verbatim quotes"))
+        assertTrue(revision!!.contains("which statements are your own conclusion"))
         assertNull(ChatTurn.review(raw, emptyList()))
     }
 
@@ -251,10 +251,10 @@ class ChatTurnTest {
     @Test fun revisionNamesThePagesRead() {
         val records = listOf(
             org.ecangi.agent.iaaa.ToolExecutionRecord("1", "read_web_page", true,
-                """{"url":"https://www.insee.fr/x","success":true,"sourceId":"abc-1","text":"t"}"""),
+                """{"url":"https://www.insee.fr/x","success":true,"sourceId":"11111111-1111-4111-8111-111111111111","text":"t"}"""),
             org.ecangi.agent.iaaa.ToolExecutionRecord("2", "web_search", true, """{"results":[]}"""))
         val text = ChatTurn.pagesRead(records)
-        assertTrue(text.contains("sourceId abc-1: https://www.insee.fr/x"))
+        assertTrue(text.contains("[1] (sourceId 11111111-1111-4111-8111-111111111111): https://www.insee.fr/x"))
         assertEquals("", ChatTurn.pagesRead(emptyList()))
     }
 

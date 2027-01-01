@@ -7,7 +7,12 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
+import org.ecangi.agent.iaaa.cite.ChatPrompts.SAME_FORM
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.mind.CompletionJudge
+import org.ecangi.agent.iaaa.mind.OwnerRequest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 
 /** Evidence review and revision policy; the turn retains ownership of dispatch and memory permits. */
@@ -39,16 +44,27 @@ internal object ChatResearchReview {
         val pages = records.filter { it.name == "read_web_page" && it.success }.mapNotNull {
             runCatching { JSONObject(it.output) }.getOrNull()?.takeIf { o -> o.optBoolean("success", true) }
                 ?.let { o -> o.optString("sourceId") to o.optString("url") }
-        }.filter { it.first.isNotBlank() }.distinct().take(8)
+        }.filter { it.first.isNotBlank() }.distinct()
         if (pages.isEmpty()) return ""
-        return "\nPages read in this request (cite them with these sourceIds):\n" +
-            pages.joinToString("\n") { "- sourceId ${it.first}: ${it.second}" }
+        val order = org.ecangi.agent.iaaa.cite.FreeAnswer.pages(records)
+        return "\nPages read in this reply, with the number to cite each by:\n" +
+            pages.joinToString("\n") { "- [${order.indexOf(it.first) + 1}] (sourceId ${it.first}): ${it.second}" }
     }
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
-    fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
-        org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
+    fun reviewerFor(provider: LLMProvider, question: String,
+                    judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
+        val said = (AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer ?: text
+        // Both readings are independent of each other, so he waits for the longer one only.
+        val work = coroutineScope {
+            val finished = async { if (!CompletionJudge.needed(said, records)) null else
+                CompletionJudge.judge(provider, coroutineContext[OwnerRequest]?.said ?: listOf(question), said, records) }
+            org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
+            finished.await()
+        }
+        judged(work)
         // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
-        review(text, records)
+        val evidence = review(text, records)
+        CompletionJudge.request(work)?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
@@ -58,9 +74,9 @@ internal object ChatResearchReview {
         if (researchUsed && parsed != null && parsed.envelope.citations.isEmpty()) {
             if (sources.values.none { it.isNotBlank() }) {
                 return "No readable source text was obtained. Do not invent citations or treat search snippets as evidence. " +
-                    "State what could not be verified and keep supported tool results separate. Answer with the same JSON envelope."
+                    "State what could not be verified and keep supported tool results separate. " + SAME_FORM
             }
-            return "Research tools were used. Revise the answer in research mode with inline citations and verbatim quotes from pages read. Do not invent evidence; state what could not be verified. Answer with the same JSON envelope." +
+            return "You read pages but the answer names none. Put the number of its page after each sentence that comes from one, and say which statements are your own conclusion. Do not invent evidence; state what could not be verified. " + SAME_FORM +
                 pagesRead(records)
         }
         val outcome = assemble(text, records, sources)

@@ -35,6 +35,9 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
     private val orders: MutableMap<String, String> = ConcurrentHashMap()
     @Volatile private var outside = false
 
+    /** What he wrote, oldest first; the last one is this request. */
+    val said: List<String> get() = words
+
     /** His limits, each with the words he said it in. */
     val limits: Map<Limit, String> get() = kept.toMap()
 

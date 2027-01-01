@@ -66,6 +66,6 @@ internal object CopiedText {
         append("A page's text belongs to its author. Say it in your own words with the same facts and citations, and keep at " +
             "most one or two short quotations, in quotation marks. Leave a passage as it is only when its text is free to " +
             "repeat (a law, an official decision, a very old work) or is the owner's own, and he asked for the text itself. " +
-            "Answer with the same JSON envelope.")
+            "" + ChatPrompts.SAME_FORM)
     }
 }

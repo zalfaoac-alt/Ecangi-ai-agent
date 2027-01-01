@@ -45,7 +45,7 @@ internal object ReplyFollowUp {
                 }
         }
         val derived = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.DERIVED }
-        val unchecked = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.PLAIN }
+        val unchecked = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.PLAIN || it.status == CitedAnswerVerifier.Status.INFERRED }
         val unverified = report?.segments.orEmpty().size?.minus(supported + derived + unchecked) ?: 0
         val noEvidence = report?.mode != CitedAnswerVerifier.Mode.RESEARCH || supported == 0
         val text = when (language) {
@@ -83,12 +83,13 @@ internal object ReplyFollowUp {
                 report.validCitations[m]?.let { !it.sourceId.isNullOrBlank() && !it.quote.isNullOrBlank() } == true } }
         val derived = report.segments.count { it.status == CitedAnswerVerifier.Status.DERIVED }
         val unchecked = report.segments.count { it.status == CitedAnswerVerifier.Status.PLAIN }
-        val unverified = report.segments.size - supported - derived - unchecked
+        val own = report.segments.count { it.status == CitedAnswerVerifier.Status.INFERRED }
+        val unverified = report.segments.size - supported - derived - unchecked - own
         return if (report.mode != CitedAnswerVerifier.Mode.RESEARCH || supported == 0)
             "Eagle's checker on your previous answer: no saved quote evidence backs it; if he asks how reliable it was, say so " +
                 "plainly (there is no saved evidence and it was not rechecked)."
         else "Eagle's checker on your previous answer: $supported segment(s) backed by saved quotes, $derived derived from " +
-            "the evidence or calculations, $unverified unverified, $unchecked not classified. If he asks how reliable it was, " +
+            "the evidence or calculations, $own your own conclusion, $unverified unverified, $unchecked not classified. If he asks how reliable it was, " +
             "report this; it describes the saved evidence, not the truth of the whole answer."
     }
 

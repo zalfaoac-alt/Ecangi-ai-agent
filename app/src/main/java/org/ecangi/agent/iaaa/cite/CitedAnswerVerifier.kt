@@ -1,7 +1,5 @@
 package org.ecangi.agent.iaaa.cite
 
-import org.ecangi.agent.iaaa.SourceSupportChecker
-
 /**
  * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
  * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
@@ -14,7 +12,8 @@ import org.ecangi.agent.iaaa.SourceSupportChecker
  */
 object CitedAnswerVerifier {
     enum class Mode { CHAT, RESEARCH }
-    enum class Status { SUPPORTED, DERIVED, UNVERIFIED, PLAIN }
+    /** INFERRED: the answer's own conclusion, said as such; neither a fact with evidence nor an unverified one. */
+    enum class Status { SUPPORTED, DERIVED, INFERRED, UNVERIFIED, PLAIN }
 
     data class Citation(val n: Int, val sourceId: String?, val quote: String?)
     /** [basis] (C5.4) of a SUPPORTED sentence: "lexical" (its words are in its quotes) or "semantic_assessment" (the
@@ -39,8 +38,8 @@ object CitedAnswerVerifier {
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }
-        /** Statements that carry facts (everything except plain connective prose). */
-        val factualCount: Int get() = segments.count { it.status != Status.PLAIN }
+        /** Statements that carry facts: not connective prose, not its own conclusions. */
+        val factualCount: Int get() = segments.count { it.status != Status.PLAIN && it.status != Status.INFERRED }
         /** Prose without markers, line breaks kept; used for history, copy, read-aloud and chat display. */
         val plainText: String get() =
             if (answer.isBlank()) segments.joinToString(" ") { stripMarkers(it.text) }
@@ -108,6 +107,7 @@ object CitedAnswerVerifier {
         return when (val v = check.assessment(sentence, quotes)) {
             null -> Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
             SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
+            SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
             else -> Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
         }
     }
@@ -118,51 +118,9 @@ object CitedAnswerVerifier {
         return when (val v = check.assessment(sentence, evidence)) {
             null -> Segment(sentence, Status.UNVERIFIED, markers, "derivation_not_established")
             SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.DERIVED, markers, reason)
+            SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
             else -> Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
         }
-    }
-
-    private data class BoundCitations(
-        val valid: Map<Int, Citation>, val failures: Map<Int, String>,
-        val rejected: Map<Int, Citation>, val bound: Map<Int, List<Citation>>
-    )
-
-    private fun resolveCitation(c: Citation, quoteCheck: QuoteCheck): Pair<Citation?, String?> {
-        val id = c.sourceId?.trim().orEmpty()
-        val quote = c.quote?.trim().orEmpty()
-        val expanded = quoteCheck.expand(id, quote)
-        val reason = citationReason(c.n, id, quote, expanded, quoteCheck)
-        val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
-            else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
-        val source = if (reason == null) id else resolved
-        val q = source?.let { wholeQuote(quoteCheck, it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
-        return if (source != null && q != null) c.copy(sourceId = source, quote = if (q == quote) c.quote else q) to null
-        else null to if (source != null) "quote_incomplete" else reason
-    }
-
-    private fun bindCitations(citations: List<Citation>, quoteCheck: QuoteCheck): BoundCitations {
-        val valid = linkedMapOf<Int, Citation>()
-        val failures = linkedMapOf<Int, String>()
-        val rejected = linkedMapOf<Int, Citation>()
-        val bound = linkedMapOf<Int, List<Citation>>()
-        for ((n, group) in citations.groupBy { it.n }) {
-            val accepted = mutableListOf<Citation>()
-            var firstReason: String? = null
-            for (c in group) {
-                val (citation, reason) = resolveCitation(c, quoteCheck)
-                if (citation != null) accepted.add(citation) else if (firstReason == null) firstReason = reason
-            }
-            if (accepted.isNotEmpty()) {
-                // C5.1: one source per marker entry; quotes of another source are never attributed to the first one.
-                val first = accepted.first().sourceId
-                valid[n] = accepted.first().copy(quote = accepted.filter { it.sourceId == first }.joinToString(" … ") { it.quote.orEmpty() })
-                bound[n] = accepted.toList()
-            } else {
-                failures[n] = requireNotNull(firstReason)
-                rejected[n] = group.first()
-            }
-        }
-        return BoundCitations(valid, failures, rejected, bound)
     }
 
     fun verify(
@@ -178,14 +136,14 @@ object CitedAnswerVerifier {
     ): Result {
         val hasMarkers = MARKER.containsMatchIn(answer)
         val mode = if (toolsUsed || citations.isNotEmpty() || hasMarkers) Mode.RESEARCH else declaredMode
-        val binding = bindCitations(citations, quoteCheck)
+        val binding = CitationBinding.bind(citations, quoteCheck)
         val evidence = SentenceEvidence(binding, quoteCheck, currentYear, receipts, mode)
         val segments = SentenceSplitter.split(answer).map(evidence::segment)
         return Result(mode, segments, binding.valid, binding.failures, answer, binding.rejected, binding.bound)
     }
     private data class SentenceInput(val sentence: String, val markers: List<Int>, val numbers: Set<String>, val computed: Set<String>)
 
-    private class SentenceEvidence(private val binding: BoundCitations, private val quoteCheck: QuoteCheck,
+    private class SentenceEvidence(private val binding: CitationBinding.Bound, private val quoteCheck: QuoteCheck,
                                    private val currentYear: Int, private val receipts: List<ArithmeticReceipts.Receipt>,
                                    private val mode: Mode) {
         private val bound = binding.bound
@@ -215,13 +173,21 @@ object CitedAnswerVerifier {
             return when {
                 failed != null -> Segment(sentence, Status.UNVERIFIED, markers, binding.failures.getValue(failed))
                 unknown != null -> Segment(sentence, Status.UNVERIFIED, markers, "unknown_citation")
-                QuotePolarity.conflicts(sentence, quotes(markers)) ->
-                    Segment(sentence, Status.UNVERIFIED, markers, "quote_polarity_conflict")
-                QuoteFinancialMetric.conflicts(sentence, input.numbers, quotes(markers)) ->
-                    Segment(sentence, Status.UNVERIFIED, markers, "quote_financial_metric_conflict")
-                else -> ClaimEvidence.veto(sentence, quotes(markers), sourcesOf(markers).map { quoteCheck.pageText(it) },
-                    currentYear, sourcesOf(markers).flatMap { quoteCheck.declaredYears(it) })
-                    ?.let { Segment(sentence, Status.UNVERIFIED, markers, it) } ?: markedNumbers(input)
+                else -> doubted(input) ?: markedNumbers(input)
+            }
+        }
+
+        /** Null when nothing stands against the sentence, or when the assessment read both and settled the doubt. */
+        private fun doubted(input: SentenceInput): Segment? {
+            val (sentence, markers, numbers) = input
+            val sources = sourcesOf(markers)
+            val doubt = EvidenceDoubts.of(sentence, numbers, quotes(markers), sources.map { quoteCheck.pageText(it) },
+                currentYear, sources.flatMap { quoteCheck.declaredYears(it) }) ?: return null
+            val verdict = if (doubt.wording) quoteCheck.assessment(sentence, quotes(markers)) else null
+            return when (verdict) {
+                SemanticSupport.Verdict.SUPPORTED -> null
+                SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
+                else -> Segment(sentence, Status.UNVERIFIED, markers, verdict?.let(SemanticSupport::reasonFor) ?: doubt.reason)
             }
         }
 
@@ -236,6 +202,8 @@ object CitedAnswerVerifier {
                     dateOnPage(it, pages, days) } -> positive(sentence, quotes(markers), markers, quoteCheck)
                 numbers.all { inAnswer(it, input.computed, quoted) } ->
                     derived(sentence, (quotes(markers) + related(bound, sentence)).distinct(), markers, quoteCheck, "number_in_other_citation")
+                quoteCheck.assessment(sentence, quotes(markers)) == SemanticSupport.Verdict.INFERENCE ->
+                    Segment(sentence, Status.INFERRED, markers, null)
                 numbers.all { inAnswer(it, input.computed, quoted) || it in pages } ->
                     Segment(sentence, Status.UNVERIFIED, markers, "figure_outside_quote")
                 numbers.any { it in quoted || it in input.computed } ->
@@ -258,6 +226,7 @@ object CitedAnswerVerifier {
                 mode == Mode.RESEARCH && SemanticJudge.candidate(sentence) ->
                     when (quoteCheck.assessment(sentence, emptyList())) {
                         SemanticSupport.Verdict.ANALYSIS -> Segment(sentence, Status.PLAIN, markers, null)
+                        SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
                         SemanticSupport.Verdict.FACT -> Segment(sentence, Status.UNVERIFIED, markers, "uncited_fact")
                         else -> Segment(sentence, Status.UNVERIFIED, markers, "not_assessed")
                     }
@@ -274,6 +243,8 @@ object CitedAnswerVerifier {
                 numbers.all { it in input.computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
                     onUncitedPage(it, sentence) }
             return if (supported) derived(sentence, related(bound, sentence), markers, quoteCheck, "derived_from_cited")
+            else if (quoteCheck.assessment(sentence, emptyList()) == SemanticSupport.Verdict.INFERENCE)
+                Segment(sentence, Status.INFERRED, markers, null)
             else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
         }
     }
@@ -281,18 +252,3 @@ object CitedAnswerVerifier {
 
 private fun dateOnPage(number: String, pages: Set<String>, days: Set<String>) =
     number in pages && (NumberMatch.isYearToken(number) || number in days)
-
-// SRC-R01: judged and shown with the whole sentence it was cut from, as the page has it.
-private fun wholeQuote(quoteCheck: CitedAnswerVerifier.QuoteCheck, source: String, q: String): String? {
-    val page = quoteCheck.pageText(source)
-    if (page.isEmpty()) return q // legacy quote-check providers expose only the quote
-    return SourceSupportChecker().sentenceContext(page, q)?.takeIf { it.complete }?.text
-}
-
-private fun citationReason(number: Int, id: String, quote: String, expanded: String, check: CitedAnswerVerifier.QuoteCheck): String? =
-    when {
-        number !in 1..99 -> "bad_citation_number"
-        quote.isEmpty() -> "missing_quote"
-        id.isEmpty() -> "missing_source_id"
-        else -> check.reasonOrNull(id, expanded)
-    }

@@ -3,14 +3,17 @@ package org.ecangi.agent.iaaa
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.cite.FreeAnswer
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Chat replies must be the {mode,answer,citations} envelope: at most one corrective call, never more. */
+/** Free text becomes the app's own form; only a broken form is asked for again, at most once. */
 object EnvelopeReplyGuard {
     data class Kept(val text: String, val extraRounds: Int)
 
-    suspend fun ensure(provider: LLMProvider, messages: JSONArray, text: String, failClosed: Boolean = false): Kept {
+    suspend fun ensure(provider: LLMProvider, messages: JSONArray, text: String, failClosed: Boolean = false,
+                       records: List<ToolExecutionRecord> = emptyList()): Kept {
+        if (text.isNotBlank() && !FreeAnswer.isForm(text)) return Kept(FreeAnswer.form(text, records), 0)
         val parsed = AnswerEnvelopeParser.parse(text)
         if (parsed is AnswerEnvelopeParser.Parsed.Ok) return Kept(text, 0)
         if (!ModelGate.open()) return Kept(text, 0)   // no call is left: shown as it came
@@ -29,15 +32,16 @@ object EnvelopeReplyGuard {
         val revised = when {
             revision.finishReason == "length" -> AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
             revision.toolCalls.isNotEmpty() -> text
-            else -> revision.content?.trim().orEmpty().ifEmpty { text }
+            else -> revision.content?.trim().orEmpty().ifEmpty { text }.let { FreeAnswer.form(it, records) }
         }
         return Kept(revised, 1)
     }
 
     /** Shared finalization: repair the envelope, then allow one language correction and repair. */
-    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, text: String, failClosed: Boolean = false): Kept {
+    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, text: String, failClosed: Boolean = false,
+                         records: List<ToolExecutionRecord> = emptyList()): Kept {
         if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER) return Kept(text, 0)
-        val kept = ensure(provider, messages, text, failClosed)
+        val kept = ensure(provider, messages, text, failClosed, records)
         val parsed = AnswerEnvelopeParser.parse(kept.text) as? AnswerEnvelopeParser.Parsed.Ok
             ?: return kept
         val declared = runCatching { JSONObject(kept.text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).optString("language") }
@@ -52,7 +56,7 @@ object EnvelopeReplyGuard {
             catch (e: Exception) { if (failClosed) throw e else null }
         if (reply == null || reply.finishReason == "length" || reply.toolCalls.isNotEmpty())
             return Kept(kept.text, kept.extraRounds + 1)
-        val repaired = ensure(provider, corrected, reply.content?.trim().orEmpty(), failClosed)
+        val repaired = ensure(provider, corrected, reply.content?.trim().orEmpty(), failClosed, records)
         val candidate = AnswerEnvelopeParser.parse(repaired.text) as? AnswerEnvelopeParser.Parsed.Ok
         val accepted = candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
             candidate.envelope.citations == parsed.envelope.citations &&

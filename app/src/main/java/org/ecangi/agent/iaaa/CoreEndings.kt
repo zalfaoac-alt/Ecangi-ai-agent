@@ -31,7 +31,7 @@ internal object CoreEndings {
     suspend fun language(provider: LLMProvider, messages: JSONArray, prompt: String, text: String,
                          observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
-            failClosed = true) }
+            failClosed = true, records = observations) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (ProviderFailure.ends(e)) throw e
@@ -56,7 +56,7 @@ internal object CoreEndings {
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && text.isNotEmpty()) {
             val kept = try {
-                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt), text, failClosed = true)
+                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt), text, failClosed = true, records = observations)
                 AgentAnswer(repaired.text, observations.toList(), rounds + 1 + repaired.extraRounds)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {

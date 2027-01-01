@@ -31,7 +31,7 @@ class DeepAnalysisTest {
         assertTrue(message.contains("- The growth claim ignores the 2020 base effect."))
         assertTrue(message.contains("- No counter-evidence."))
         assertFalse(message.contains("Thanks"))
-        assertTrue(message.endsWith("Answer with the same JSON envelope."))
+        assertTrue(message.endsWith(ChatPrompts.SAME_FORM))
         assertEquals(0, provider.tools)
     }
 

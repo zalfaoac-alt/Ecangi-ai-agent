@@ -21,7 +21,7 @@ import java.util.Locale
  * unknown is never shown as supported. Verdicts are kept per turn scope (the turn's own tool records) in memory only.
  */
 object SemanticSupport {
-    enum class Verdict { SUPPORTED, PARTIAL, CONTRADICTED, UNRELATED, UNCERTAIN, OUTDATED, FACT, ANALYSIS }
+    enum class Verdict { SUPPORTED, PARTIAL, CONTRADICTED, UNRELATED, UNCERTAIN, OUTDATED, FACT, ANALYSIS, INFERENCE }
 
     /** Reason codes produced from verdicts (also used by RevisionRound). */
     fun reasonFor(v: Verdict): String? = when (v) {
@@ -32,7 +32,7 @@ object SemanticSupport {
         Verdict.UNCERTAIN -> "uncertain_in_source"
         Verdict.OUTDATED -> "possibly_outdated"
         Verdict.FACT -> "uncited_fact"
-        Verdict.ANALYSIS -> null
+        Verdict.ANALYSIS, Verdict.INFERENCE -> null
     }
 
     /** Content words, for statistics such as conflict detection in research reports (never for support). */

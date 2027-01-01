@@ -798,7 +798,7 @@ class IAAACoreTest {
     @Test fun invalidFinalEnvelopeFallsBack() = runBlocking {
         val provider = ScriptedProvider(listOf(
             ModelTurn(null, listOf(NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}"""))),
-            ModelTurn("not an envelope")))
+            ModelTurn("{\"mode\":\"chat\",\"answer\":\"cut")))
         val result = core(provider, maxRounds = 1).run("Research", envelopeMode = true)
         assertTrue(result.text.contains("Partial research only"))
         assertEquals(listOf("auto", "none", "none"), provider.choices)
@@ -832,36 +832,35 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
-    @Test fun toolLimitPlainTextIsRepaired() = runBlocking {
-        val valid = """{"mode":"research","answer":"Evidence is incomplete.","citations":[]}"""
+    private fun answerOf(text: String) = JSONObject(text).getString("answer")
+
+    @Test fun plainTextAtTheEndOfTheWorkIsTheAnswer() = runBlocking {
         val provider = ScriptedProvider(listOf(
             ModelTurn(null, listOf(NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}"""))),
-            ModelTurn("Evidence is incomplete."), ModelTurn(valid)))
+            ModelTurn("Evidence is incomplete.")))
         val result = core(provider, maxRounds = 1).run("Research", envelopeMode = true)
-        assertEquals(valid, result.text)
-        assertEquals(listOf("auto", "none", "none"), provider.choices)
-        assertEquals(3, result.modelRounds)
+        assertEquals("Evidence is incomplete.", answerOf(result.text))
+        assertEquals(listOf("auto", "none"), provider.choices)
+        assertEquals(2, result.modelRounds)
         assertEquals(1, result.toolResults.size)
     }
 
-    @Test fun researchCorrectionPlainTextIsRepaired() = runBlocking {
+    @Test fun researchCorrectionPlainTextIsTheAnswer() = runBlocking {
         val chat = """{"mode":"research","answer":"Unknown.","citations":[]}"""
-        val valid = """{"mode":"research","answer":"Evidence is incomplete.","citations":[]}"""
-        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn("Evidence is incomplete."), ModelTurn(valid)))
+        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn("Evidence is incomplete.")))
         val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
-        assertEquals(valid, result.text)
-        assertEquals(listOf("auto", "auto", "none"), provider.choices)
-        assertEquals(3, result.modelRounds)
+        assertEquals("Evidence is incomplete.", answerOf(result.text))
+        assertEquals(listOf("auto", "auto"), provider.choices)
+        assertEquals(2, result.modelRounds)
     }
 
-    @Test fun languageCorrectionPlainTextIsRepaired() = runBlocking {
+    @Test fun languageCorrectionMayBePlainText() = runBlocking {
         val wrong = """{"mode":"chat","answer":"مرحبا بك","citations":[]}"""
-        val valid = """{"mode":"chat","answer":"Hello.","citations":[]}"""
-        val provider = ScriptedProvider(listOf(ModelTurn(wrong), ModelTurn("Hello."), ModelTurn(valid)))
+        val provider = ScriptedProvider(listOf(ModelTurn(wrong), ModelTurn("Hello.")))
         val result = core(provider).run("Hello", envelopeMode = true)
-        assertEquals(valid, result.text)
-        assertEquals(listOf("auto", "none", "none"), provider.choices)
-        assertEquals(3, result.modelRounds)
+        assertEquals("Hello.", answerOf(result.text))
+        assertEquals(listOf("auto", "none"), provider.choices)
+        assertEquals(2, result.modelRounds)
     }
 
     @Test fun frenchE4FollowupIsTheModelsDecision() = runBlocking {
@@ -876,14 +875,13 @@ class IAAACoreTest {
         assertEquals(chat, result.text)
     }
 
-    @Test fun frenchE4PlainTextIsRepairedWithoutForcedResearch() = runBlocking {
-        val chat = """{"mode":"chat","answer":"La superficie est inconnue.","citations":[]}"""
-        val provider = ScriptedProvider(listOf(ModelTurn("La superficie est inconnue."), ModelTurn(chat)))
+    @Test fun frenchE4PlainTextIsTheAnswerWithoutForcedResearch() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("La superficie est inconnue.")))
         core(provider).run("Et celle de Chypre ?", context = listOf(
             "user" to "Quelle est la superficie du Liban ?",
             "assistant" to "La superficie du Liban est de 10 452 km²."),
             envelopeMode = true)
-        assertEquals(listOf("auto", "none"), provider.choices)
+        assertEquals(listOf("auto"), provider.choices)
     }
 
     /** A classified module tool really runs through the orchestrator and its gate (guards against identity bugs). */

@@ -161,7 +161,8 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
     fun start(): Long = nanoTime()
     fun elapsed(start: Long): Long = ((nanoTime() - start).coerceAtLeast(0)) / 1_000_000
 
-    fun wrap(delegate: LLMProvider): LLMProvider = object : LLMProvider {
+    fun wrap(delegate: LLMProvider): LLMProvider = object : org.ecangi.agent.iaaa.cite.WatchedProvider {
+        override val watched = delegate
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
             val started = start()
             var error: String? = null

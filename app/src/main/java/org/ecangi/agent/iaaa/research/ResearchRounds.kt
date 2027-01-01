@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.cite.ClaimEvidence
+import org.ecangi.agent.iaaa.cite.EvidenceDoubts
 import org.ecangi.agent.iaaa.cite.SemanticSupport
 import org.ecangi.agent.iaaa.progress.Steering
 import org.ecangi.agent.iaaa.progress.WorkWatch
@@ -120,8 +121,10 @@ internal class ResearchRounds(
         ResearchMeasurements.measured(l.measurement, page, quote)?.let { measurements += it }
         // A quote that exists is not a learning that is verified: a learning its own quote contradicts is dropped,
         // and one whose wording the quote does not contain is kept only as "the quote says…" (stated = false).
-        return if (ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), Year.now().value) != null) null
-        else l.copy(url = page.url, quote = quote, stated = SemanticSupport.literallyStated(l.text, listOf(quote)))
+        // A doubt about wording alone drops nothing: the quote then speaks for itself.
+        val veto = ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), Year.now().value)
+        return if (veto != null && !EvidenceDoubts.isWording(veto)) null
+        else l.copy(url = page.url, quote = quote, stated = veto == null && SemanticSupport.literallyStated(l.text, listOf(quote)))
     }
 
     /** Searches, then reads the first pages of each search; a page that cannot be read is replaced by the next one. */

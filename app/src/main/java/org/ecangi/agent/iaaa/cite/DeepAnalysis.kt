@@ -60,6 +60,6 @@ object DeepAnalysis {
         return "An independent reviewer found these weaknesses in your analysis. Address each one: research " +
             "further where needed, keep every verified citation, and label hypotheses as hypotheses:\n" +
             lines.joinToString("\n") + "\nNever mention this review, a reviewer or a critic in the answer. " +
-            "Answer with the same JSON envelope."
+            "" + ChatPrompts.SAME_FORM
     }
 }

@@ -8,6 +8,7 @@ package org.ecangi.agent.iaaa.cite
 object MarkdownLite {
     const val FLAG_UNVERIFIED = '\uE000'
     const val FLAG_DERIVED = '\uE001'
+    const val FLAG_INFERRED = '\uE002'
 
     sealed interface Inline
     data class Text(val text: String) : Inline
@@ -15,7 +16,7 @@ object MarkdownLite {
     data class Italic(val children: List<Inline>) : Inline
     data class Code(val text: String) : Inline
     data class Cite(val n: Int) : Inline
-    data class Flag(val derived: Boolean) : Inline
+    data class Flag(val derived: Boolean, val inferred: Boolean = false) : Inline
     data class Strike(val children: List<Inline>) : Inline
     data class Underline(val children: List<Inline>) : Inline
     data class Link(val label: String, val url: String) : Inline
@@ -148,7 +149,8 @@ object MarkdownLite {
                     if (node is Text) buf.append(node.text) else { flushText(); out += node }
                     i = special.second
                 }
-                c == FLAG_UNVERIFIED || c == FLAG_DERIVED -> { flushText(); out += Flag(c == FLAG_DERIVED); i++ }
+                c == FLAG_UNVERIFIED || c == FLAG_DERIVED || c == FLAG_INFERRED -> {
+                    flushText(); out += Flag(c == FLAG_DERIVED, c == FLAG_INFERRED); i++ }
                 c == '`' -> {
                     val end = text.indexOf('`', i + 1)
                     if (end > i + 1) { flushText(); out += Code(text.substring(i + 1, end)); i = end + 1 } else { buf.append(c); i++ }

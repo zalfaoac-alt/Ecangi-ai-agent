@@ -32,6 +32,9 @@ class BackupRoute(internal val name: String, private val full: Boolean, private 
     @Volatile var engaged = false
         private set
 
+    /** The service itself, only when he allowed it to see everything. Asking it here does not make it take over. */
+    internal fun whole(): LLMProvider? = provider.takeIf { full }
+
     /** When the main mind is his own model, any refusal of it (a removed model, for example) goes to DeepSeek. */
     fun takesAnyFailure(e: Throwable): Boolean = main == Main.OWNERS_MODEL && when (e) {
         is RequestTooLarge -> true

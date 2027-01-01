@@ -1769,3 +1769,5 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 لم أستطع حفظ هذه في المكتبة، وأجوبتها باقية في محادثاتها: %s	I could not save these in the library; their answers are still in their chats: %s	Je n'ai pas pu enregistrer ceci dans la bibliothèque ; les réponses restent dans leurs discussions : %s
 لا بحوث في المكتبة بعد، فلا شيء يُجرَّب الآن.	There are no researches in the library yet, so there is nothing to try now.	Il n'y a pas encore de recherches dans la bibliothèque : rien à essayer pour l'instant.
 النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.	The copy is incomplete: some of its files are not in this place. %s researches came back, and %s were already here.	La copie est incomplète : certains de ses fichiers ne sont pas à cet endroit. %s recherches sont revenues, et %s étaient déjà là.
+استنتاج	conclusion	conclusion
+استنتاج من Eagle، لا نصّ في مصدر	Eagle's own conclusion, not stated by a source	conclusion d'Eagle, non énoncée par une source

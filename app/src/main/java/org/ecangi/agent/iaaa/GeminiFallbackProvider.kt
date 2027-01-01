@@ -103,6 +103,11 @@ class GeminiFallbackProvider(
     }
     private val tries = FailedTries()
 
+    /** Another mind than the one answering now, when he allowed it to see everything; null when there is none. */
+    internal suspend fun independent(): LLMProvider? = backup?.takeIf { BackupRoute.allowed() }?.let {
+        if (it.engaged) configuredPrimary else it.whole()
+    }
+
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         val freeResult = tryFree(messages, tools, toolChoice) ?: paidFirst?.takeIf { BackupRoute.allowed() }?.let {
             follow -> follow.attempt(messages, tools, toolChoice)?.let { named(it, follow.selectedName) } }

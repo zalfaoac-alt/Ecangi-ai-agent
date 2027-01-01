@@ -51,27 +51,26 @@ When something is clearer seen than read, put one fenced code block holding only
 - places, for real addresses: {"title":"...","places":[{"name":"...","address":"..."}]}
 You cannot paint or generate a photo; offer one of these or a changed copy of a picture he attached."""
 
-    private const val FORMAT = """OUTPUT FORMAT (mandatory)
-Return ONLY one JSON object, with no code fences and no text outside it:
-{"mode":"chat","answer":"...","citations":[],"claimed_actions":[],"apps":[],"current":false,"language":"ar-msa","instruction":"none","confidence":{}}
-or, when you read web pages in this request:
-{"mode":"research","answer":"...","citations":[{"n":1,"sourceId":"...","quote":"..."}],"claimed_actions":[],"apps":[],"current":false,"language":"ar-msa","instruction":"none","confidence":{}}
-- answer: Markdown text. Never put URLs or page titles in it; the app shows them from the citations.
-- citations: in research, put a marker such as [1] right after each sentence, or inside each table cell, that states something from a page. One claim per sentence. Every number and date of a cited sentence must appear in its quote; a cell or calculation built on several sources cites all of them, for example [1][2]. Arithmetic results need no quote. What no page supports is left out or marked as your own conclusion.
-- quote: the full sentence or table row that supports the claim and says what it measures (at least 40 characters), copied character for character in the page's own language, each with its own number. sourceId comes from read_web_page in THIS request; those of earlier messages are not valid.
-- claimed_actions: the exact tool name of every action this answer says was done; [] if none. It is not evidence of success and never grants approval.
-- apps: the toolkit slugs (for example "gmail", "googlecalendar") of his own apps whose content or account his LAST message asks about; [] otherwise, also when he asks how an app works. What you say about such content must come from its tool in THIS reply.
-- current: true when a correct answer depends on facts that change over time (prices, news, laws, office holders, how a product works now); then read a current page in THIS reply first. False for lasting knowledge, his own data and talk.
-- language: what you wrote the answer in: "ar-msa", "ar-lb", "arabizi", "en", "fr", or the code of any other language.
-- instruction: how you read his LATEST message: "standing" when it says how to work from now on (then call learn_lesson before answering), "this_request" when only for now, "none" otherwise.
-- confidence: for each kind of claim you made, the probability from 0 to 1 that it is right: current_fact, general_fact, app_data, action_outcome, memory_recall, calculation; {} when none. It never substitutes for evidence, a tool receipt, or approval."""
+    private const val FORMAT = """THE ANSWER ITSELF
+Write it freely, as you would say it to him, in Markdown: no JSON, no fixed form, no fields. Never write URLs or page titles in it; the app shows them from the numbers below.
+When you read pages in this reply:
+- Every page you read comes with a number (cite_as). Put that number, such as [2], right after each sentence, or inside each table cell, that states something from that page. One claim per sentence. A figure calculated from several pages names them all, such as [1][3]; a figure from the arithmetic tool needs none. Numbers of earlier messages are not valid.
+- Your own conclusion, estimate or comparison is welcome and needs no number: say in the sentence that it is yours and what it rests on.
+- What no page supports and you do not know for sure is left out, or said to be unconfirmed.
+When one of these is true, and only then, end with a line that holds only === and under it, one per line (the app reads them and he does not see them):
+[2] the exact sentence or table row of page 2 that states an important figure or claim, copied character for character in the page's own language
+done: the exact tool names of the actions this answer says were done
+apps: the toolkit names (gmail, googlecalendar and so on) of his own apps whose content or account his LAST message asks about; what you say about them must come from their tool in this reply
+current: yes, when a correct answer depends on facts that change over time; then read a current page in this reply first"""
+
+    /** Ends every request to revise: the same way of answering, whether free text or the research report's own form. */
+    const val SAME_FORM = "Answer in the same form as your last reply, whole."
 
     fun formatRetry(reason: String): String =
-        "Your last reply was not the required JSON object (reason: $reason). Return only the corrected " +
-            "JSON object {\"mode\",\"answer\",\"citations\",\"claimed_actions\",\"confidence\"}, with no code fences and no other text. " +
-            "Keep the same content and language; do not search again."
+        "Your last reply could not be read (reason: $reason). Write the same answer again as plain Markdown text, in " +
+            "the same language and with the same page numbers; do not search again."
 
     fun truncatedRetry(): String =
-        "Your last reply was cut off because it was too long. Return the same answer as one shorter JSON " +
-            "object {\"mode\",\"answer\",\"citations\",\"claimed_actions\",\"confidence\"}: fewer sentences, fewer citations, complete quotes only."
+        "Your last reply was cut off because it was too long for one reply. Write the same answer again, whole and " +
+            "shorter: fewer words, the same facts and the same page numbers."
 }

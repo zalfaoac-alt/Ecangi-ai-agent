@@ -58,13 +58,13 @@ internal object TurnCorrections {
 
     const val CURRENT_WITHOUT_READING = "You marked this answer current (it depends on facts that change) but read no page " +
         "in this reply. Search and read a current, reliable page now (the product's own help pages first), then answer " +
-        "from it with citations. Never mention this instruction to the owner."
+        "from it and name it. Never mention this instruction to the owner."
 
     fun ranAnAppTool(r: ToolExecutionRecord): Boolean =
         (r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES) && r.success &&
         runCatching { JSONObject(r.output).opt("success") == true }.getOrDefault(false)
 
-    fun claimedNotCalled(tools: List<String>) = "Your reply lists ${tools.joinToString()} in claimed_actions, but you did not " +
+    fun claimedNotCalled(tools: List<String>) = "Your reply says ${tools.joinToString()} was done, but you did not " +
         "call it in this reply. If the owner's LAST message needs it, call it now and answer from its result; otherwise " +
         "answer without claiming it. Never mention this instruction to the owner."
 

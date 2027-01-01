@@ -69,6 +69,6 @@ internal object SourceDisagreement {
         found.forEach { appendLine("- \"${it.quote}\" / sourceId ${it.sourceId}: \"${it.sentence}\"") }
         append("If they are about the same thing, give both figures, each with its own citation, its date and which source is " +
             "the original one; never choose one silently. If they are about different things, keep your sentence as it is. " +
-            "Answer with the same JSON envelope.")
+            "" + ChatPrompts.SAME_FORM)
     }
 }

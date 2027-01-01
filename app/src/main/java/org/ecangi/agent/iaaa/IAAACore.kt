@@ -8,8 +8,7 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
-import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
-import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.cite.*
 import org.ecangi.agent.iaaa.mind.NothingNew
 import org.ecangi.agent.iaaa.mind.OwnerRequest
 import org.ecangi.agent.iaaa.screen.ScreenTap
@@ -107,7 +106,7 @@ class NativeToolOrchestrator(
         var tapOutcomeUnknown = false
         var requiredSucceeded = false
         val correctionsSent = mutableSetOf<String>()
-        var revisionSent = false
+        var reviewedAt = -1
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
             val definitions = GmailIntentExecution.definitions(activeTools().values
@@ -142,24 +141,25 @@ class NativeToolOrchestrator(
             }
             if (reply.toolCalls.isEmpty()) {
                 check(requireTool == null || requiredSucceeded) { "Required tool was not executed: $requireTool" }
-                val text = reply.content?.trim().orEmpty()
-                if (text.isEmpty()) return ProviderFailure.empty(prompt, round, observations)
+                val said = reply.content?.trim().orEmpty()
+                if (said.isEmpty()) return ProviderFailure.empty(prompt, round, observations)
+                val text = if (envelopeMode) EvidenceReader.settled(provider, said, observations) else said
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     // Owner protocol: no word list routes; each contradiction with the records is corrected once.
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
                         activeTools().keys.filter(permits).toSet(), correctionsSent) else null
                     if (correction != null) { TraceRuntime.correction()
-                        messages.put(JSONObject().put("role", "assistant").put("content", text))
+                        messages.put(JSONObject().put("role", "assistant").put("content", said))
                         messages.put(JSONObject().put("role", "user").put("content", correction))
                         continue
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
-                    if (!revisionSent && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
+                    if (observations.size > reviewedAt && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
                         val revision = reviewer?.invoke(text, observations.toList())
                         if (revision != null) {
-                            revisionSent = true
-                            beforeRevision = text
-                            messages.put(JSONObject().put("role", "assistant").put("content", text))
+                            reviewedAt = observations.size // again only after new work
+                            beforeRevision = text.takeIf { org.ecangi.agent.iaaa.mind.CompletionJudge.OPENING !in revision }
+                            messages.put(JSONObject().put("role", "assistant").put("content", said))
                             messages.put(JSONObject().put("role", "user").put("content", revision))
                             continue
                         }
@@ -234,7 +234,7 @@ class NativeToolOrchestrator(
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
                 } else rawRecord
                 totalToolCalls++
-                observations.add(record); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
+                observations.add(record.copy(asked = call.arguments)); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
                 circles.saw(call, record, permissionFor(call.name) == ToolPermission.READ_ONLY)
@@ -261,6 +261,7 @@ class NativeToolOrchestrator(
                     }?.let { deep -> observations += deep.toolResults; return deep.copy(modelRounds = deep.modelRounds + round) }
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
+                        .put("cite_as", if (envelopeMode) FreeAnswer.citeAs(record, observations) else null)
                         .put("output", ReturnedToolResult.modelOutput(record)).toString()))
             }
             if (circles.roundEnded()) return finishAtLimit(messages, observations, round, NothingNew.REASON, prompt,
