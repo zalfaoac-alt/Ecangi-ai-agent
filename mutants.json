@@ -1,0 +1,242 @@
+[
+ {
+  "id": "M5-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "private const val PIECE = 24_000",
+  "new": "private const val PIECE = 23_999",
+  "risk": "different batch boundary",
+  "expected_test": "ADD default 24000 boundary"
+ },
+ {
+  "id": "M5-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "private const val AROUND = 350",
+  "new": "private const val AROUND = 349",
+  "risk": "one fewer context character",
+  "expected_test": "ADD 350-character surrounding context"
+ },
+ {
+  "id": "M5-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "piece.text.length > room",
+  "new": "piece.text.length >= room",
+  "risk": "exactly fitting page starts separate batch",
+  "expected_test": "PagePiecesTest.shortPagesShareOneReading"
+ },
+ {
+  "id": "M5-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "sequenceOf(\"\\n\\n\", \"\\n\", \". \", \" \")",
+  "new": "sequenceOf(\"\\n\", \"\\n\\n\", \". \", \" \")",
+  "risk": "paragraph preference changes",
+  "expected_test": "PagePiecesTest.nothingOfALongPageIsLostAndItIsCutWhereAParagraphEnds"
+ },
+ {
+  "id": "M5-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "it > from + size / 2",
+  "new": "it > from + size / 2 + 1",
+  "risk": "choose boundary differently",
+  "expected_test": "ADD midpoint line-break boundary"
+ },
+ {
+  "id": "M5-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "text.indexOf(quote)",
+  "new": "text.lastIndexOf(quote)",
+  "risk": "repeated benign quote surrounding context differs",
+  "expected_test": "ADD repeated quote context disambiguation"
+ },
+ {
+  "id": "M5-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "replace(Regex(\"\\\\s+\"), \" \").trim()",
+  "new": "replace(Regex(\"\\\\s+\"), \"  \").trim()",
+  "risk": "surrounding whitespace rendering",
+  "expected_test": "PagePiecesTest.theLinesAroundAQuoteAreWholeWords"
+ },
+ {
+  "id": "M5-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "it.ask.equals(words, ignoreCase = true)",
+  "new": "it.ask.equals(words, ignoreCase = false)",
+  "risk": "case duplicate task headings appear",
+  "expected_test": "ADD case duplicate plan heading"
+ },
+ {
+  "id": "M5-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "appendLine(\"  searched: \" + part.searches.joinToString(\"; \"))",
+  "new": "appendLine(\"  searched: \" + part.searches.joinToString(\" | \"))",
+  "risk": "search history format changes",
+  "expected_test": "ResearchPlanTest.theJudgeSeesEveryPartWithWhatWasFoundAndSearched"
+ },
+ {
+  "id": "M5-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "const val PATIENCE = 2",
+  "new": "const val PATIENCE = 1",
+  "risk": "earlier diagnosis of insufficient information in synthetic fixture; no guard weakened",
+  "expected_test": "ResearchPlanTest.aPartStaysOpenWhileItBringsNewsAndIsGivenUpAfterTwoDryLooks"
+ },
+ {
+  "id": "M5-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "rows.opt(it) as? Int }.filter { it in 1..count }",
+  "new": "rows.opt(it) as? Int }.filter { it in 1 until count }",
+  "risk": "last valid result omitted",
+  "expected_test": "ResearchPlanTest.repliesAreReadLeniently"
+ },
+ {
+  "id": "M5-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "part.ideas.joinToString(\"; \")",
+  "new": "part.ideas.joinToString(\", \")",
+  "risk": "ideas display punctuation changes",
+  "expected_test": "ADD ideas rendering"
+ },
+ {
+  "id": "M5-13",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "part.state.name.lowercase()",
+  "new": "part.state.name.uppercase()",
+  "risk": "plan status labels capitalized",
+  "expected_test": "ResearchPlanTest.theJudgeSeesEveryPartWithWhatWasFoundAndSearched"
+ },
+ {
+  "id": "M5-14",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "private companion object { const val FEW = 2 }",
+  "new": "private companion object { const val FEW = 1 }",
+  "risk": "one fewer fallback candidate on synthetic search",
+  "expected_test": "ADD fallback two result selection"
+ },
+ {
+  "id": "M5-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "hostOf(url) }.distinct().joinToString(\", \")",
+  "new": "hostOf(url) }.distinct().joinToString(\" / \")",
+  "risk": "progress display separators differ",
+  "expected_test": "ADD reading progress with multiple hosts"
+ },
+ {
+  "id": "M5-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "declared?.let { m -> m.keys().asSequence().joinToString(\"; \")",
+  "new": "declared?.let { m -> m.keys().asSequence().joinToString(\", \")",
+  "risk": "publisher metadata punctuation changes",
+  "expected_test": "ADD declared metadata rendering"
+ },
+ {
+  "id": "M5-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "private const val NAMED = 3",
+  "new": "private const val NAMED = 2",
+  "risk": "one fewer prior public report summary",
+  "expected_test": "ADD three public library entries"
+ },
+ {
+  "id": "M5-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "private const val WORDS = 4_000",
+  "new": "private const val WORDS = 3_999",
+  "risk": "one fewer character in public report preview",
+  "expected_test": "ADD public library preview boundary"
+ },
+ {
+  "id": "M5-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "clean(row.question) + \"\\nIt said: \"",
+  "new": "clean(row.question) + \"\\n\\nIt said: \"",
+  "risk": "library public summary blank line differs",
+  "expected_test": "EarlierResearchTest.whatWasFoundBeforeIsSaidWithItsPagesOnBothWays"
+ },
+ {
+  "id": "M5-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "item.optString(\"report\").take(WORDS) + \"\\nIt stood on: \"",
+  "new": "item.optString(\"report\").take(WORDS) + \"\\n\\nIt stood on: \"",
+  "risk": "public summary formatting differs",
+  "expected_test": "ADD public summary parity between two paths"
+ },
+ {
+  "id": "M5-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/SearchNarrow.kt",
+  "old": "it.length <= 253",
+  "new": "it.length < 253",
+  "risk": "boundary rejects longest plain name",
+  "expected_test": "ADD DNS-length normalization boundary with synthetic domain"
+ },
+ {
+  "id": "M5-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/SearchNarrow.kt",
+  "old": "it <= today",
+  "new": "it < today",
+  "risk": "today date no longer selectable",
+  "expected_test": "SearchNarrowTest.onlyARealDayThatHasComeNarrows"
+ },
+ {
+  "id": "M5-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "setScale(8, RoundingMode.HALF_EVEN)",
+  "new": "setScale(7, RoundingMode.HALF_EVEN)",
+  "risk": "one fewer decimal place for comparison",
+  "expected_test": "ADD eight decimal calculation precision"
+ },
+ {
+  "id": "M5-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "stripTrailingZeros().toPlainString()",
+  "new": "toPlainString()",
+  "risk": "trailing zeros displayed",
+  "expected_test": "ResearchMeasurementsTest.fourSourceResearchProducesVerifiedConclusion"
+ },
+ {
+  "id": "M5-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "group.distinct().joinToString(\" | \")",
+  "new": "group.distinct().joinToString(\"; \")",
+  "risk": "comparison report separator",
+  "expected_test": "ADD displayed conflicting publishers"
+ },
+ {
+  "id": "M5-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "(listOf(heading) + lines).joinToString(\"\\n\")",
+  "new": "(listOf(heading) + lines).joinToString(\"\\n\\n\")",
+  "risk": "comparison bullet layout",
+  "expected_test": "ADD source-disagreement report paragraph layout"
+ },
+ {
+  "id": "M5-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/WebPdf.kt",
+  "old": "joinToString(\"\\n\\n\").ifEmpty",
+  "new": "joinToString(\"\\n\").ifEmpty",
+  "risk": "PDF page delimiter changes",
+  "expected_test": "WebPdfTest.everyPageIsKeptAndAPageWithoutWordsIsNamed"
+ },
+ {
+  "id": "M5-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/WebPdf.kt",
+  "old": "scanned.joinToString(\", \")",
+  "new": "scanned.joinToString(\"; \")",
+  "risk": "blank page numbers separator",
+  "expected_test": "ADD multiple blank page indices"
+ },
+ {
+  "id": "M5-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ListedTaskStep.kt",
+  "old": "private const val SHOWN = 6_000",
+  "new": "private const val SHOWN = 5_999",
+  "risk": "one fewer character in synthetic preceding report excerpt",
+  "expected_test": "ADD 6000 char step context"
+ },
+ {
+  "id": "M5-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ListedTaskStep.kt",
+  "old": "appendLine(\"${i + 1}. ${step.instruction}\")",
+  "new": "appendLine(\"${i + 1}) ${step.instruction}\")",
+  "risk": "step heading formatting",
+  "expected_test": "ADD step context numbering format"
+ }
+]
