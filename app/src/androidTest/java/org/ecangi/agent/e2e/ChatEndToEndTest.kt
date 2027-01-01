@@ -185,7 +185,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         awaitText(org.ecangi.agent.cleanv2.ChatInternalText.notShown("json_parse_failed", "en"))
         compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_rejection_reason_visible")
-        compose.onNodeWithText("[{broken-json]", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("broken-form", substring = true).assertDoesNotExist()
         compose.onNodeWithText(notVerified(), substring = true).assertDoesNotExist()
     }
 

@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.TurnCorrections
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,5 +82,13 @@ class FreeAnswerTest {
     @Test fun theOldFormIsLeftAsItIs() {
         val form = """{"mode":"chat","answer":"x","citations":[]}"""
         assertEquals(form, FreeAnswer.form(form, listOf(rent)))
+    }
+
+    @Test fun anOlderListOfClaimsIsLeftAsItIsAndHisOwnListIsText() {
+        val old = """[{"type":"fact","text":"500 units","quote":"500 units","sourceId":"a"}]"""
+        assertEquals(old, FreeAnswer.form(old, listOf(rent)))
+        assertTrue(FreeAnswer.isForm("```json\n$old\n```"))
+        assertFalse(FreeAnswer.isForm("""[{"name":"bread","text":"2"}]"""))
+        assertFalse(FreeAnswer.isForm("[1] first, [2] second"))
     }
 }
