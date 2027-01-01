@@ -15,11 +15,11 @@ for repo,files,qp,pp,how in C:
         print('\n==',repo,files[0],'rev',info.sha,'gated',info.gated,'licence',(info.card_data or {}).get('license') if info.card_data else None)
         for s in info.siblings:
             if s.rfilename in files or s.rfilename in('tokenizer.json','sentencepiece.bpe.model','tokenizer.model'): print('  ',s.rfilename,s.size,s.lfs.sha256 if s.lfs else None)
-        paths=[hf_hub_download(repo,f) for f in files]; tok=Tokenizer.from_file(hf_hub_download(repo,'tokenizer.json')); tok.no_padding(); tok.no_truncation()
+        paths=[hf_hub_download(repo,f) for f in files]; tok=Tokenizer.from_file(hf_hub_download(repo,'tokenizer.json'));
         o=ort.SessionOptions(); o.intra_op_num_threads=2
         s=ort.InferenceSession(paths[0],o); names=[i.name for i in s.get_inputs()]; outs=[x.name for x in s.get_outputs()]; print('  in',names,'out',outs)
         def emb(t):
-            ids=np.array([tok.encode(t).ids],dtype=np.int64); f={'input_ids':ids,'attention_mask':np.ones_like(ids),'token_type_ids':np.zeros_like(ids)}
+            e=tok.encode(t); ids=np.array([[i for i,m in zip(e.ids,e.attention_mask) if m]],dtype=np.int64); f={'input_ids':ids,'attention_mask':np.ones_like(ids),'token_type_ids':np.zeros_like(ids)}
             r=dict(zip(outs,s.run(None,{k:v for k,v in f.items() if k in names})))
             v=r['sentence_embedding'][0] if 'sentence_embedding' in r else list(r.values())[0][0].mean(0)
             return v/np.linalg.norm(v)
