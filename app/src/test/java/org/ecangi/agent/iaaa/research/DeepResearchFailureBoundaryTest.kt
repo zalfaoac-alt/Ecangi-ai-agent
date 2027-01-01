@@ -88,7 +88,9 @@ class DeepResearchFailureBoundaryTest {
         val web = search(trace) { q -> listOf(q.substringBefore(' ')) }
         val answer = DeepResearchEngine(model, web, read(trace), breadth = 3, depth = 1, pagesPerQuery = 1)
             .runAccepted(question)
-        assertEquals(listOf("first query", "second query"), trace.searches)
+        // All searches of one stage come before the first extraction; after the refusal nothing more is asked.
+        assertEquals(listOf("first query", "second query", "third query"), trace.searches)
+        assertEquals(2, trace.extractionCalls)
         assertEquals(0, trace.synthesisCalls)
         assertEquals(0, trace.afterTerminalModelCalls)
         assertTrue(JSONObject(answer.text).getString("answer").contains(quote))

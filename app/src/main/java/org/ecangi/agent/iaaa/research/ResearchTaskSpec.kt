@@ -35,7 +35,7 @@ data class ResearchTaskSpec(val turnId: String, val question: String, val projec
         require(policyToken.matches(Regex("[0-9a-f]{64}")))
     }
     override fun toString() = "ResearchTaskSpec(turnId=$turnId)"
-    companion object { const val JOURNAL_VERSION = "research-replay-v1" }
+    companion object { const val JOURNAL_VERSION = "research-replay-v2" }
 }
 
 data class ResearchTaskReport(val answer: String, val verification: String?, val assessedComplete: Boolean) {

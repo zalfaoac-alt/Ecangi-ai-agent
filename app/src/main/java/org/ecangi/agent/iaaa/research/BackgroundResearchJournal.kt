@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.StrictJson
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
@@ -21,6 +22,8 @@ import org.json.JSONObject
  * Pending means the call may have gone out and its reply was lost. Every operation here only reads (the model, a web
  * search, a page, a sum), so asking again harms nothing and costs at most one more reply. It is asked again when the
  * job runs again, at most [MAX_TRIES] times; after that the owner decides ([allowAnotherTry]).
+ * Steps that run together ([ResearchLane]) each have their own place, fixed before any of them leaves the phone, so the
+ * order in which their replies arrive changes nothing. A place whose step has not been asked yet is vacant.
  * Only the current generation is accepted; a previous snapshot is NOT a valid dispatch ledger.
  */
 internal class BackgroundResearchJournal(
@@ -29,6 +32,8 @@ internal class BackgroundResearchJournal(
 ) {
     class Blocked(val code: String) : CancellationException(code)
     private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1) {
+        val vacant get() = operation.isEmpty()
+        val pending get() = !vacant && result == null
         /** The model's service said no: true then, not for ever. */
         val refused get() = operation == "MODEL" && result != null &&
             StrictJson.objectOrNull(result)?.opt("kind") == BackgroundResearchReplay.UNAVAILABLE
@@ -41,6 +46,7 @@ internal class BackgroundResearchJournal(
         private const val SCHEMA = 1
         /** A call that never comes back must not be paid for without end. */
         internal const val MAX_TRIES = 4
+        private val VACANT = Entry("", "", null, 0)
         const val INTERRUPTED = "RESEARCH_INTERRUPTED"
         const val OUTCOME_UNKNOWN = "RESEARCH_OUTCOME_UNKNOWN"
         const val BUDGET = "RESEARCH_BUDGET_REACHED"
@@ -76,13 +82,10 @@ internal class BackgroundResearchJournal(
      */
     fun allowAnotherTry() = synchronized(lock) {
         val rows = read()
-        val kept = rows.dropLastWhile { it.refused }
-        val last = kept.lastOrNull()?.takeIf { it.result == null }
-        val next = when {
-            kept.size < rows.size -> kept + rows[kept.size].copy(result = null, tries = 0)
-            last != null -> kept.dropLast(1) + last.copy(tries = 0)
-            else -> rows
-        }
+        val tail = rows.size - rows.takeLastWhile { it.refused || it.vacant }.size
+        val reopened = (tail until rows.size).firstOrNull { rows[it].refused }
+        val kept = if (reopened == null) rows else rows.take(reopened) + rows[reopened].copy(result = null)
+        val next = kept.map { if (it.pending) it.copy(tries = 0) else it }
         if (next != rows) write(next)
     }
 
@@ -96,7 +99,8 @@ internal class BackgroundResearchJournal(
             requireOwner()
             checkJournal(operationName.matches(operation), "RESEARCH_OPERATION_INVALID")
             val hash = digest(input)
-            val reserved = reserve(operation, hash)
+            val place = place()
+            val reserved = reserve(place, operation, hash)
             requireDispatchAuthority()
             requireOwner()
             val result = reserved.result ?: run {
@@ -106,33 +110,41 @@ internal class BackgroundResearchJournal(
                 synchronized(lock) {
                     requireOwner()
                     val rows = read()
-                    checkJournal(rows.size == at + 1 && rows.last() == reserved, "RESEARCH_REPLAY_MISMATCH")
-                    write(rows.dropLast(1) + reserved.copy(result = fresh))
+                    checkJournal(rows.getOrNull(place) == reserved, "RESEARCH_REPLAY_MISMATCH")
+                    write(rows.replaced(place, reserved.copy(result = fresh)))
                 }
                 fresh
             }
-            at++
             return result
         }
 
+        /** Steps that run together own consecutive places, in the order they were planned. */
+        private suspend fun place(): Int {
+            val lane = currentCoroutineContext()[ResearchLane]
+            return synchronized(this) {
+                if (lane == null) at++
+                else (lane.batch.base ?: at.also { lane.batch.base = it; at += lane.batch.size }) + lane.index
+            }
+        }
+
         /** The saved reply, or this operation written down as asked before it leaves the phone. */
-        private fun reserve(operation: String, hash: String): Entry = synchronized(lock) {
+        private fun reserve(place: Int, operation: String, hash: String): Entry = synchronized(lock) {
             requireOwner()
             val rows = read()
-            val existing = rows.getOrNull(at)
+            val existing = rows.getOrNull(place)?.takeUnless { it.vacant }
             if (existing?.result != null) {
                 checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
                 return@synchronized existing
             }
             val next = if (existing == null) {
-                checkJournal(at == rows.size && rows.size < MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
+                checkJournal(place - rows.size < ResearchLane.MOST && place < MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
                 Entry(operation, hash, null)
             } else {
                 checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
                 checkJournal(existing.tries < MAX_TRIES, OUTCOME_UNKNOWN)
                 existing.copy(tries = existing.tries + 1)
             }
-            write(rows.take(at) + next)
+            write((rows + List(maxOf(0, place + 1 - rows.size)) { VACANT }).replaced(place, next))
             next
         }
 
@@ -142,8 +154,8 @@ internal class BackgroundResearchJournal(
             synchronized(lock) {
                 requireOwner()
                 val rows = read()
-                checkJournal(rows.drop(at).none { it.result == null }, OUTCOME_UNKNOWN)
-                checkJournal(at == rows.size, "RESEARCH_REPLAY_MISMATCH")
+                checkJournal(rows.none { it.pending }, OUTCOME_UNKNOWN)
+                checkJournal(rows.size <= at, "RESEARCH_REPLAY_MISMATCH")
             }
             requireDispatchAuthority()
             requireOwner()
@@ -178,12 +190,14 @@ internal class BackgroundResearchJournal(
 
     private fun readEntry(rows: JSONArray, index: Int): Entry {
         val row = rows.optJSONObject(index) ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE")
+        if (row.opt("state") == "VACANT" && row.length() == 1) return VACANT
         val operation = row.opt("operation") as? String
         val hash = row.opt("hash") as? String
         checkJournal(operation != null && operationName.matches(operation), "RESEARCH_JOURNAL_UNREADABLE")
         checkJournal(hash != null && hex.matches(hash), "RESEARCH_JOURNAL_UNREADABLE")
         val returned = row.opt("state") == "RETURNED" && row.opt("result") is String
-        val pending = row.opt("state") == "PENDING" && index == rows.length() - 1 && row.isNull("result")
+        val pending = row.opt("state") == "PENDING" && rows.length() - index <= ResearchLane.MOST &&
+            row.isNull("result")
         checkJournal(returned || pending, "RESEARCH_JOURNAL_UNREADABLE")
         val tries = row.opt("tries") as? Int ?: 1
         checkJournal(tries in 0..MAX_TRIES, "RESEARCH_JOURNAL_UNREADABLE")
@@ -193,7 +207,8 @@ internal class BackgroundResearchJournal(
     private fun write(rows: List<Entry>) {
         val text = JSONObject().put("schema", SCHEMA).put("taskId", taskId).put("version", version)
             .put("operations", JSONArray(rows.map { entry ->
-                JSONObject().put("operation", entry.operation).put("hash", entry.inputHash)
+                if (entry.vacant) JSONObject().put("state", "VACANT")
+                else JSONObject().put("operation", entry.operation).put("hash", entry.inputHash)
                     .put("state", if (entry.result == null) "PENDING" else "RETURNED")
                     .put("result", entry.result ?: JSONObject.NULL).put("tries", entry.tries)
             })).toString()
@@ -205,6 +220,8 @@ internal class BackgroundResearchJournal(
         checkJournal(read() == rows, "RESEARCH_JOURNAL_READBACK_MISMATCH")
     }
 }
+
+private fun <T> List<T>.replaced(at: Int, value: T): List<T> = mapIndexed { i, old -> if (i == at) value else old }
 
 private fun checkJournal(valid: Boolean, code: String) {
     if (!valid) throw BackgroundResearchJournal.Blocked(code)
