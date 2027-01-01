@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.ecangi.agent.cleanv2.ResearchReports
 import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
@@ -28,6 +29,7 @@ import org.ecangi.agent.iaaa.BackgroundTaskStop
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.researchReviewRequired
 import org.ecangi.agent.iaaa.notice.NoticeOpen
+import org.ecangi.agent.iaaa.progress.WorkLog
 
 /** Pure panel selectors are also unit tested; Compose renders only these task states. */
 internal fun incompleteTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
@@ -57,7 +59,7 @@ internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let { 
 /** UI ownership stays here so CleanChatScreen remains under 300 lines. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BackgroundTaskInputs(
+internal fun BackgroundTaskInputs(
     input: String,
     onInputChange: (String) -> Unit,
     busy: Boolean,
@@ -72,7 +74,7 @@ fun BackgroundTaskInputs(
     tasksRequest: Int = 0, longTasksRequest: Int = 0,   // side-menu entries open these; the chat screen shows no links
     onCamera: () -> Unit = {},
     /** Every reading of the tasks, for the reports that belong in a chat. */
-    onTasks: (List<BackgroundTaskStore.Task>) -> Unit = {}
+    onTasks: (List<BackgroundTaskStore.Task>, Map<String, WorkLog.Said>) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -90,12 +92,12 @@ fun BackgroundTaskInputs(
     val deliver by rememberUpdatedState(onTasks)
     LaunchedEffect(controller) {
         tasks = offMain { controller.recoverAbandoned(); controller.all() }
-        deliver(tasks)
+        deliver(tasks, offMain { ResearchReports.news(app, tasks) })
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
             tasks = offMain { controller.all() }
-            deliver(tasks)
+            deliver(tasks, offMain { ResearchReports.news(app, tasks) })
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }

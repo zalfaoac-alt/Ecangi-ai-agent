@@ -1,11 +1,8 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.cleanv2.tr
-import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import org.ecangi.agent.iaaa.notice.Notice
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticeIdentity
@@ -13,7 +10,7 @@ import org.ecangi.agent.iaaa.notice.NoticeOutcome
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.Notices
 
-/** Ordinary notifications only. No foreground service or setForeground calls. */
+/** Ordinary notices of background tasks; the lasting one of running work is made by WorkReporter. */
 class BackgroundTaskNotifier(private val context: Context) {
     companion object {
         const val CHANNEL = "ignacio_background_tasks"
@@ -28,19 +25,13 @@ class BackgroundTaskNotifier(private val context: Context) {
     }
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    fun show(taskId: String, step: Int, total: Int): Boolean {
-        val stop = PendingIntent.getBroadcast(context, identifier(taskId),
-            Intent(context, BackgroundTaskStopReceiver::class.java)
-                .setAction(STOP_ACTION).setData(android.net.Uri.parse("eagle-background:${NoticeIdentity.tag(taskId)}"))
-                .putExtra(EXTRA_TASK_ID, taskId),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notices.post(context, Notice(
-            NoticeKind.PROGRESS, "background:$taskId", "Eagle — " + tr("المهمة الخلفية"),
-            tr("الخطوة %s من %s", step, total), NoticePlace.BACKGROUND, taskId, identifier(taskId))) {
-            it.setOnlyAlertOnce(true).setAutoCancel(false)
-                .addAction(Notification.Action.Builder(null, tr("إيقاف"), stop).build())
-        }.outcome == NoticeOutcome.POSTED
-    }
+    /** For work Android does not run in front: the same words, in an ordinary notice. */
+    fun show(taskId: String, line: String): Boolean = Notices.post(context, Notice(
+        NoticeKind.PROGRESS, "background:$taskId", "Eagle — " + tr("المهمة الخلفية"), line,
+        NoticePlace.BACKGROUND, taskId, identifier(taskId))) {
+        it.setOnlyAlertOnce(true).setAutoCancel(false)
+        org.ecangi.agent.iaaa.progress.WorkOrders.attachStop(context, it, taskId)
+    }.outcome == NoticeOutcome.POSTED
 
     /** Separate ID prevents a late Worker's clear() from erasing the stop confirmation. */
     fun showStopped(taskId: String): Boolean {

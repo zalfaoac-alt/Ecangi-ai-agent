@@ -41,7 +41,7 @@ internal class BackgroundResearchJournal(
 
     companion object {
         private val lock = Any()
-        private const val MAX_EVENTS = 128
+        private const val MAX_EVENTS = 192
         private const val MAX_BYTES = 8 * 1024 * 1024
         private const val SCHEMA = 1
         /** A call that never comes back must not be paid for without end. */

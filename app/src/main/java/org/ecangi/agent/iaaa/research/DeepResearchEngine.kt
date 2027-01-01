@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.progress.WorkWatch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -20,7 +21,7 @@ import java.util.UUID
  * dropped), the report is the usual cited JSON envelope checked by the citation verifier, the method of
  * DeepAnalysis frames the report, and everything runs inside the app (only the model and the web are remote).
  */
-class DeepResearchEngine(
+internal class DeepResearchEngine(
     private val provider: LLMProvider,
     search: NativeTool,
     read: NativeTool,
@@ -37,7 +38,9 @@ class DeepResearchEngine(
     private val arithmetic: NativeTool = org.ecangi.agent.iaaa.ArithmeticNativeTool(),
     observationScope: String = UUID.randomUUID().toString(),
     /** How many independent steps may be under way together; one keeps a strict order. */
-    lanes: Int = 1
+    lanes: Int = 1,
+    /** Who is told how the work goes, and where his orders come from. */
+    private val watch: WorkWatch = WorkWatch.Silent
 ) {
     /** [stated]: the learning's own wording is in its quote; otherwise only the quote is evidence (C5, AUD-04). */
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String,
@@ -45,23 +48,25 @@ class DeepResearchEngine(
 
     private val limits = ResearchRounds.Limits(pagesPerQuery, maxPageChars, maxToolCalls, lanes)
     private val calls = ResearchCalls(provider, limits, dispatch, observationScope)
-    private val rounds = ResearchRounds(calls, search, read, limits)
+    private val rounds = ResearchRounds(calls, search, read, limits, watch)
     private var synthesized = false
 
     /** Production never turns a failed deep run into an unlabelled normal response. */
-    internal suspend fun runAccepted(question: String, lessons: String = ""): AgentAnswer {
+    internal suspend fun runAccepted(asked: String, lessons: String = ""): AgentAnswer {
         // Phase 12: the owner's lessons shape the final report's form too (they never relax the citation rules).
         val system = if (lessons.isBlank()) JSONArray() else JSONArray().put(JSONObject().put("role", "system")
             .put("content", OutboundPolicy.LESSONS_HEAD + " below to the final report where they do not conflict with " +
                 "the citation and JSON rules:\n" + lessons))
-        var report = run(question, system)
+        var report = run(asked, system)
+        val question = rounds.steering.request(asked)
         var extraRounds = (report?.modelRounds ?: calls.modelCalls) - calls.modelCalls
         var review = assessResearchGoal(provider, question, report, synthesized, calls.providerFailure)
         var reviewCalls = review.calls
         val gaps = review.result.missing
         // One targeted continuation, within the existing tool budget and only after a known incomplete outcome.
         // Never restart an uncertain provider call or discard a better-backed initial report.
-        if (gaps.isNotEmpty() && calls.providerFailure == null && calls.toolCalls < maxToolCalls) {
+        if (gaps.isNotEmpty() && calls.providerFailure == null && calls.toolCalls < maxToolCalls &&
+            !rounds.steering.finish) {
             val before = rounds.learnings.size
             rounds.research(question, "Explicit deliverables still missing: " + gaps.joinToString("; ") +
                 ". Find new primary evidence for these exact goals; do not repeat the previous searches.",
@@ -91,7 +96,13 @@ class DeepResearchEngine(
     /** Legacy read-only harness API; the production orchestrator uses runAccepted. */
     suspend fun run(question: String, system: JSONArray): AgentAnswer? {
         rounds.research(question, question, breadth, depth)
-        return synthesize(question, system)
+        // An order given while the last pages were read is followed before anything is written.
+        var late = if (calls.refused) emptyList() else rounds.steering.look()
+        while (late.isNotEmpty() && !rounds.steering.finish && !calls.refused && calls.toolCalls < maxToolCalls) {
+            rounds.research(rounds.steering.request(question), "The owner now asks for this: " + late.joinToString("; "), breadth, 1)
+            late = rounds.steering.look()
+        }
+        return synthesize(rounds.steering.request(question), system)
     }
 
     private suspend fun synthesize(question: String, system: JSONArray): AgentAnswer? {
@@ -99,6 +110,7 @@ class DeepResearchEngine(
         val found = rounds.learnings.toList()
         if (found.isEmpty()) return null
         if (calls.refused) return observedOnly(question, found)
+        watch.writing()
         val changes = ResearchMeasurements.changes(rounds.measurements) { calls.tool(arithmetic, it) }
         val conflicts = ResearchMeasurements.conflicts(rounds.measurements)
         if (conflicts.isNotEmpty()) return AgentAnswer(ResearchMeasurements.unresolved(

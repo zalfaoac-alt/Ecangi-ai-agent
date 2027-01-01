@@ -58,7 +58,9 @@ data class ChatMessage(val role: String, val content: String, val timestamp: Lon
                        /** The second file of this message and those after it; the first one stays in [attachment]. */
                        val moreAttachments: List<String> = emptyList(),
                        /** The background research this reply started, or whose report it is ([ResearchReports]). */
-                       val research: String? = null) {
+                       val research: String? = null,
+                       /** The running work this message reports on: where it has got to, not an answer. */
+                       val progress: String? = null) {
     val attachments: List<String> get() = listOfNotNull(attachment) + moreAttachments
 }
 
@@ -235,6 +237,7 @@ fun ChatMessageItem(message: ChatMessage,
                 if (SourceNote.unverified(sourceLines) > 0) Text("⚠ " + stringResource(R.string.label_not_verified),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.announced())
             }
+            message.progress?.let { WorkButtons(it) }
             message.outputs.forEach { OutputFileCard(it) }
             // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
             FlowRow(verticalArrangement = Arrangement.Center) {

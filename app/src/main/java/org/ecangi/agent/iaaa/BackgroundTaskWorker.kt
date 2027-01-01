@@ -9,6 +9,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.modules.WorkLease
+import org.ecangi.agent.iaaa.progress.WorkLog
+import org.ecangi.agent.iaaa.progress.WorkOrders
+import org.ecangi.agent.iaaa.progress.WorkReporter
+import org.ecangi.agent.iaaa.progress.StepOrders
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.GroqKeyStore
 import org.json.JSONArray
@@ -151,25 +155,44 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
         val expectedStepId = inputData.getString(EXPECTED_STEP_ID) ?: return Result.failure()
         val store = BackgroundTaskStore(applicationContext.filesDir)
-        val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
         if (BackgroundTaskStop.admission() == null) {   // the owner's Stop: ended for good, not kept for later
             store.cancel(taskId)
-            notifier.clear(taskId)
+            BackgroundTaskNotifier(applicationContext).clear(taskId)
             return Result.success()
         }
-        if (store.get(taskId)?.research != null)
-            return org.ecangi.agent.iaaa.research.BackgroundResearchAndroidWork.run(
-                applicationContext, store, taskId, lease, expectedStepId)
+        // What is told of a task starts with the task's own record: one that is over is not announced again.
+        if (!WorkOrders.running(store.get(taskId))) return Result.success()
         return try {
-            val outcome = advanceOne(store, taskId, lease, expectedStepId,
-                onStart = { step, total -> notifier.show(taskId, step, total) }) { instruction ->
+            WorkReporter(applicationContext, taskId, title(store, taskId)).during({ setForeground(it) }) {
+                if (store.get(taskId)?.research != null) org.ecangi.agent.iaaa.research.BackgroundResearchAndroidWork.run(
+                    applicationContext, store, taskId, lease, expectedStepId)
+                else oneStep(store, taskId, lease, expectedStepId)
+            }
+        } finally { WorkReporter.settle(applicationContext, taskId, store.get(taskId)) }
+    }
+
+    private suspend fun oneStep(store: BackgroundTaskStore, taskId: String, lease: String, expectedStepId: String): Result {
+        val notifier = BackgroundTaskNotifier(applicationContext)
+        val log = WorkLog.of(applicationContext, taskId)
+        store.get(taskId)?.steps?.forEach { log.note(WorkLog.Kind.PLANNED, it.id, it.instruction) }
+        return try {
+            val outcome = advanceOne(store, taskId, lease, expectedStepId) { instruction ->
+                log.note(WorkLog.Kind.LOOKING, expectedStepId, instruction)
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))
-                executeVerifiedResearch(promptWithCheckpoints(task, instruction))
+                executeVerifiedResearch(StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders))
+            }
+            store.get(taskId)?.steps?.firstOrNull { it.id == expectedStepId && it.answer != null }?.let {
+                log.note(WorkLog.Kind.FOUND, it.id, it.answer.orEmpty())
+                log.note(WorkLog.Kind.CLOSED, it.id)
             }
             when (outcome) {
-                Outcome.CHECKPOINTED -> BackgroundTaskController(applicationContext).scheduleNext(taskId)
+                Outcome.CHECKPOINTED -> BackgroundTaskController(applicationContext).let { tasks ->
+                    // «Give me what you have»: the finished steps stay in the list, the others are not begun.
+                    if (log.state().orders.none { it.wish == WorkLog.Wish.FINISH }) tasks.scheduleNext(taskId)
+                    else if (store.cancel(taskId)) notifier.showEnd(taskId, title(store, taskId), true)
+                }
                 Outcome.FINISHED -> { notifier.clear(taskId); notifier.showEnd(taskId, title(store, taskId), true) }
                 Outcome.SKIPPED, Outcome.STOPPED -> notifier.clear(taskId)
             }

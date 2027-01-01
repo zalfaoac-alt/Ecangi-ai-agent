@@ -1601,3 +1601,40 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 تعذّرت قراءة تذكيراتك ومهامك اليومية. حُفظ الملف التالف وبدأت قائمة جديدة. اضبطها من جديد.	Your reminders and daily tasks could not be read. The damaged file was kept and a new list was started. Please set them again.	Vos rappels et tâches quotidiennes n’ont pas pu être lus. Le fichier abîmé est conservé et une nouvelle liste a été créée. Réglez-les à nouveau.
 إيجل متوقف الآن، فلم تُنشأ المهمة، وما كتبته باقٍ. فعّل الخدمة ثم أعد المحاولة.	Eagle is stopped, so the task was not created. What you typed is kept. Turn the service on, then try again.	Eagle est arrêté : la tâche n’a pas été créée. Votre texte est conservé. Réactivez le service, puis réessayez.
 توجد خدمة مجانية جاهزة، لكن إشعارات إيجل مغلقة فلم أستطع إخبارك أولاً، فتوقفت. افتح الإشعارات أو حدّد الميزانية.	A free service is ready, but Eagle's notifications are off, so I could not tell you first and stopped. Turn notifications on or set the budget.	Un service gratuit est prêt, mais les notifications d’Eagle sont coupées : je n’ai pas pu vous prévenir d’abord et je me suis arrêté. Activez-les ou fixez le budget.
+العمل مستمر	Work is going on	Le travail continue
+أين وصل العمل الطويل	Where long work has got to	Où en est le travail long
+أين وصل العمل	Where the work has got to	Où en est le travail
+%s، بعد %s.	%s, after %s.	%s, après %s.
+بدأتُ، وهذه خطتي:	I have started. This is my plan:	J’ai commencé. Voici mon plan :
+و%s غيرها.	And %s more.	Et %s autres.
+أنجزتُ %s من %s.	Finished %s of %s.	Terminé : %s sur %s.
+لم أجد بعد ما يجيب عن سؤالك.	I have not yet found anything that answers your question.	Je n’ai encore rien trouvé qui réponde à votre question.
+لا جديد منذ آخر رسالة. الأهم حتى الآن (لم يُراجع بعد): %s	Nothing new since the last message. Most important so far (not reviewed yet): %s	Rien de nouveau depuis le dernier message. Le plus important jusqu’ici (pas encore vérifié) : %s
+الأهم حتى الآن (لم يُراجع بعد): %s	Most important so far (not reviewed yet): %s	Le plus important jusqu’ici (pas encore vérifié) : %s
+تعثّرتُ: %s	An obstacle: %s	Un obstacle : %s
+انقطع العمل ثم أكملتُه من حيث توقف.	The work was cut off, and I went on from where it stopped.	Le travail a été interrompu, puis repris là où il s’était arrêté.
+غيّرتُ الاتجاه كما طلبت: %s	I changed direction as you asked: %s	J’ai changé de direction comme demandé : %s
+أقرأ الآن: %s	Reading now: %s	Lecture en cours : %s
+أكتب الخلاصة الآن.	Writing the summary now.	J’écris la synthèse.
+أبحث الآن عن: %s	Looking now for: %s	Recherche en cours : %s
+الباقي من الخطة الحالية تقريباً %s.	About %s left of the present plan.	Il reste environ %s du plan actuel.
+أقل من دقيقة	less than a minute	moins d’une minute
+دقيقة واحدة	one minute	une minute
+دقيقتين	two minutes	deux minutes
+%s دقائق	%s minutes	%s minutes
+لم أجد في هذه الجولة ما يُعتمد عليه، فأغيّر زاوية البحث.	I found nothing reliable in this round, so I am changing the angle of the search.	Rien de fiable dans cette étape ; je change l’angle de la recherche.
+وصل طلبك. أغيّر الاتجاه بعد الخطوة الجارية.	Received. I will change direction after the present step.	Bien reçu. Je change de direction après l’étape en cours.
+وصل طلبك. أنهي الخطوة الجارية ثم أكتب لك ما لديّ.	Received. I will finish the present step, then write what I have.	Bien reçu. Je termine l’étape en cours, puis j’écris ce que j’ai.
+في كلامك ما يشبه كلمة سر أو رقماً سرياً، فلم أرسله إلى البحث. اكتبه من دونه.	Your words hold something like a password or a secret number, so I did not send them to the search. Write them without it.	Vos mots contiennent ce qui ressemble à un mot de passe ou à un numéro secret ; je ne les ai pas envoyés à la recherche. Réécrivez-les sans cela.
+انتهى هذا العمل أو توقف.	This work has ended or stopped.	Ce travail est terminé ou arrêté.
+تعذّر حفظ طلبك. أعد المحاولة.	Your request could not be saved. Try again.	Votre demande n’a pas pu être enregistrée. Réessayez.
+غيّر الاتجاه	Change direction	Changer de direction
+ماذا تريد بدلاً من ذلك؟	What do you want instead?	Que voulez-vous à la place ?
+أعطني ما لديك	Give me what you have	Donnez-moi ce que vous avez
+أوقف	Stop	Arrêter
+أكمل	Go on	Continuer
+أكمل العمل كما هو.	The work goes on as it is.	Le travail continue tel quel.
+أوقفتُ العمل.	I stopped the work.	J’ai arrêté le travail.
+تعذّر الإيقاف. أعد المحاولة.	It could not be stopped. Try again.	Impossible d’arrêter. Réessayez.
+أرسل	Send	Envoyer
+رسالة عن العمل الطويل كل %s	A message about long work every %s	Un message sur le travail long toutes les %s

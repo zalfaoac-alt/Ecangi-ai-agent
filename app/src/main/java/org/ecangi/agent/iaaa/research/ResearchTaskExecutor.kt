@@ -17,11 +17,15 @@ import org.ecangi.agent.iaaa.cite.SemanticSupport
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.deepmemory.ChatProject
 import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.progress.LoggedWatch
+import org.ecangi.agent.iaaa.progress.WorkLog
+import org.ecangi.agent.iaaa.progress.WorkWatch
 import org.ecangi.agent.iaaa.requireDispatchAuthority
 import java.io.File
 
 /** Uses exactly the public-read engine and native authorization path, now with a sealed replay adapter. */
-internal class ResearchTaskExecutor(private val provider: LLMProvider, private val tools: List<NativeTool>) {
+internal class ResearchTaskExecutor(private val provider: LLMProvider, private val tools: List<NativeTool>,
+                                    private val log: WorkLog? = null) {
     private companion object {
         /** Independent pages, searches and questions of one research that may be under way together. */
         const val LANES = 4
@@ -43,7 +47,8 @@ internal class ResearchTaskExecutor(private val provider: LLMProvider, private v
             ChatProject(spec.project) + SemanticSupport.turnElement(spec.turnId)) {
             val answer = DeepResearchEngine(replay.provider(provider), registered.getValue("web_search"),
                 registered.getValue("read_web_page"), arithmetic = registered.getValue("arithmetic"),
-                observationScope = task.id, lanes = LANES, dispatch = { call ->
+                observationScope = task.id, lanes = LANES, watch = log?.let { LoggedWatch(it, replay::orders) } ?: WorkWatch.Silent,
+                dispatch = { call ->
                     replay.dispatch(call) { request -> native.execute(request, policy, null) {} }
                         .also { policy.observe(call.name, it) }
                 }).runAccepted(spec.request)

@@ -14,7 +14,8 @@ internal object AnswerVersions {
     private fun groups(messages: List<ChatMessage>): List<List<Int>> {
         val all = mutableListOf<MutableList<Int>>()
         messages.forEachIndexed { index, message ->
-            if (message.role == "user") return@forEachIndexed
+            // Word of running work is no version of an answer: it neither hides one nor is hidden by one.
+            if (message.role == "user" || message.progress != null) return@forEachIndexed
             if (all.lastOrNull()?.last() == index - 1) all.last() += index else all += mutableListOf(index)
         }
         return all

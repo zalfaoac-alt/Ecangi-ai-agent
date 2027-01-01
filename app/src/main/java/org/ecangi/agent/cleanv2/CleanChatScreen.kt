@@ -80,8 +80,8 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
-    fun takeReports(tasks: List<org.ecangi.agent.iaaa.BackgroundTaskStore.Task>) {  // a background research that ended
-        val all = if (busy) sessions else ResearchReports.into(sessions, tasks, System.currentTimeMillis())
+    fun takeReports(tasks: List<org.ecangi.agent.iaaa.BackgroundTaskStore.Task>, news: Map<String, org.ecangi.agent.iaaa.progress.WorkLog.Said>) {  // a background research that ended, or where it has got to
+        val all = if (busy) sessions else ResearchReports.told(ResearchReports.into(sessions, tasks, System.currentTimeMillis()), news)
         if (all === sessions) return
         sessions = all; all.firstOrNull { it.id == currentSessionId }?.let { messages = it.messages }
         scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) }

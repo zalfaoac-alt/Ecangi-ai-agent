@@ -14,6 +14,9 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ReturnedToolResult
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.progress.LoggedWatch
+import org.ecangi.agent.iaaa.progress.WorkLog
+import org.ecangi.agent.iaaa.progress.WorkWatch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,7 +34,9 @@ class ResearchRoundsTest {
     private fun quote(url: String) = "The office ${id(url).take(8)} advertises a research analyst position."
 
     /** [step]: how long a fast reply takes; a deep one takes eight times as long and a page half of it. */
-    private inner class World(val step: Long, val failAt: Int = -1) {
+    private inner class World(val step: Long, val failAt: Int = -1, val log: WorkLog? = null,
+                              val meanwhile: (Int) -> Unit = {}) {
+        val prompts = ConcurrentLinkedQueue<String>()
         val asked = ConcurrentLinkedQueue<Pair<String, Boolean>>()
         val tools = ConcurrentLinkedQueue<String>()
 
@@ -42,6 +47,8 @@ class ResearchRoundsTest {
                 val kind = listOf("Write up to" to "plan", "Extract up to" to "extract", "Verified learnings" to "report",
                     "EAGLE_GOAL_REVIEW_V1" to "review").first { it.first in prompt }.second
                 asked += kind to deep
+                prompts += prompt
+                meanwhile(asked.size)
                 if (asked.size == failAt) throw java.io.IOException("connection cut")
                 delay(if (deep) step * 8 else step)
                 return ModelTurn(reply(kind, prompt))
@@ -56,7 +63,7 @@ class ResearchRoundsTest {
                 })).toString()
                 "extract" -> JSONObject().put("learnings", JSONArray(sources.map {
                     JSONObject().put("text", quote(it)).put("quote", quote(it)).put("sourceId", id(it))
-                })).put("followUps", JSONArray().put("who else?")).toString()
+                })).put("followUps", JSONArray().put("who else?")).put("news", "An analyst is wanted").toString()
                 "report" -> {
                     val source = Regex("sourceId: (\\S+)").find(prompt)!!.groupValues[1]
                     val said = Regex("quote: \"([^\"]+)\"").find(prompt)!!.groupValues[1]
@@ -89,6 +96,7 @@ class ResearchRoundsTest {
             val replay = BackgroundResearchReplay(cursor)
             return withContext(DeepThinking().apply { escalate("research") }) {
                 DeepResearchEngine(replay.provider(model), search, read, observationScope = job, lanes = lanes,
+                    watch = log?.let { LoggedWatch(it, replay::orders) } ?: WorkWatch.Silent,
                     dispatch = { call -> replay.dispatch(call) { request ->
                         val selected = if (request.name == "web_search") search else read
                         ReturnedToolResult.record(request, selected.execute(JSONObject(request.arguments)))
@@ -145,5 +153,70 @@ class ResearchRoundsTest {
             assertEquals("One question is repeated, no page", whole.asked.size + 1, first.asked.size + second.asked.size)
             assertEquals(whole.tools.size, first.tools.size + second.tools.size)
         }
+    }
+
+    private fun log(name: String) = WorkLog(File(folder.root, "log-$name"))
+
+    @Test fun whatItDidIsWrittenDownAsItHappensAndOnlyThat() {
+        val log = log("course")
+        journal("course").initialize()
+        research("course", World(0, log = log))
+        val events = log.state().events
+        val planned = events.filter { it.kind == WorkLog.Kind.PLANNED }.map { it.key }.toSet()
+        assertEquals(setOf("goal 0", "goal 1", "goal 2"), planned)
+        assertEquals(planned, events.filter { it.kind == WorkLog.Kind.CLOSED }.map { it.key }.toSet())
+        assertEquals("An analyst is wanted", events.first { it.kind == WorkLog.Kind.FOUND }.text)
+        assertTrue(events.indexOfFirst { it.kind == WorkLog.Kind.PLANNED } < events.indexOfFirst { it.kind == WorkLog.Kind.READING })
+        assertEquals(WorkLog.Kind.WRITING, events.last().kind)
+    }
+
+    @Test fun anotherDirectionIsFollowedWithoutStartingAgainAndReachesTheReport() {
+        val log = log("turn")
+        journal("turn").initialize()
+        val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.CHANGE, "only Beirut") }
+        research("turn", world)
+        val plans = world.prompts.filter { "Write up to" in it }
+        assertTrue("the new direction has its own searches", plans.any { "The owner now asks for this: only Beirut" in it })
+        assertTrue("the first round is not repeated", plans.count { "Current direction" !in it } == 1)
+        val report = world.prompts.first { "Verified learnings" in it }
+        assertTrue(question in report && "only Beirut" in report)
+        assertEquals("only Beirut", log.state().events.first { it.kind == WorkLog.Kind.CHANGED }.text)
+    }
+
+    @Test fun anOrderGivenWhileTheLastPagesAreReadIsStillFollowed() {
+        val log = log("late")
+        journal("late").initialize()
+        val whole = World(0); journal("plain").initialize(); research("plain", whole)
+        val last = whole.asked.indexOfLast { it.first == "extract" } + 1
+        val world = World(0, log = log) { if (it == last) log.order(WorkLog.Wish.CHANGE, "salaries too") }
+        research("late", world)
+        assertTrue(world.asked.size > whole.asked.size)
+        assertTrue("salaries too" in world.prompts.first { "Verified learnings" in it })
+    }
+
+    @Test fun givingWhatItHasEndsTheSearchAndStillWritesTheReport() {
+        val log = log("enough")
+        journal("enough").initialize()
+        val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.FINISH) }
+        val answer = research("enough", world)
+        assertEquals(3, world.tools.count { it == "web_search" })
+        assertEquals(1, world.asked.count { it.first == "report" })
+        assertTrue("advertises" in answer.text)
+    }
+
+    @Test fun aCutAfterAnOrderTakesTheSameTurnsAgain() {
+        fun world(log: WorkLog, failAt: Int = -1) =
+            World(0, failAt, log) { if (it == 2) log.order(WorkLog.Wish.CHANGE, "only Beirut") }
+        journal("sound").initialize()
+        val sound = world(log("sound"))
+        val expected = research("sound", sound)
+        val at = sound.asked.indexOfFirst { it.first == "report" } + 1
+        journal("torn").initialize()
+        runCatching { research("torn", world(log("torn"), at)) }
+        val again = World(0, log = WorkLog(File(folder.root, "log-torn")))
+        val answer = research("torn", again)
+        assertEquals(expected.text, answer.text)
+        assertEquals(expected.toolResults, answer.toolResults)
+        assertEquals("nothing is searched twice", 0, again.tools.size)
     }
 }

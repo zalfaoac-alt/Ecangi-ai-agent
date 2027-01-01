@@ -114,6 +114,21 @@ internal object Notices {
 
     /** Posts it as it is told, with no question asked: for [post] and for what comes back. */
     fun show(context: Context, notice: Notice, look: Look): NoticeResult {
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NoticeIdentity.tag(notice.key), notice.id, built(context, notice, look))
+        return NoticeResult(NoticeOutcome.POSTED)
+    }
+
+    /** The lasting notice Android asks for while work runs in front of it; null when he switched that kind off. */
+    fun lasting(context: Context, notice: Notice, dress: (Notification.Builder) -> Unit): Notification? {
+        val sound = NoticeRules.sound(NoticeSettings.sound(context, notice.kind), notice.kind, QuietHours.now(context))
+        if (sound == NoticeSound.OFF) return null
+        val base = channel(context, notice.kind)
+        return built(context, notice, Look(if (sound == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
+            notice.key, 0, dress))
+    }
+
+    private fun built(context: Context, notice: Notice, look: Look): Notification {
         val used = look.channel
         val tap = NoticeOpen.Tap(notice.key, look.token)
         // Each posting has its own intents: Android would otherwise hand the newer one's to the older notice.
@@ -123,7 +138,7 @@ internal object Notices {
         val worded = privacy != NoticePrivacy.WORDLESS
         // On a locked screen the kind is enough; the title may hold his own words.
         val covered = Notification.Builder(context, used).setSmallIcon(icon(notice.kind)).setContentTitle("Eagle")
-            .setContentText(notice.kind.label).build()
+            .setContentText(if (notice.kind in RUNNING) tr("العمل مستمر") else notice.kind.label).build()
         val text = if (worded) notice.body else hidden
         val builder = Notification.Builder(context, used).setSmallIcon(icon(notice.kind)).setAutoCancel(true)
             .setCategory(category(notice.kind))
@@ -142,8 +157,7 @@ internal object Notices {
             .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap).setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
         // The OS may silently shed an update. An older notification with this tag/id is not this occurrence.
         builder.addExtras(android.os.Bundle().apply { putString(GENERATION, generation(look.token)) })
-        context.getSystemService(NotificationManager::class.java).notify(NoticeIdentity.tag(notice.key), notice.id, builder.build())
-        return NoticeResult(NoticeOutcome.POSTED)
+        return builder.build()
     }
 
     /**
@@ -215,6 +229,7 @@ internal object Notices {
         else -> Notification.VISIBILITY_PRIVATE
     }
 
+    private val RUNNING = setOf(NoticeKind.PROGRESS, NoticeKind.WORK_NEWS)
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 }
 
@@ -227,7 +242,7 @@ private fun category(kind: NoticeKind) = when {
 
 private fun icon(kind: NoticeKind) = when (kind) {
     NoticeKind.BACKUP -> android.R.drawable.stat_notify_error
-    NoticeKind.NEEDS_YOU, NoticeKind.TASKS, NoticeKind.PROGRESS -> android.R.drawable.ic_popup_sync
+    NoticeKind.NEEDS_YOU, NoticeKind.TASKS, NoticeKind.PROGRESS, NoticeKind.WORK_NEWS -> android.R.drawable.ic_popup_sync
     NoticeKind.OVERNIGHT -> android.R.drawable.ic_menu_agenda
     else -> android.R.drawable.ic_popup_reminder
 }

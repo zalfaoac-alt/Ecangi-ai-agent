@@ -99,6 +99,7 @@ class BackgroundTaskController(
         val task = store.get(id) ?: return false
         if (task.state != BackgroundTaskStore.State.COMPLETED) stop(id)
         scheduler.cancel(id)
+        journalRoot?.parentFile?.let { org.ecangi.agent.iaaa.progress.WorkLog.erase(it, id) }
         // What it read goes with it: the sealed record of a research is of no use to anything else.
         if (journalRoot != null && task.research != null) BackgroundResearchJournal.erase(File(journalRoot, "$id.json"))
         return store.delete(id)

@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.progress.WorkLog
 import org.ecangi.agent.iaaa.research.ResearchBackgroundHandoff
 import org.ecangi.agent.iaaa.research.ResearchScheduleReceipt
 import org.ecangi.agent.iaaa.research.ResearchTaskReport
@@ -43,5 +44,28 @@ class ResearchReportsTest {
             ResearchBackgroundHandoff.respond("Research jobs", ResearchScheduleReceipt(id, scheduled)).toolResults
         assertEquals(id, ResearchReports.started(records(true)))
         assertNull(ResearchReports.started(records(false)))
+    }
+
+    private fun said(at: Long, text: String = "Two of five done") = mapOf(id to WorkLog.Said(at, text))
+
+    @Test fun whereTheWorkHasGotToIsOneMessageInItsChatRenewedAndThenReplacedByTheReport() {
+        val first = ResearchReports.told(listOf(other, chat), said(20))
+        assertEquals("Two of five done", first.first { it.id == "chat" }.messages.last().content)
+        assertEquals(other, first.first { it.id == "other" })
+        assertSame("the same word is not written twice", first, ResearchReports.told(first, said(20)))
+        val second = ResearchReports.told(first, said(30, "Four of five done")).first { it.id == "chat" }
+        assertEquals(listOf("Four of five done"), second.messages.filter { it.progress != null }.map { it.content })
+        assertEquals(listOf(second), ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(second))))
+        val ended = ResearchReports.into(listOf(second), listOf(task()), 40).single()
+        assertEquals(asked + ended.messages.last(), ended.messages)
+        assertEquals("The report", ended.messages.last().content)
+        assertEquals(listOf(ended), ResearchReports.told(listOf(ended), said(50)))
+    }
+
+    @Test fun wordOfRunningWorkHidesNoAnswerAndIsNotAnsweredAgain() {
+        val talk = listOf(ChatMessage("user", "And lunch?", 3), ChatMessage("assistant", "At one", 4),
+            ChatMessage("assistant", "Two of five done", 5, progress = id))
+        assertEquals(talk, AnswerVersions.shown(talk, emptyMap()))
+        assertNull(SendPlan.regenerate(talk))
     }
 }

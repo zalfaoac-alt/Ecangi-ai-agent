@@ -24,6 +24,7 @@ class StoreCatalogTest {
             it.name != "StoreCatalog.kt" }.forEach { f ->
             val text = f.readText()
             if (text.contains("\"background-research\"")) found += "background-research"
+            if (text.contains("\"work-log\"")) found += "work-log"
             fileLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsConstant.findAll(text).forEach { m ->

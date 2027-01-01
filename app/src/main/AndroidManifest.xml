@@ -8,6 +8,8 @@
     <!-- Takes other apps' windows away while Eagle asks for approval; Android grants it without a question. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Long research he asked for goes on in front of the system, under a lasting notice with a stop button. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Reminders ring on time (the owner's own app, not on Play): exact alarms and re-planning after a restart. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -96,6 +98,9 @@
         </provider>
         <receiver android:name="org.ecangi.agent.iaaa.BackgroundTaskStopReceiver"
             android:exported="false" />
+        <receiver android:name="org.ecangi.agent.iaaa.progress.WorkOrderReceiver" android:exported="false" />
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync" tools:node="merge" />
         <receiver android:name="org.ecangi.agent.iaaa.schedule.ReminderActions" android:exported="false" />
         <receiver android:name="org.ecangi.agent.iaaa.notice.NoticeSwept" android:exported="false" />
         <receiver android:name="org.ecangi.agent.iaaa.schedule.ScheduledWorker$Alarm" android:exported="false">

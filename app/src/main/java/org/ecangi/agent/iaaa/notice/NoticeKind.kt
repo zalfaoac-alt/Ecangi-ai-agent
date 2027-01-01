@@ -30,6 +30,8 @@ internal enum class NoticeKind(
     PROMISES("eagle_commitments", NoticeLevel.ALERT, again = HOUR),
     BACKUP("eagle-memory-backup", NoticeLevel.ALERT, again = HOUR),
     TASKS("eagle_long_tasks", NoticeLevel.INFO),
+    /** Where running work has got to, every few minutes; an hour later it is old news. */
+    WORK_NEWS("eagle_work_news", NoticeLevel.INFO, again = 0, life = HOUR),
     PROMISES_BRIEF("eagle_commitments_brief", NoticeLevel.INFO, again = HOUR, life = DAY),
     MORNING("eagle_morning", NoticeLevel.INFO, life = 16 * HOUR),
     OVERNIGHT("eagle_overnight", NoticeLevel.INFO, life = DAY),
@@ -48,6 +50,7 @@ internal enum class NoticeKind(
         PROMISES -> tr("الوعود المستحقة")
         BACKUP -> tr("تعطّل النسخ الاحتياطي")
         TASKS -> tr("نتائج المهام الطويلة")
+        WORK_NEWS -> tr("أين وصل العمل الطويل")
         PROMISES_BRIEF -> tr("ملخص الوعود")
         MORNING -> tr("ملاحظة الصباح")
         OVERNIGHT -> tr("نتائج عمل الليل")

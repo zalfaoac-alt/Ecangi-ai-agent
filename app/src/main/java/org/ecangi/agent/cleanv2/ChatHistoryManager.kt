@@ -84,6 +84,7 @@ object ChatHistoryManager {
                     if (msg.localConnectorResult) put("localConnectorResult", true)
                     msg.achievedLevel?.let { put("achievedLevel", it) }
                     msg.research?.let { put("research", it) }
+                    msg.progress?.let { put("progress", it) }
                 })
         }
     }
@@ -115,7 +116,8 @@ object ChatHistoryManager {
             names(msg, "outputs"),
             msg.optBoolean("localConnectorResult"),
             msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") },
-            names(msg, "moreAttachments"), if (msg.isNull("research")) null else msg.getString("research"))
+            names(msg, "moreAttachments"), if (msg.isNull("research")) null else msg.getString("research"),
+            if (msg.isNull("progress")) null else msg.getString("progress"))
     }.filter { it.role == "user" || it.role == "assistant" }
 
     /** Reads the prior single-chat storage (removed only after it is saved sealed, see loadLocked). */

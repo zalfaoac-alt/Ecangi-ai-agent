@@ -63,7 +63,7 @@ object SendPlan {
      * The earlier answer stays in the conversation, so nothing is lost; the new one comes after it.
      */
     fun regenerate(messages: List<ChatMessage>): Failed? {
-        if (messages.lastOrNull()?.role != "assistant") return null
+        if (messages.lastOrNull()?.let { it.role == "assistant" && it.progress == null } != true) return null
         val user = messages.lastOrNull { it.role == "user" } ?: return null
         return Failed(user, user.attachment)
     }

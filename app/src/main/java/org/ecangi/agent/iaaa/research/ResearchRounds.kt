@@ -2,11 +2,14 @@ package org.ecangi.agent.iaaa.research
 
 import java.time.Year
 import java.util.Locale
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.cite.ClaimEvidence
 import org.ecangi.agent.iaaa.cite.SemanticSupport
+import org.ecangi.agent.iaaa.progress.Steering
+import org.ecangi.agent.iaaa.progress.WorkWatch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,7 +21,7 @@ import org.json.JSONObject
  */
 internal class ResearchRounds(
     private val calls: ResearchCalls, private val search: NativeTool, private val read: NativeTool,
-    private val limits: Limits
+    private val limits: Limits, private val watch: WorkWatch = WorkWatch.Silent
 ) {
     data class Limits(val pagesPerQuery: Int, val pageChars: Int, val toolCalls: Int, val lanes: Int)
     private class Branch(val direction: String, val width: Int)
@@ -32,13 +35,20 @@ internal class ResearchRounds(
     val measurements = mutableListOf<ResearchMeasurements.Row>()
     private val visited = mutableSetOf<String>()
     private val searched = mutableSetOf<String>()
-    private val over get() = calls.refused || calls.toolCalls >= limits.toolCalls
+    /** What he orders while it runs. */
+    val steering = Steering(watch)
+    private val over get() = calls.refused || steering.finish || calls.toolCalls >= limits.toolCalls
 
     suspend fun research(question: String, direction: String, width: Int, depth: Int) {
         var open = listOf(Branch(direction, width))
         var left = depth
-        while (left > 0 && open.isNotEmpty() && !over) {
-            open = round(question, open, last = left == 1)
+        while (left > 0) {
+            val changed = steering.look().map { Branch("The owner now asks for this: $it", width) }
+            // What he adds before the last round still gets a second look of its own.
+            open = if (left > 1 || changed.isEmpty() || over) changed + open
+                else round(steering.request(question), changed, last = false) + open
+            if (open.isEmpty() || over) return
+            open = round(steering.request(question), open, last = left == 1)
             left--
         }
     }
@@ -53,9 +63,11 @@ internal class ResearchRounds(
             DeepResearchPrompts.typedQueries(answer, branch.width).sortedByDescending { it.counter }
                 .filter { searched.add(it.text.lowercase(Locale.ROOT)) }.map { Plan(it, branch.width) }
         }
+        plans.forEach { watch.planned(it.query.goal) }
         val tried = mutableListOf<Plan>()
         while (tried.size < plans.size && !over) {
             val next = plans.drop(tried.size).take(affordable())
+            watch.looking(next.first().query.goal)
             find(next)
             tried += next
         }
@@ -64,7 +76,10 @@ internal class ResearchRounds(
             DeepResearchPrompts.extract(question, it.query.text, it.query.goal, it.pages, limits.pageChars)
         })
         val extracted = readable.zip(replies).toMap()
+        val before = learnings.size
         val opened = tried.map { plan -> learn(plan, extracted[plan]) }
+        if (tried.isNotEmpty() && learnings.size == before)
+            watch.blocked(tr("لم أجد في هذه الجولة ما يُعتمد عليه، فأغيّر زاوية البحث."))
         return if (last) emptyList() else opened.filterNotNull()
     }
 
@@ -80,6 +95,8 @@ internal class ResearchRounds(
         val verified = found.mapNotNull { verified(it, plan.pages) }
         learnings += verified
         val goal = plan.query.goal
+        val news = DeepResearchPrompts.news(reply).takeIf { verified.isNotEmpty() }
+        watch.closed(goal, news?.first.orEmpty(), news?.second == true)
         return when {
             verified.isEmpty() -> Branch("Nothing verifiable was found for: $goal (query: ${plan.query.text}). Try a " +
                 "different angle: another language (that of the country, institution or original document), the " +
@@ -120,6 +137,7 @@ internal class ResearchRounds(
         }
         var picked = pick(plans)
         while (picked.isNotEmpty()) {
+            watch.reading(picked.map { (_, url) -> java.net.URI.create(url).host }.distinct().joinToString(", "))
             val receipts = calls.toolAll(picked.map { (_, url) -> read to JSONObject().put("url", url) })
             picked.zip(receipts).forEach { (choice, record) ->
                 record?.let(DeepResearchGate::page)?.let { choice.first.pages += page(it) }

@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.iaaa.governance.StrictLocal
+import org.ecangi.agent.iaaa.progress.WorkLog
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
 import java.util.UUID
@@ -26,12 +27,11 @@ internal object BackgroundResearchAndroidWork {
         val authority = ResearchBackgroundAuthority.current(context, spec.policyToken)
         val journal = File(context.noBackupFilesDir, "background-research/$taskId.json")
         return try {
-            val outcome = BackgroundResearchWork.advance(store, BackgroundResearchWork.Claim(taskId, lease, step), authority,
-                onStart = { notifier.show(taskId, 1, 1) }) { task, owns ->
+            val outcome = BackgroundResearchWork.advance(store, BackgroundResearchWork.Claim(taskId, lease, step), authority) { task, owns ->
                 val ledger = SourceLedger(context.filesDir)
                 ResearchTaskExecutor(ModelProviderFactory.create(context, freeFirstChat = true),
                     listOf(WebSearchNativeTool.forApp(context), ModelProviderFactory.createReadWebTool(ledger),
-                        ArithmeticNativeTool())).execute(task, journal, owns)
+                        ArithmeticNativeTool()), WorkLog.of(context, taskId)).execute(task, journal, owns)
             }
             notifier.clear(taskId)
             if (outcome == BackgroundResearchWork.Outcome.FINISHED) notifier.showResearchEnd(taskId, store.get(taskId)?.report)

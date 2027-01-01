@@ -39,6 +39,8 @@ import org.ecangi.agent.iaaa.notice.NoticeLedger
 import org.ecangi.agent.iaaa.notice.NoticeLevel
 import org.ecangi.agent.iaaa.notice.NoticeSettings
 import org.ecangi.agent.iaaa.notice.NoticeWords
+import org.ecangi.agent.iaaa.progress.ProgressWords
+import org.ecangi.agent.iaaa.progress.WorkPace
 
 private const val RECENT = 15
 private const val LOOK_MS = 2000L
@@ -76,6 +78,7 @@ internal fun noticeSettingsDialog(onClose: () -> Unit) {
                 heading(tr("للعلم فقط"))
                 kinds(NoticeLevel.INFO)
                 kinds(NoticeLevel.PROGRESS)
+                workPace()
                 heading(tr("آخر الإشعارات"))
                 recent()
                 heading(tr("ما لا يستطيع أي تطبيق ضمانه"))
@@ -136,6 +139,15 @@ private fun kindRow(kind: NoticeKind) {
             modifier = Modifier.testTag("eagle-notice-" + kind.name)
                 .named(noticeSoundLabel(kind.label, NoticeWords.sound(sound)))) { Text(NoticeWords.sound(sound)) }
     }
+}
+
+/** How often he hears where long work has got to; one tap is the next choice. */
+@Composable
+private fun workPace() {
+    val context = LocalContext.current
+    var minutes by remember { mutableStateOf(WorkPace.minutes(context)) }
+    TextButton(onClick = { minutes = WorkPace.next(minutes); WorkPace.set(context, minutes) },
+        modifier = Modifier.testTag("eagle-work-pace")) { Text(tr("رسالة عن العمل الطويل كل %s", ProgressWords.minutes(minutes * ProgressWords.MINUTE))) }
 }
 
 @Composable
