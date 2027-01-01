@@ -46,7 +46,8 @@ internal class ResearchTaskScheduling(private val store: BackgroundTaskStore,
 /** Its record is damaged or no longer fits: it can only be asked for anew. A cut call or a Stop is no such damage. */
 internal fun researchReviewRequired(task: BackgroundTaskStore.Task): Boolean =
         task.research != null && task.errorCode?.let {
-            it == "RESEARCH_REPLAY_MISMATCH" || it.startsWith("RESEARCH_JOURNAL_")
+            it == "RESEARCH_REPLAY_MISMATCH" || it == BackgroundResearchJournal.EARLIER_VERSION ||
+                it.startsWith("RESEARCH_JOURNAL_")
         } == true
 
 fun BackgroundTaskController.createResearch(spec: ResearchTaskSpec,

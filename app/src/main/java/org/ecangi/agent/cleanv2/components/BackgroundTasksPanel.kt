@@ -168,6 +168,7 @@ private suspend fun done(action: () -> Boolean): Boolean = offMain { attempted(a
 /** Why a task stands still and what he can do, never the code it is kept under. */
 internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {
     task.errorCode == null -> null
+    task.errorCode == "RESEARCH_EARLIER_VERSION" -> tr("بدأ هذا البحث قبل تحديث Eagle. احذفه واطلب البحث من جديد.")
     researchReviewRequired(task) -> tr("سجل هذا البحث تالف ولا يمكن إكماله. احذفه واطلب البحث من جديد.")
     task.errorCode == "RESEARCH_AUTHORITY_CHANGED" ->
         tr("توقف البحث لأن الخدمة أُوقفت أو تغيّرت إعدادات الخصوصية أو المزوّد. «استئناف» يكمله من حيث وصل.")
@@ -176,8 +177,7 @@ internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {
     task.errorCode == "RESEARCH_CREDIT_ENDED" -> tr("نفد رصيدك عند خدمة الذكاء. اشحنه ثم «استئناف».")
     task.errorCode == "RESEARCH_KEY_REFUSED" -> tr("رفضت الخدمة مفتاحك. تحقق منه في الإعدادات ثم «استئناف».")
     task.errorCode.startsWith("RESEARCH_") -> tr("تعذّر إكمال البحث. «استئناف» يكمله من حيث وصل.")
-    task.errorCode == BackgroundTaskWorker.OWNER_STOPPED ->
-        tr("توقفت لأن Eagle موقوف. شغّل الخدمة ثم اضغط «استئناف».")
+    task.errorCode == BackgroundTaskWorker.OWNER_STOPPED -> tr("توقفت لأن Eagle موقوف. شغّل الخدمة ثم اضغط «استئناف».")
     task.errorCode.startsWith("step_failed_") -> tr("تعذّر إكمال هذه الخطوة. «استئناف» يعيدها.")
     else -> tr("لم أجد في الصفحات المقروءة جملة تثبت النتيجة. «استئناف» يعيد الخطوة.")
 }

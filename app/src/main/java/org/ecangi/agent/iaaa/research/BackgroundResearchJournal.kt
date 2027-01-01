@@ -47,6 +47,8 @@ internal class BackgroundResearchJournal(
         /** A call that never comes back must not be paid for without end. */
         internal const val MAX_TRIES = 4
         private val VACANT = Entry("", "", null, 0)
+        /** Begun before an update that plans its steps otherwise: sound, but it cannot go on. */
+        const val EARLIER_VERSION = "RESEARCH_EARLIER_VERSION"
         const val INTERRUPTED = "RESEARCH_INTERRUPTED"
         const val OUTCOME_UNKNOWN = "RESEARCH_OUTCOME_UNKNOWN"
         const val BUDGET = "RESEARCH_BUDGET_REACHED"
@@ -175,8 +177,8 @@ internal class BackgroundResearchJournal(
         checkJournal(!DeviceKey.onPhone || MemoryCrypto.isSealed(bytes), "RESEARCH_JOURNAL_UNSEALED")
         val parsed = runCatching { StrictJson.objectOrNull(SecureJson.decode(bytes)) }.getOrNull()
             ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE")
-        checkJournal(parsed.opt("schema") == SCHEMA && parsed.opt("taskId") == taskId &&
-            parsed.opt("version") == version, "RESEARCH_REPLAY_MISMATCH")
+        checkJournal(parsed.opt("schema") == SCHEMA && parsed.opt("taskId") == taskId, "RESEARCH_REPLAY_MISMATCH")
+        checkJournal(parsed.opt("version") == version, EARLIER_VERSION)
         val rows = parsed.optJSONArray("operations") ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE")
         checkJournal(rows.length() <= MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
         return List(rows.length()) { index -> readEntry(rows, index) }

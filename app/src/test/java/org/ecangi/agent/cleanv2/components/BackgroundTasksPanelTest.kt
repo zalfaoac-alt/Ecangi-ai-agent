@@ -115,7 +115,8 @@ class BackgroundTasksPanelTest {
     @Test fun everyReasonOfAPauseHasItsOwnWords() {
         listOf("ar", "en", "fr").forEach { language -> speaking(language) {
             val words = listOf("RESEARCH_BUDGET_REACHED", "RESEARCH_CREDIT_ENDED", "RESEARCH_KEY_REFUSED",
-                "RESEARCH_OUTCOME_UNKNOWN", "RESEARCH_AUTHORITY_CHANGED").map { code ->
+                "RESEARCH_OUTCOME_UNKNOWN", "RESEARCH_AUTHORITY_CHANGED", "RESEARCH_EARLIER_VERSION",
+                "RESEARCH_REPLAY_MISMATCH").map { code ->
                 requireNotNull(pauseWords(BackgroundTaskStore.Task("id", BackgroundTaskStore.State.PAUSED,
                     listOf(BackgroundTaskStore.Step("s1", "x")), errorCode = code)))
             }

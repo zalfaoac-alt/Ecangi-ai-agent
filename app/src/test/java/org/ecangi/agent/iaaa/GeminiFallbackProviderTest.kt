@@ -76,4 +76,35 @@ class GeminiFallbackProviderTest {
             assertFalse(state.deep)
         }
     }
+
+    /** One short outage met by questions that run together is one failed try; three in a row are an outage. */
+    @Test fun questionsUnderWayTogetherCountOneOutageOnce() = runBlocking {
+        val asked = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val paid = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                asked += "paid"
+                kotlinx.coroutines.delay(20)
+                throw IOException("DeepSeek HTTP 503")
+            }
+        }
+        val free = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                asked += "free"
+                return ModelTurn("free")
+            }
+        }
+        val rest = org.ecangi.agent.iaaa.provider.PrimaryRest()
+        val p = GeminiFallbackProvider(paid, { "" }, { false }).also {
+            it.paidFirst = org.ecangi.agent.iaaa.provider.PaidFirstRoute({ true },
+                { listOf(org.ecangi.agent.iaaa.provider.FreeFirstRoute.Candidate("free", { true }, free)) },
+                { "none" }, rest)
+        }
+        suspend fun three() = org.ecangi.agent.iaaa.research.together(3, List(3) {
+            suspend { runCatching { p.complete(msgs, JSONArray(), "none") }.isSuccess } })
+        repeat(2) { assertEquals(listOf(false, false, false), three()) }
+        assertEquals(List(6) { "paid" }, asked.toList())
+        assertFalse(rest.active)
+        assertEquals("The third failure in a row is an outage", listOf(true, true, true), three())
+        assertTrue(rest.active)
+    }
 }

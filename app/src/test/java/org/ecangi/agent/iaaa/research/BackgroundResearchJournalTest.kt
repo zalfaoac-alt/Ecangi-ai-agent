@@ -94,7 +94,8 @@ class BackgroundResearchJournalTest {
             BackgroundResearchJournal(file, job, "v2") { true }.cursor()
                 .perform("WEB", "query for country A") { calls++; "receipt B" }
         }
-        assertTrue(version.exceptionOrNull() is BackgroundResearchJournal.Blocked)
+        assertEquals(BackgroundResearchJournal.EARLIER_VERSION,
+            (version.exceptionOrNull() as BackgroundResearchJournal.Blocked).code)
         assertEquals(0, calls)
     }
 

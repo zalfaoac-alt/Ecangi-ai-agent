@@ -101,7 +101,7 @@ class GeminiFallbackProvider(
             (e is java.net.UnknownHostException || e is java.net.ConnectException) &&
                 transientSoFar >= TRANSIENT_TRIES && online()
     }
-    private var transient = 0
+    private val tries = FailedTries()
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         val freeResult = tryFree(messages, tools, toolChoice) ?: paidFirst?.takeIf { BackupRoute.allowed() }?.let {
@@ -138,23 +138,25 @@ class GeminiFallbackProvider(
 
     /** His paid primary; once it is really out (no balance, or down after the retries), a free one that is ready. */
     private suspend fun paidOrFree(free: org.ecangi.agent.iaaa.provider.FreeFirstRoute, messages: JSONArray,
-                                   tools: JSONArray, toolChoice: String): ModelTurn = try {
-        checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice).also { transient = 0 }
+                                   tools: JSONArray, toolChoice: String, begun: Long = tries.begin()): ModelTurn = try {
+        checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice).also { tries.answered() }
     } catch (reached: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached) {
         throw told?.stopped(reached, true) ?: reached
     } catch (e: IOException) {
-        transient++
-        val turn = if (!fallsBack(e, transient)) null
+        val turn = if (!fallsBack(e, tries.failed(begun))) null
             else free.also { it.paidCouldNotAnswer() }.attempt(messages, tools, toolChoice)
         turn?.let { named(it, free.selectedName) } ?: throw e
     }
 
     private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
-                                  route: BackupRoute?): ModelTurn = try {
-        configuredPrimary.complete(messages, tools, toolChoice).also { transient = 0; paidFirst?.paidAnswered() }
+                                  route: BackupRoute?, begun: Long = tries.begin()): ModelTurn = try {
+        configuredPrimary.complete(messages, tools, toolChoice).also {
+            tries.answered()
+            paidFirst?.paidAnswered()
+        }
     } catch (e: Throwable) {
-        if (e is IOException) transient++
-        val gone = fallsBack(e, transient) || outage(e, transient, online)
+        val failed = if (e is IOException) tries.failed(begun) else tries.count
+        val gone = fallsBack(e, failed) || outage(e, failed, online)
         val next = route?.takeIf { gone || it.takesAnyFailure(e) }
         val checking = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null
         if (checking) throw e
@@ -211,5 +213,21 @@ class GeminiFallbackProvider(
             it.completed(org.ecangi.agent.iaaa.cognitive.DeepThinking.FALLBACK_MODEL)
         }
         return ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
+    }
+}
+
+/** Failures in a row of the paid primary. Questions under way together met one outage, which counts as one try. */
+private class FailedTries {
+    var count = 0
+        @Synchronized get
+        private set
+    private var clock = 0L
+    private var counted = 0L
+
+    @Synchronized fun begin(): Long = ++clock
+    @Synchronized fun answered() { count = 0 }
+    @Synchronized fun failed(begun: Long): Int {
+        if (begun > counted) { count++; counted = ++clock }
+        return count
     }
 }
