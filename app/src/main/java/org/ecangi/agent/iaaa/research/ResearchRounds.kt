@@ -95,8 +95,9 @@ internal class ResearchRounds(
         val verified = found.mapNotNull { verified(it, plan.pages) }
         learnings += verified
         val goal = plan.query.goal
-        val news = DeepResearchPrompts.news(reply).takeIf { verified.isNotEmpty() }
-        watch.closed(goal, news?.first.orEmpty(), news?.second == true)
+        val news = DeepResearchPrompts.news(reply)
+        // A part that gave something says what, also when the model wrote no line about it; one that gave nothing says nothing.
+        watch.closed(goal, verified.firstOrNull()?.let { news?.first ?: it.text }.orEmpty(), verified.isNotEmpty() && news?.second == true)
         return when {
             verified.isEmpty() -> Branch("Nothing verifiable was found for: $goal (query: ${plan.query.text}). Try a " +
                 "different angle: another language (that of the country, institution or original document), the " +

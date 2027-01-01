@@ -52,4 +52,30 @@ class ResearchLibraryToolTest {
         assertNull(ResearchLibraryTool.hint(emptyList()))
         assertTrue("id a" in checkNotNull(ResearchLibraryTool.hint(listOf(ResearchLibrary.row(LibraryFixture.item("a"), 1, 1)))))
     }
+
+    /** D2-08: whatever its length, everything can be read to its last character. */
+    @Test fun aLongResearchAndALongListAreReadToTheirEnd() {
+        val report = (1..9000).joinToString(" ") { "r$it" }
+        val page = (1..20000).joinToString(" ") { "p$it" }
+        library.keep(LibraryFixture.item("a", report = report), (0..5).map { LibraryFixture.page(page, "s$it") })
+        fun open(vararg args: Pair<String, Any>) = runBlocking { JSONObject(tool.execute(JSONObject(mapOf<String, Any>("id" to "a") + args))) }
+        val first = open()
+        var text = first.getString("report")
+        var next = first.optInt("report_next_from")
+        while (next > 0) open("from" to next).let { text += it.getString("report"); next = it.optInt("report_next_from") }
+        assertEquals(report, text)
+        val later = first.getJSONArray("more_pages").getJSONObject(0).getString("sourceId")
+        text = ""; next = 0
+        do { val one = open("source" to later, "from" to next).getJSONArray("pages").getJSONObject(0)
+            text += one.getString("text"); next = one.optInt("next_from") } while (next > 0)
+        assertEquals(page, text)
+        assertEquals("error", open("source" to "nowhere").getString("status"))
+        repeat(13) { library.keep(LibraryFixture.item("b$it", at = it + 5L), emptyList()) }
+        val seen = HashSet<String>()
+        var skip = 0
+        do { val rows = runBlocking { JSONObject(tool.execute(JSONObject().put("skip", skip))) }
+            rows.getJSONArray("researches").let { all -> (0 until all.length()).forEach { seen += all.getJSONObject(it).getString("id") } }
+            skip = rows.optInt("next_skip") } while (skip > 0)
+        assertEquals(14, seen.size)
+    }
 }

@@ -4,13 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** How a subject stands: in words, and as a number when it is one (a price, a rate). */
-internal data class WatchState(val words: String, val value: Double? = null, val unit: String = "", val at: Long = 0) {
+data class WatchState(val words: String, val value: Double? = null, val unit: String = "", val at: Long = 0) {
     /** Two numbers of one kind: then the numbers decide whether something changed, not an opinion about them. */
     fun sameKind(other: WatchState): Boolean = value != null && other.value != null && unit.equals(other.unit, ignoreCase = true)
 }
 
 /** Something Eagle looks at again and again for him: a price, a date, a law, a post, a page, any subject. */
-internal data class Watch(
+data class Watch(
     val id: String, val subject: String,
     /** In his words, what deserves a message; empty = any change. */
     val tellWhen: String = "",
@@ -20,7 +20,7 @@ internal data class Watch(
     val on: Boolean = true, val nextAt: Long = 0, val lookedAt: Long = 0,
     /** How it stood at the last look, and how it stood when he was last told: small steps never add up unseen. */
     val known: WatchState? = null, val told: WatchState? = null,
-    /** Every different state since the first look, oldest first. */
+    /** Every different state since the first look, oldest first; of very many, the first and the latest. */
     val history: List<WatchState> = emptyList(),
     /** Looks in a row that brought no evidence. */
     val misses: Int = 0,
@@ -46,7 +46,8 @@ internal data class Watch(
 
     data class Step(val watch: Watch, val say: Say, val news: String = "")
 
-    val finished: Boolean get() = until > 0 && nextAt > until
+    /** Android may wake Eagle late: what counts is his end, not when the look was planned. */
+    fun finished(now: Long): Boolean = until > 0 && (now > until || nextAt > until)
 
     /** Pure: what this look changes and whether he hears of it. Null = it brought no evidence. */
     fun after(look: Look?, now: Long): Step = step(look, now).let {
@@ -68,7 +69,7 @@ internal data class Watch(
         val different = told == null || !state.sameKind(told) || state.value != told.value
         // With a wish of his, the message follows the wish; without one, every real change is a message.
         val say = if (tellWhen.isBlank()) changed else look.tell && (changed || different)
-        val kept = if (changed) seen.copy(known = state, history = (history + state).takeLast(HISTORY)) else seen
+        val kept = if (changed) seen.copy(known = state, history = (history + state).let { all -> if (all.size <= HISTORY) all else all.take(1) + all.takeLast(HISTORY - 1) }) else seen
         return Step(if (say) kept.copy(told = state) else kept, if (say) Say.CHANGE else Say.NOTHING, look.news)
     }
 }

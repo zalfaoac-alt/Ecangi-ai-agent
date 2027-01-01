@@ -66,4 +66,10 @@ class WorkLogTest {
         assertTrue(WorkLog.of(folder.root, id).state().events.isEmpty())
         assertTrue(runCatching { WorkLog.of(folder.root, "../chat_sessions") }.isFailure)
     }
+
+    @Test fun aLongOrderIsKeptToItsLastWord() {
+        val words = "كلمة ".repeat(3000) + "النهاية"
+        assertTrue(log().order(WorkLog.Wish.CHANGE, words))
+        assertEquals(words, log().state().orders.single().words)
+    }
 }

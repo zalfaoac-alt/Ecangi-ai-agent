@@ -29,7 +29,15 @@ internal class WatchStore(private val file: File) {
     fun still(begun: Watch): Boolean = runCatching { get(begun.id)?.let { it.on && it.turn == begun.turn } == true }.getOrDefault(false)
 
     fun turn(id: String, on: Boolean, now: Long): Watch? =
-        update(id) { it.copy(on = on, turn = it.turn + 1, nextAt = if (on) now else it.nextAt, until = if (on && it.finished) 0 else it.until, misses = 0) }
+        update(id) { it.copy(on = on, turn = it.turn + 1, nextAt = if (on) now else it.nextAt, until = if (on && it.finished(now)) 0 else it.until, misses = 0) }
+
+    /** From a copy of his memory: what this phone does not have comes back at rest, and he sets it going himself. */
+    fun mergeFrom(copy: List<Watch>): Int = synchronized(LOCK) {
+        val rows = read()
+        val missing = copy.filter { w -> rows.none { it.id == w.id } }.map { it.copy(on = false, turn = it.turn + 1, owed = "") }
+        if (missing.isNotEmpty()) write(rows + missing)
+        missing.size
+    }
 
     fun remove(id: String): Boolean = synchronized(LOCK) {
         val rows = read()
@@ -43,11 +51,12 @@ internal class WatchStore(private val file: File) {
     private fun write(rows: List<Watch>) = SecureJson.write(file, WatchCodec.encode(rows))
 
     companion object {
+        const val FILE_NAME = "watches.json"
         private val LOCK = Any()
         private const val ID_LENGTH = 8
         fun of(context: Context): WatchStore {
             DeviceKey.init(context)
-            return WatchStore(File(context.filesDir, "watches.json"))
+            return WatchStore(File(context.filesDir, FILE_NAME))
         }
     }
 }

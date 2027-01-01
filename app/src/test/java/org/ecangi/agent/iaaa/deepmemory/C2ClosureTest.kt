@@ -322,4 +322,22 @@ class C2ClosureTest {
         marker.writeText("EAGLE-RESTORE-1X $fp 1")
         assertTrue(damaged { MemoryRestoreJournal(marker, 4, baselined = true).baselinedRecord() })
     }
+
+    @Test fun watchesComeBackAtRestBesideWhatIsHereAndALostOneIsReported() {
+        val world = World()
+        val here = world.extras.watches.add("here", "", 60, 0, 1)
+        val copy = listOf(org.ecangi.agent.iaaa.watch.Watch("far", "gold", on = true))
+        val extras = JSONObject().put("v", 1).put("watches", org.json.JSONArray(org.ecangi.agent.iaaa.watch.WatchCodec.encode(copy)))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1).put(BackupExtras.FIELD, extras).toString())
+        val baseline = MemoryRestoreVerification.Baseline.capture(world.actual())
+        BackupExtras.restore(world.extras, requireNotNull(input.extras))
+        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts, world.summaries,
+            world.sessions, emptyList(), world.notes, world.extras), baseline).missing
+        assertEquals(emptyList<String>(), check())
+        assertEquals(false, world.extras.watches.get("far")?.on)
+        world.extras.watches.remove(here.id)
+        assertEquals(listOf("watches (1)"), check())
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { BackupExtras.parse(JSONObject().put("v", 1)
+            .put("watches", org.json.JSONArray(org.ecangi.agent.iaaa.watch.WatchCodec.encode(copy + copy)))) }
+    }
 }

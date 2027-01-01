@@ -14,6 +14,9 @@ import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
+import org.ecangi.agent.iaaa.watch.Watch
+import org.ecangi.agent.iaaa.watch.WatchCodec
+import org.ecangi.agent.iaaa.watch.WatchStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,7 +43,7 @@ object BackupExtras {
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store } +
-        PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
+        PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + WatchStore.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -71,6 +74,7 @@ object BackupExtras {
         val schedules = ScheduleStore(File(dir, "schedules.json"))
         internal val promises = PromiseStore(dir)
         val topics = ThreadLedger(File(dir, ThreadLedger.FILE_NAME))
+        internal val watches = WatchStore(File(dir, WatchStore.FILE_NAME))
         val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
         private val inbox = ExperienceInbox(File(dir, ExperienceInbox.FILE_NAME))
 
@@ -97,10 +101,11 @@ object BackupExtras {
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
         val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
         val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false,
-        val usageHistoryIncomplete: Boolean = false, val topics: List<ThreadLedger.Card> = emptyList()
+        val usageHistoryIncomplete: Boolean = false, val topics: List<ThreadLedger.Card> = emptyList(),
+        val watches: List<Watch> = emptyList()
     ) {
         val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
-            promises.isEmpty() && topics.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
+            promises.isEmpty() && topics.isEmpty() && watches.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -133,6 +138,7 @@ object BackupExtras {
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
             .put("topics", ThreadLedger.encode(s.topics.all()))
+            .put("watches", JSONArray(WatchCodec.encode(s.watches.all())))
             .put("learning", ExperienceCodec.encode(s.learned()))
             .apply {
                 if (usage.historyIncomplete) put("usage_history_incomplete", true)
@@ -214,7 +220,13 @@ object BackupExtras {
         val providers = DynamicProviderBackup.parse(root)
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
             reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete,
-            if (root.has("topics")) ThreadLedger.decode(root.getJSONArray("topics")) else emptyList())
+            if (root.has("topics")) ThreadLedger.decode(root.getJSONArray("topics")) else emptyList(),
+            if (root.has("watches")) watches(root.getJSONArray("watches")) else emptyList())
+    }
+
+    private fun watches(rows: JSONArray): List<Watch> = WatchCodec.decode(rows.toString()).also { all ->
+        require(all.map { it.id }.toSet().size == all.size && all.all { it.id.isNotBlank() && it.subject.isNotBlank() &&
+            it.everyMinutes >= Watch.SOONEST }) { "invalid watch" }
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -225,6 +237,7 @@ object BackupExtras {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
         if (p.topics.isNotEmpty()) s.topics.mergeFrom(p.topics)
+        if (p.watches.isNotEmpty()) s.watches.mergeFrom(p.watches)
         s.learning.mergeFrom(p.learning)
         return Counts(
         days = s.usage.mergeDays(p.usage, p.usageHistoryIncomplete),

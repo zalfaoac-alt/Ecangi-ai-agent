@@ -34,20 +34,22 @@ internal object LibraryKeeper {
         if (coroutineContext[TemporaryChat.Key] != null || MemorySwitch.off(context)) return
         val under = coroutineContext[Under]
         val id = under?.id ?: answer.turn.ifEmpty { return }
-        runCatching {
+        val kept = runCatching {
             val written = written(answer.text)
             entry(id, under?.question ?: question, written?.answer ?: answer.text, written?.citations.orEmpty(), answer, from?.name)
-                ?.let { (item, pages) -> ResearchLibrary.of(context).keep(item.copy(chat = from?.chat.orEmpty()), pages) }
-        }
+                ?.let { (item, pages) -> item.copy(chat = from?.chat.orEmpty()) to pages }
+        }.getOrNull() ?: return
+        LibraryOwed.keep(context, kept)
     }
 
     fun fromTask(context: Context, id: String, question: String, report: ResearchTaskReport, answer: AgentAnswer, project: String?) {
         if (MemorySwitch.off(context)) return
-        runCatching {
+        val kept = runCatching {
             entry(id, question, report.answer,
-                VerificationCodec.decode(report.verification)?.validCitations?.values.orEmpty(), answer, project)?.let { (item, pages) ->
-                ResearchLibrary.of(context).keep(item.copy(complete = report.assessedComplete), pages) }
-        }
+                VerificationCodec.decode(report.verification)?.validCitations?.values.orEmpty(), answer, project)
+                ?.let { (item, pages) -> item.copy(complete = report.assessedComplete) to pages }
+        }.getOrNull() ?: return
+        LibraryOwed.keep(context, kept)
     }
 
     /** Names the earlier researches that bear on his question; the model opens one when it needs it. */

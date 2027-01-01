@@ -32,6 +32,9 @@ internal object LibraryCopies {
             getString("trouble", null)?.let { t -> Trouble.entries.firstOrNull { it.name == t } }, getLong("proven", 0))
     }
 
+    /** Pure: a missing credential needs him; a full phone or a folder out of reach may be over at the next try. */
+    fun again(trouble: Trouble?): Boolean = trouble != null && trouble != Trouble.NO_CREDENTIAL
+
     /** With every timed copy of the memory, and when he asks. True when every place holds all of it, read back. */
     suspend fun run(context: Context, now: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) { turn.withLock {
         val trouble = try { write(context, now) } catch (e: CancellationException) { throw e } catch (e: Exception) {

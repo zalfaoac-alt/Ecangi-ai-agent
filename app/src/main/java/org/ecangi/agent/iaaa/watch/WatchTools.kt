@@ -40,8 +40,10 @@ internal class WatchTools(private val store: () -> WatchStore, private val plan:
             """{"type":"object","properties":{"subject":{"type":"string"},"tell_when":{"type":"string"},"every_minutes":{"type":"integer","minimum":15},"until":{"type":"string","description":"Local date, or date and time, after which it ends; leave out to go on until he stops it"},"id":{"type":"string","description":"An existing watch to change"}}}""",
             changes = true, ::start),
         tool(LIST, "What Eagle watches for the owner: each subject with its present state, when it was last looked at and every " +
-            "change since it began.", """{"type":"object","properties":{}}""", changes = false) {
-            JSONObject().put("watches", JSONArray(store().all().map(::row)))
+            "change since it began. Pass an id to read every change of that one.",
+            """{"type":"object","properties":{"id":{"type":"string"}}}""", changes = false) { a ->
+            val id = a.optString("id").trim()
+            JSONObject().put("watches", JSONArray(store().all().filter { id.isEmpty() || it.id == id }.map { row(it, if (id.isEmpty()) SHOWN else it.history.size) }))
         },
         tool(STOP, "Stop watching one subject by its id. What was seen is kept.",
             """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""", changes = true) { a ->
@@ -83,11 +85,12 @@ internal class WatchTools(private val store: () -> WatchStore, private val plan:
             .put("note", "The first look comes within minutes when the phone is online. Android may shift a look when the battery is saved.")
     } ?: wrong("the change could not be read back")
 
-    private fun row(w: Watch) = JSONObject().put("id", w.id).put("subject", w.subject).put("tell_when", w.tellWhen)
+    private fun row(w: Watch, shown: Int = SHOWN) = JSONObject().put("id", w.id).put("subject", w.subject).put("tell_when", w.tellWhen)
         .put("every_minutes", w.everyMinutes).put("on", w.on).put("state_now", w.known?.words ?: "not looked at yet")
         .put("last_look", if (w.lookedAt == 0L) "" else Stamp.full(w.lookedAt)).put("looks_without_evidence", w.misses)
         .put("until", if (w.until == 0L) "" else Stamp.full(w.until))
-        .put("changes", JSONArray(w.history.takeLast(SHOWN).map { Stamp.full(it.at) + ": " + it.words }))
+        .put("changes_in_all", w.history.size)
+        .put("changes", JSONArray(w.history.takeLast(shown).map { Stamp.full(it.at) + ": " + it.words }))
 
     private fun end(text: String): Long? = runCatching { LocalDateTime.parse(text) }
         .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrNull()

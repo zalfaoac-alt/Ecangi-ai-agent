@@ -32,6 +32,7 @@ import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.library.LibraryItem
+import org.ecangi.agent.iaaa.library.LibraryOwed
 import org.ecangi.agent.iaaa.library.LibraryRow
 import org.ecangi.agent.iaaa.library.ResearchLibrary
 
@@ -61,6 +62,11 @@ internal fun libraryScreen(onClose: () -> Unit) {
         failed = read.isFailure
         read.onSuccess { shelf = it }
     }
+    var owed by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        owed = offMain { runCatching { LibraryOwed.of(context).run { retry(library).toList().also { seen() } } }.getOrDefault(emptyList()) }
+        version++
+    }
     fun act(work: () -> Unit) { scope.launch { failed = offMain { runCatching(work) }.isFailure; version++ } }
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-library"),
         title = { Text(tr("مكتبة البحوث (%s)", shelf?.rows?.size ?: 0)) },
@@ -72,6 +78,8 @@ internal fun libraryScreen(onClose: () -> Unit) {
                     TextButton(onClick = { view = LibraryView.COPIES }, modifier = Modifier.testTag("library-copies")) { Text(tr("النسخ والمساحة")) }
                 }
                 if (failed) Text(tr("تعذّرت قراءة المكتبة أو تغييرها. حاول مرة أخرى."), Modifier.announced(), color = MaterialTheme.colorScheme.error)
+                if (owed.isNotEmpty()) Text(tr("لم أستطع حفظ هذه في المكتبة، وأجوبتها باقية في محادثاتها: %s", owed.joinToString("، ") { it.take(LINE) }),
+                    Modifier.announced(), color = MaterialTheme.colorScheme.error)
                 val now = shelf
                 when {
                     now == null -> Text(tr("جارٍ التحميل…"))

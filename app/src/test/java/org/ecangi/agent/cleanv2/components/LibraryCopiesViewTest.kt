@@ -31,4 +31,9 @@ class LibraryCopiesViewTest {
         assertTrue("2 researches, 5 MB" in pages && "stay" in pages)
         assertTrue("trash" in LibraryCopyWords.offer(LibraryRoom.Offer(LibraryRoom.Way.OLD, setOf("a"), 1)))
     }
+
+    @Test fun anEmptyLibraryProvesNothingAndAnIncompleteCopyIsNamed() {
+        assertFalse("succeeded" in LibraryCopyWords.trial(0, 0))
+        assertTrue("incomplete" in LibraryCopyWords.restored(LibraryBackup.Restored(1, 2, 0, partial = true)))
+    }
 }

@@ -38,11 +38,11 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
         true
     }
 
-    /** His own order. False when it could not be kept: then he is told, never left to think it was taken. */
+    /** His own order, every word of it. False when it could not be kept: then he is told, never left to think it was taken. */
     fun order(wish: Wish, words: String = ""): Boolean = synchronized(this) {
         val old = state()
         if (old.closed) return@synchronized false
-        val next = old.copy(orders = old.orders + Order(now(), wish, words.trim().take(LONGEST)))
+        val next = old.copy(orders = old.orders + Order(now(), wish, words.trim()))
         runCatching { write(next); known = next }.isSuccess
     }
 

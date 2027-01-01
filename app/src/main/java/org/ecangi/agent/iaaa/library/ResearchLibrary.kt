@@ -36,6 +36,9 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     fun pages(id: String): List<LibraryPage> =
         synchronized(LOCK) { read(pagesFile(id))?.let(LibraryCodec::pages).orEmpty() }
 
+    /** One research with its pages as they stand at one moment: never the new report beside the old pages. */
+    fun whole(id: String): Pair<LibraryItem, List<LibraryPage>>? = synchronized(LOCK) { item(id)?.let { it to pages(id) } }
+
     /** What he asked before that bears on [query], best first. */
     fun find(query: String, most: Int, project: String? = null): List<LibraryRow> =
         all().filter { project == null || it.project == project }.let { rows ->

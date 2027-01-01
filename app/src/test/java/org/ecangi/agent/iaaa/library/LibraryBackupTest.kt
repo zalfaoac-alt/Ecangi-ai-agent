@@ -54,7 +54,7 @@ class LibraryBackupTest {
         assertEquals("nothing changed, nothing written", LibraryBackup.Written(3, 0, true), write())
         library.dropPages(setOf("r0"))
         assertEquals(LibraryBackup.Written(3, 1, true), write())
-        assertEquals(3, files().size)
+        assertEquals("three parts and their list", 4, files().size)
         assertEquals(2, files().intersect(before).size)
         assertEquals(5, LibraryBackup.proven(library, LibraryBackup.read(place, code.toCharArray())))
     }
@@ -75,14 +75,14 @@ class LibraryBackupTest {
         assertFalse(write(silent).whole)
         assertTrue(files().containsAll(good))
         assertTrue(write().whole)
-        assertEquals(1, files().size)
+        assertEquals(2, files().size)
         assertEquals(3, LibraryBackup.proven(library, LibraryBackup.read(place, code.toCharArray())))
     }
 
     @Test fun aFileThatRottedInTheFolderIsWrittenAgainAndCountedWhenRead() {
         fill(1)
         write()
-        val file = File(dir, files().single())
+        val file = File(dir, files().single { "-0001-" in it })
         file.writeBytes(file.readBytes().also { it[it.size - 3] = (it[it.size - 3] + 1).toByte() })
         assertEquals(1, LibraryBackup.read(place, code.toCharArray()).damaged)
         assertEquals(LibraryBackup.Written(1, 1, true), write())
@@ -92,7 +92,7 @@ class LibraryBackupTest {
     @Test fun anotherSecretOpensNothingAndSaysSo() {
         fill(1); write()
         val read = LibraryBackup.read(place, RecoveryCode.create().toCharArray())
-        assertEquals(listOf(1, 1, 0), listOf(read.files, read.foreign, read.items.size))
+        assertEquals(listOf(2, 2, 0), listOf(read.files, read.foreign, read.items.size))
     }
 
     @Test fun afterANewCredentialTheNewFilesReplaceTheOldOnesAndStrangersStay() {
@@ -104,7 +104,7 @@ class LibraryBackupTest {
         assertTrue(write().whole)
         assertTrue("holiday.jpg" in files())
         assertEquals(1, LibraryBackup.proven(library, LibraryBackup.read(place, other.toCharArray())))
-        assertEquals(2, files().size)
+        assertEquals(3, files().size)
         assertNotEquals(old, files())
     }
 
@@ -115,5 +115,41 @@ class LibraryBackupTest {
         write()
         assertEquals(listOf("r1"), LibraryBackup.read(place, code.toCharArray()).items.map { it.first.id })
         assertEquals(0, LibraryBackup.restore(library, read).added)
+    }
+
+    /** D2-04: cut at every single step of a copy of many parts, over an older one; each time both old and new are judged. */
+    @Test fun aCutAtAnyStepOfManyPartsLosesNothingAndIsNeverCalledWholeWhenItIsNot() {
+        fill(4, chars = 1_500_000); write()
+        val before = library.all().map { it.id }.toSet()
+        val start = dir.listFiles().orEmpty().associate { it.name to it.readBytes() }
+        library.keep(LibraryFixture.item("r0", at = 50, report = "renewed"), listOf(LibraryFixture.page("y".repeat(1_500_000))))
+        library.keep(LibraryFixture.item("r9", at = 99), listOf(LibraryFixture.page("z".repeat(1_500_000))))
+        var step = 0
+        var finished = false
+        while (!finished) {
+            dir.listFiles().orEmpty().forEach { it.delete() }
+            start.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
+            var left = step++
+            fun cut() { if (left-- == 0) throw IOException("cut") }
+            val failing = object : MemoryBackupSlots.Place by place {
+                override fun write(name: String, bytes: ByteArray) { cut(); place.write(name, bytes) }
+                override fun delete(name: String) { cut(); place.delete(name) }
+            }
+            finished = runCatching { write(failing) }.isSuccess
+            val read = LibraryBackup.read(place, code.toCharArray())
+            assertTrue("step $step", read.items.map { it.first.id }.containsAll(before))
+            assertFalse("step $step", read.partial)
+        }
+        assertTrue("every step was tried", step > 4)
+        assertEquals(5, LibraryBackup.proven(library, LibraryBackup.read(place, code.toCharArray())))
+    }
+
+    @Test fun aCopyThatLacksOnePartSaysSo() {
+        fill(5, chars = 1_500_000); write()
+        File(dir, files().first { "-0002-" in it }).delete()
+        val read = LibraryBackup.read(place, code.toCharArray())
+        assertTrue(read.partial)
+        val back = LibraryBackup.restore(ResearchLibrary(File(tmp.root, "fresh")), read)
+        assertTrue(back.partial && back.added in 1..4)
     }
 }

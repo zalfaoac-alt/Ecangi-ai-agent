@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ask
+import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.library.ResearchLibraryTool
 import org.json.JSONArray
@@ -62,6 +63,23 @@ internal object WatchLook {
             .put(JSONObject().put("role", "user").put("content", user.toString()))
     }
 
+    /**
+     * A quote that exists does not prove the figure beside it. The value must stand in the quote itself (or the quote
+     * writes it in words, and then it holds no figure at all); every figure of the state must stand in what was read.
+     */
+    private fun figuresStand(state: String, value: Double?, evidence: String, material: List<String>): Boolean {
+        val quoted = NumberTokens.extract(evidence).mapNotNull(String::toDoubleOrNull)
+        if (value != null && quoted.isNotEmpty() && quoted.none { q -> SCALES.any { near(q * it, value) } }) return false
+        val stated = NumberTokens.extract(state)
+        if (stated.isEmpty()) return true
+        val read = material.filter { SourceSupportChecker().textContainsQuote(it, evidence) }.flatMapTo(HashSet()) { NumberTokens.extract(it) }
+            .mapNotNull(String::toDoubleOrNull)
+        return stated.mapNotNull(String::toDoubleOrNull).all { s -> read.any { r -> SCALES.any { near(r * it, s) || near(s * it, r) } } }
+    }
+
+    private val SCALES = listOf(1.0, 1e3, 1e6, 1e9, 1e12)
+    private fun near(a: Double, b: Double) = kotlin.math.abs(a - b) <= 1e-9 * maxOf(1.0, kotlin.math.abs(a), kotlin.math.abs(b))
+
     fun parse(raw: String?, material: List<String>): Watch.Look? {
         val text = raw ?: return null
         val o = runCatching { JSONObject(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1)) }.getOrNull() ?: return null
@@ -72,6 +90,7 @@ internal object WatchLook {
             material.any { checker.textContainsQuote(it, evidence) }
         if (!proven) return null
         val value = (o.opt("value") as? Number)?.toDouble()?.takeIf { it.isFinite() }
+        if (!figuresStand(state, value, evidence, material)) return null
         return Watch.Look(WatchState(state, value, o.optString("unit").trim()), o.opt("changed") == true, o.opt("tell") == true,
             (o.opt("news") as? String)?.trim()?.ifEmpty { null } ?: state, evidence)
     }

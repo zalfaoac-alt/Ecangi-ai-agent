@@ -41,7 +41,7 @@ class ProgressWordsTest {
         val text = ProgressWords.message("أسعار الشحن", state(Event(at(3), Kind.FOUND, "g1", "شركتان أوقفتا الخط"),
             Event(at(3), Kind.CLOSED, "g1", ""), Event(at(6), Kind.CLOSED, "g2", ""),
             Event(at(6), Kind.READING, "a.example", "a.example"), said = 0), at(6))
-        assertEquals("أسعار الشحن، بعد 6 دقائق.\nأنجزتُ 2 من 5.\n" +
+        assertEquals("أسعار الشحن، بعد 6 دقائق.\nبحثتُ في 2 من 5 نقاط، ووجدتُ ما يفيد في 1 منها.\n" +
             "الأهم حتى الآن (لم يُراجع بعد): شركتان أوقفتا الخط\nأقرأ الآن: a.example\n" +
             "الباقي من الخطة الحالية تقريباً 9 دقائق.", text)
     }
@@ -61,5 +61,12 @@ class ProgressWordsTest {
     @Test fun minutesAreWrittenAsTheyAreSaid() {
         assertEquals(listOf("أقل من دقيقة", "دقيقة واحدة", "دقيقتين", "10 دقائق", "11 دقيقة"),
             listOf(0, 1, 2, 10, 11).map { ProgressWords.minutes(it * minute) })
+    }
+
+    @Test fun aPartThatGaveNothingIsNotCountedAsAFind() {
+        val closed = (1..3).map { Event(at(3), Kind.CLOSED, "g$it", "") }.toTypedArray()
+        assertTrue("في 3 من 5 نقاط، ووجدتُ ما يفيد في 0 منها" in ProgressWords.message("x", state(*closed, said = 0), at(7)))
+        val one = state(*closed, Event(at(3), Kind.FOUND, "g2", "شركتان"), said = 0)
+        assertTrue("ما يفيد في 1 منها" in ProgressWords.line(one))
     }
 }

@@ -36,4 +36,13 @@ class WatchStoreTest {
         assertEquals(listOf("gold"), store.all().map { it.subject })
         assertTrue(tmp.root.listFiles().orEmpty().none { "secret subject" in it.readText() })
     }
+
+    @Test fun fromACopyAWatchComesBackAtRestAndNothingHereChanges() {
+        val here = store.add("here", "", 60, 0, 1)
+        val copy = listOf(here.copy(subject = "other words"), Watch("far", "gold", on = true, nextAt = 5, owed = "x"))
+        assertEquals(1, store.mergeFrom(copy))
+        assertEquals("here", store.get(here.id)?.subject)
+        assertEquals(listOf(false, ""), store.get("far")!!.let { listOf(it.on, it.owed) })
+        assertEquals("a second time changes nothing", 0, store.mergeFrom(copy))
+    }
 }

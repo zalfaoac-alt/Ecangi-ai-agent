@@ -50,11 +50,13 @@ internal object LibraryCopyWords {
     fun proven(at: Long): String = if (at == 0L) tr("لم تُجرَّب استعادتها بعد.") else tr("جُرّبت استعادتها كاملة: %s", Stamp.full(at))
 
     fun trial(proven: Int, all: Int): String =
-        if (proven == all) tr("التجربة ناجحة: عادت كل البحوث (%s) حرفاً بحرف.", all)
+        if (all == 0) tr("لا بحوث في المكتبة بعد، فلا شيء يُجرَّب الآن.")
+        else if (proven == all) tr("التجربة ناجحة: عادت كل البحوث (%s) حرفاً بحرف.", all)
         else tr("عاد %s من %s. اضغط «انسخ الآن» ثم جرّب من جديد، وتأكد من كلمة السر.", proven, all)
 
     fun restored(r: LibraryBackup.Restored?): String = when {
         r == null -> tr("لا نسخة مكتبة هنا تُفتح بهذه الكلمة.")
+        r.partial -> tr("النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.", r.added, r.known)
         r.damaged > 0 -> tr("عاد %s من البحوث، وكان %s معك أصلاً، و%s من الملفات تالف لم يُفتح.", r.added, r.known, r.damaged)
         else -> tr("عاد %s من البحوث، وكان %s معك أصلاً.", r.added, r.known)
     }

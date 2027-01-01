@@ -62,13 +62,19 @@ class WatchTest {
     }
 
     @Test fun itEndsWhenItsTimeIsOver() {
-        assertFalse(watch.copy(nextAt = 5).finished)
-        assertTrue(watch.copy(until = 4, nextAt = 5).finished)
+        assertFalse(watch.copy(nextAt = 5).finished(1))
+        assertTrue(watch.copy(until = 4, nextAt = 5).finished(1))
     }
 
     @Test fun everyFieldSurvivesTheStore() {
         val full = watch.copy(tellWhen = "أقل", until = 9, on = false, misses = 2, turn = 4, owed = "x").then(look(900.5)).watch
             .copy(owed = "y", told = WatchState("كلام", null, "", 3))
         assertEquals(listOf(full, watch), WatchCodec.decode(WatchCodec.encode(listOf(full, watch))))
+    }
+
+    @Test fun ofVeryManyChangesTheFirstAndTheLatestStay() {
+        var w = watch
+        repeat(2100) { w = w.then(look(it.toDouble()), it + 1L).watch }
+        assertEquals(listOf(0.0, 2099.0), listOf(w.history.first(), w.history.last()).map { it.value })
     }
 }

@@ -44,9 +44,12 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         }
 
         /** Pure: when the next look is due; null = nothing to watch. */
-        internal fun next(all: List<Watch>): Long? = all.filter { it.on }.minOfOrNull { it.nextAt }
+        internal fun next(all: List<Watch>): Long? = all.filter { it.on }.minOfOrNull(::wake)
 
-        internal fun due(all: List<Watch>, now: Long): List<Watch> = all.filter { it.on && it.nextAt <= now }.sortedBy { it.nextAt }
+        internal fun due(all: List<Watch>, now: Long): List<Watch> = all.filter { it.on && wake(it) <= now }.sortedBy(::wake)
+
+        /** The next look, or the moment after his end when that comes first. */
+        private fun wake(w: Watch): Long = if (w.until > 0) minOf(w.nextAt, w.until + 1) else w.nextAt
     }
 
     override suspend fun doWork(): Result {
@@ -64,7 +67,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             }
             for (watch in due(store.all(), System.currentTimeMillis())) {
                 if (permit?.holds() != true) break
-                if (watch.finished) { end(context, store, watch); continue }
+                if (watch.finished(System.currentTimeMillis())) { end(context, store, watch); continue }
                 val look = try {
                     DailyWork.whileOn(permit, { store.still(watch) }) { look(context, watch) }
                 } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }

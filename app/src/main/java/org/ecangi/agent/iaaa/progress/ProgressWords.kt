@@ -33,7 +33,7 @@ internal object ProgressWords {
         val found = state.events.filter { it.kind == Kind.FOUND && it.text.isNotBlank() }
         val best = found.lastOrNull { it.major } ?: found.lastOrNull()
         return listOfNotNull(head,
-            if (planned.isEmpty()) null else tr("أنجزتُ %s من %s.", done, planned.size),
+            if (planned.isEmpty()) null else searched(state, done, planned.size),
             when {
                 best == null -> tr("لم أجد بعد ما يجيب عن سؤالك.")
                 found.none { it.at > since } && state.said != null ->
@@ -49,8 +49,15 @@ internal object ProgressWords {
     /** One line for the lasting notice. */
     fun line(state: WorkLog.State): String {
         val planned = state.events.count { it.kind == Kind.PLANNED }
-        return listOfNotNull(if (planned == 0) null else tr("أنجزتُ %s من %s.", done(state), planned),
+        return listOfNotNull(if (planned == 0) null else searched(state, done(state), planned),
             doing(state)).joinToString(" ").ifEmpty { tr("العمل مستمر") }
+    }
+
+    /** A part that was searched and gave nothing is never counted as one that found something. */
+    private fun searched(state: WorkLog.State, done: Int, planned: Int): String {
+        val goals = state.events.filter { it.kind == Kind.PLANNED }.mapTo(HashSet()) { it.key }
+        val fruitful = state.events.count { it.kind == Kind.FOUND && it.key in goals }
+        return tr("بحثتُ في %s من %s نقاط، ووجدتُ ما يفيد في %s منها.", done, planned, fruitful)
     }
 
     private fun done(state: WorkLog.State): Int {

@@ -1603,7 +1603,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 %s، بعد %s.	%s, after %s.	%s, après %s.
 بدأتُ، وهذه خطتي:	I have started. This is my plan:	J’ai commencé. Voici mon plan :
 و%s غيرها.	And %s more.	Et %s autres.
-أنجزتُ %s من %s.	Finished %s of %s.	Terminé : %s sur %s.
 لم أجد بعد ما يجيب عن سؤالك.	I have not yet found anything that answers your question.	Je n’ai encore rien trouvé qui réponde à votre question.
 لا جديد منذ آخر رسالة. الأهم حتى الآن (لم يُراجع بعد): %s	Nothing new since the last message. Most important so far (not reviewed yet): %s	Rien de nouveau depuis le dernier message. Le plus important jusqu’ici (pas encore vérifié) : %s
 الأهم حتى الآن (لم يُراجع بعد): %s	Most important so far (not reviewed yet): %s	Le plus important jusqu’ici (pas encore vérifié) : %s
@@ -1762,3 +1761,11 @@ Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permi
 Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagle is stopped now. Resume it, then approve again.	Eagle est arrêté. Relancez-le, puis acceptez à nouveau.
 تعذّرت قراءة ما ينتظر موافقتك.	What waits for your approval could not be read.	Ce qui attend votre accord n'a pas pu être lu.
 لا تنفّذه	Don't do it	Ne pas l'exécuter
+بحثتُ في %s من %s نقاط، ووجدتُ ما يفيد في %s منها.	Searched %s of %s points and found something useful in %s of them.	Recherché %s points sur %s, avec quelque chose d'utile pour %s d'entre eux.
+بحث لم يُحفظ في المكتبة	A research was not saved in the library	Une recherche n'a pas été enregistrée dans la bibliothèque
+الهاتف ممتلئ، فلم أحفظ: %s	The phone is full, so I did not save: %s	Le téléphone est plein, je n'ai donc pas enregistré : %s
+تعذّر حفظ: %s	Could not save: %s	Impossible d'enregistrer : %s
+جوابه باقٍ في المحادثة، وسأحاول حفظه من جديد.	Its answer is still in the chat, and I will try to save it again.	Sa réponse reste dans la discussion, et j'essaierai de nouveau de l'enregistrer.
+لم أستطع حفظ هذه في المكتبة، وأجوبتها باقية في محادثاتها: %s	I could not save these in the library; their answers are still in their chats: %s	Je n'ai pas pu enregistrer ceci dans la bibliothèque ; les réponses restent dans leurs discussions : %s
+لا بحوث في المكتبة بعد، فلا شيء يُجرَّب الآن.	There are no researches in the library yet, so there is nothing to try now.	Il n'y a pas encore de recherches dans la bibliothèque : rien à essayer pour l'instant.
+النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.	The copy is incomplete: some of its files are not in this place. %s researches came back, and %s were already here.	La copie est incomplète : certains de ses fichiers ne sont pas à cet endroit. %s recherches sont revenues, et %s étaient déjà là.

@@ -18,7 +18,7 @@ internal class RestoreExtrasComparison(
         val extras = input.extras
         val stores = a.extras
         val sections = listOf("usage", "sources", "events", "decisions", "settings", "localSchedules",
-            "promises", "topics", DynamicProviderBackup.FIELD)
+            "promises", "topics", "watches", DynamicProviderBackup.FIELD)
         if (extras == null && sections.none(b.o::has)) return@with
         if (stores == null) {
             missing["local ledgers unreadable"] = 1
@@ -34,7 +34,9 @@ internal class RestoreExtrasComparison(
             PromiseReminderRestoreVerification.verify(extras, b.o, stores.schedules, missing)
         }
         if (b.o.has("localSchedules")) localSchedules(stores)
-        if (rows.topics.isNotEmpty() || b.o.has("topics")) topics(rows, stores)
+        if (rows.topics.isNotEmpty() || b.o.has("topics")) lines("topic cards", "topics", topicLines(rows.topics, digests)) { topicLines(stores.topics.all(), digests) }
+        if (rows.watches.isNotEmpty() || b.o.has("watches"))
+            lines("watches", "watches", watchLines(rows.watches, digests)) { watchLines(stores.watches.all(), digests) }
         compareLedgers(rows, stores, extras != null)
     }
 
@@ -79,16 +81,15 @@ internal class RestoreExtrasComparison(
     }
 
     /** Every line of the copy is here now, and every line that was here before is still as it was. */
-    private fun topics(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
-        section("topic cards") {
-            val here = topicLines(stores.topics.all(), digests)
-            topicLines(extras.topics, digests).forEach { (id, content) ->
-                val before = b.get("topics", id)
-                if (here[id] != (before ?: content)) miss("topic cards") else if (before == null) restored++ else preserved++
+    private fun lines(name: String, key: String, incoming: Map<String, String>, now: () -> Map<String, String>) = with(tally) {
+        section(name) {
+            val here = now()
+            incoming.forEach { (id, content) ->
+                val before = b.get(key, id)
+                if (here[id] != (before ?: content)) miss(name) else if (before == null) restored++ else preserved++
             }
-            val incoming = topicLines(extras.topics, digests).keys
-            b.map("topics").keys().asSequence().filterNot { it in incoming }.forEach { id ->
-                if (here[id] != b.get("topics", id)) miss("topic cards")
+            b.map(key).keys().asSequence().filterNot { it in incoming }.forEach { id ->
+                if (here[id] != b.get(key, id)) miss(name)
             }
         }
     }
@@ -188,6 +189,10 @@ internal class RestoreExtrasComparison(
 
 internal fun topicLines(cards: List<ThreadLedger.Card>, digests: RestoreDigests): Map<String, String> =
     cards.flatMap { c -> c.lines.map { "${c.id}/${it.id}" to digests.hash(it.kind, it.text, it.done, it.his) } }.toMap()
+
+/** What he asked for; how it stood last belongs to the phone that looks. */
+internal fun watchLines(all: List<org.ecangi.agent.iaaa.watch.Watch>, digests: RestoreDigests): Map<String, String> =
+    all.associate { it.id to digests.hash(it.subject, it.tellWhen, it.everyMinutes) }
 
 private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))

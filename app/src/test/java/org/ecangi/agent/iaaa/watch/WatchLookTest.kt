@@ -48,4 +48,16 @@ class WatchLookTest {
         assertEquals(2, asked!!.length())
         assertTrue("2600 USD" in WatchLook.question(watch))
     }
+
+    /** D2-09: a true quote beside a wrong figure is no proof of that figure. */
+    @Test fun aFigureThatDoesNotStandInWhatWasReadIsNotBelieved() {
+        assertNull("the value is another", judge(json().put("value", 2950).toString(), page))
+        assertNull("the state says another", judge(json().put("state", "2950 USD").toString(), page))
+        assertEquals(2650.0, judge(json().put("state", "٢٬٦٥٠ دولاراً").toString(), page)?.state?.value)
+        val large = page.copy(output = JSONObject().put("text", "The fund holds 3.2 million dollars today.").toString())
+        val said = json("The fund holds 3.2 million dollars").put("state", "3200000 USD").put("value", 3200000)
+        assertEquals(3200000.0, judge(said.toString(), large)?.state?.value)
+        val words = page.copy(output = JSONObject().put("text", "The post is still vacant this week.").toString())
+        assertEquals("vacant", judge(json("The post is still vacant").put("state", "vacant").put("value", JSONObject.NULL).toString(), words)?.state?.words)
+    }
 }

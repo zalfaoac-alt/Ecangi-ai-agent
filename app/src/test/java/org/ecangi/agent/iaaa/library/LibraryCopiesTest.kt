@@ -58,4 +58,9 @@ class LibraryCopiesTest {
         PhoneRoom.free = room
         assertEquals(1, LibraryCopies.trial(phone, code.toCharArray()).first)
     }
+
+    @Test fun onlyWhatTimeCanCureIsTriedAgainSoon() {
+        assertEquals(listOf(LibraryCopies.Trouble.PHONE_FULL, LibraryCopies.Trouble.FAILED), LibraryCopies.Trouble.entries.filter(LibraryCopies::again))
+        assertFalse(LibraryCopies.again(null))
+    }
 }
