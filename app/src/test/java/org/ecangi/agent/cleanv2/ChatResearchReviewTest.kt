@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +47,24 @@ class ChatResearchReviewTest {
         assertTrue("new work is a new try", review("four", work + work)!!.contains("Still missing: c"))
         assertEquals(null, review("five", work + work))
         assertEquals(listOf<Int?>(2, 1, 1, 1, 0), verdicts)
+    }
+
+    /** A correction that gained nothing does not take the place of the answer before it, except when that one said what was not so. */
+    @Test fun aCorrectionThatGainedNothingGivesTheEarlierAnswerBack() = kotlinx.coroutines.runBlocking {
+        val work = listOf(ToolExecutionRecord("1", "arithmetic", true, """{"result":153}"""))
+        val lied = org.json.JSONObject(lacks()).put("untrue", org.json.JSONArray().put(org.json.JSONObject().put("sentence", "one").put("why", "no"))).toString()
+        suspend fun earlier(second: List<ToolExecutionRecord>, vararg checks: String): String? {
+            val best = org.ecangi.agent.iaaa.mind.CompletionJudge.Best()
+            kotlinx.coroutines.withContext(best) {
+                val review = ChatResearchReview.reviewerFor(reviewed(*checks), "9 x 17")
+                review("one", work); assertNull(best.earlier); review("two", second)
+            }
+            return best.earlier
+        }
+        assertEquals("one", earlier(work, lacks("a"), lacks("the answer itself")))
+        assertNull("better now", earlier(work, lacks("a"), lacks()))
+        assertNull("new work was done", earlier(work + work, lacks("a"), lacks("b")))
+        assertNull("the earlier one said what was not so", earlier(work, lied, lacks("b")))
+        assertNull("nobody could check the new one", earlier(work, lacks("a"), "no verdict"))
     }
 }

@@ -102,4 +102,10 @@ class FreeAnswerTest {
             assertEquals(count, result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED })
         }
     }
+
+    /** Dot M4-01, M4-03. */
+    @Test fun theParagraphsHeSeesAreTheOnesThatWereWritten() {
+        val said = "First.\r\n\r\n- one\r\n- two\r\n===\r\ndone: remind_at"
+        assertEquals("First.\n\n- one\n- two", JSONObject(FreeAnswer.form(said, emptyList())).getString("answer"))
+    }
 }

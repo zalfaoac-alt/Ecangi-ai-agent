@@ -30,7 +30,6 @@ import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.researchReviewRequired
 import org.ecangi.agent.iaaa.notice.NoticeOpen
 import org.ecangi.agent.iaaa.progress.WorkLog
-
 /** Pure panel selectors are also unit tested; Compose renders only these task states. */
 internal fun incompleteTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
     it.state != BackgroundTaskStore.State.COMPLETED &&

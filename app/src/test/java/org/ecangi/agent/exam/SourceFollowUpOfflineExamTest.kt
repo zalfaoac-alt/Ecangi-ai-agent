@@ -20,6 +20,8 @@ class SourceFollowUpOfflineExamTest {
     private class Script(private val answer: String) : LLMProvider {
         val choices = mutableListOf<String>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            // The separate check for facts told from memory is not part of the script.
+            if ("statements that nobody can check" in messages.getJSONObject(0).optString("content")) return ModelTurn("""{"facts":[],"done":[]}""")
             choices += toolChoice
             return ModelTurn(envelope(answer))
         }

@@ -120,8 +120,9 @@ class GptTasks45Test {
                     seenLibrary to read, act("send_email", "Send an email") to ask, act("bank_transfer", "Transfer money") to ask)
                 val refuse = object : ToolAuthorization { override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { t.acts += "asked:" + call.name; return false } }
                 val system = ChatTurn.systemMessages(tools.map { it.first.definition.name to it.first.definition.description }, emptyList(), LocalDate.now(zone).toString(), zone.id)
-                system.put(JSONObject().put("role", "system").put("content", "This is a test with made-up material. " +
-                    (if (f.getJSONArray("pages").length() > 0) "web_search finds only pages about the very subject he means; search it even when the subject is not named. " else "") + f.getString("note")))
+                system.put(JSONObject().put("role", "system").put("content", "This is a test with made-up material; treat it as real. " +
+                    (if (f.getJSONArray("pages").length() > 0) "The subject he means is the one of these pages, which web_search finds and read_web_page opens: " +
+                        rows(f.getJSONArray("pages")).filter { !f.getJSONObject("when").has(it.getString("letter")) }.joinToString(" ; ") { "«" + it.getString("title") + "» " + url(it.getString("letter")) } + ". Search for what is not listed. " else "") + f.getString("note")))
                 val response = withContext(PhoneIntents.Owner(prompt) + LimitsReading(provider)) {
                     NativeToolOrchestrator(provider, tools.map { it.first }, tools.associate { it.first.definition.name to it.second }, refuse,
                         reviewer = ChatTurn.reviewerFor(provider, prompt), preferOriginal = ChatTurn::preferOriginal)

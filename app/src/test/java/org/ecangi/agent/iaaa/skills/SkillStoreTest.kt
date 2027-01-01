@@ -70,4 +70,11 @@ class SkillStoreTest {
         listOf("version", "workedBefore", "failedBefore", "failedInARow").forEach(row::remove)
         assertEquals(1, SkillStore.decode(org.json.JSONArray().put(row)).single().version)
     }
+
+    /** Dot M4-27, M4-28. */
+    @Test fun theTimesOfAWayAreTheTimesItWasMadeAndChanged() {
+        val s = store.keep(null, way, 10)!!
+        assertEquals(10L to 10L, s.made to s.used)
+        assertEquals(10L to 30L, store.keep(s.id, way.copy(steps = listOf("better")), 30)!!.let { it.made to it.used })
+    }
 }

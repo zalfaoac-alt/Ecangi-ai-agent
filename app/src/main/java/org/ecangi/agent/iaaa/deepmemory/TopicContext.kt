@@ -43,7 +43,7 @@ internal object TopicContext {
         if (open.isEmpty() && others.isEmpty()) return null
         return buildString {
             append("TOPIC CARDS (where each subject stands between you and the owner; continue from here, do not start again, " +
-                "and do not repeat what failed):")
+                "and do not repeat what failed; the app itself writes what he decides into them, no tool is needed):")
             open.forEach { append("\n" + text(it)) }
             if (others.isNotEmpty()) append("\nOther topics (call recall with the name to open one): " +
                 others.joinToString(" · ") { "«${it.title}»" })

@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
 import org.ecangi.agent.iaaa.cite.ChatPrompts.SAME_FORM
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.mind.CompletionJudge
+import org.ecangi.agent.iaaa.mind.FromMemory
 import org.ecangi.agent.iaaa.mind.OwnerRequest
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,6 +37,7 @@ internal object ChatResearchReview {
     /** A revision that loses its evidence (or all its facts) never replaces a better-backed answer. */
     internal fun preferOriginal(original: String, revised: String, records: List<ToolExecutionRecord>): Boolean {
         val before = backedShare(original, records) ?: return false
+        if (before == 0.0) return false   // nothing in it was backed: leaving those facts out is not a loss
         val after = backedShare(revised, records) ?: return true
         return before > after
     }
@@ -55,23 +57,35 @@ internal object ChatResearchReview {
                     judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? {
         var before: CompletionJudge.Finding? = null
         var worked = -1
+        var memoryAsked = false
+        var previous: String? = null   // the answer before this one, when only its completeness was sent back
         return { text, records ->
         val said = (AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer ?: text
         // Both readings are independent of each other, so he waits for the longer one only.
+        var unread: String? = null
         val work = coroutineScope {
+            val asked = kotlin.coroutines.coroutineContext[OwnerRequest]?.said ?: listOf(question)
+            val memory = if (memoryAsked || !FromMemory.applies(records)) null else async { FromMemory.request(provider, asked, said, records) }
             val finished = async { if (!CompletionJudge.needed(said, records)) null else
                 CompletionJudge.judge(provider, coroutineContext[OwnerRequest]?.said ?: listOf(question), said, records) }
             org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
+            unread = memory?.await()?.also { memoryAsked = true }
             finished.await()
         }
         judged(work)
         // An answer that was corrected is checked again. It goes back once more only when that closes gaps or brought new
         // work: a check that keeps finding as much as before is not argued with for ever.
         val again = before.let { it == null || records.size > worked || (work?.points ?: 0) < it.points }
+        // Nothing was gained without new work: he gets the earlier answer, unless it said something that was not so.
+        val first = before
+        kotlin.coroutines.coroutineContext[CompletionJudge.Best]?.earlier = previous?.takeIf { work != null && first != null && records.size == worked &&
+            first.untrue.isEmpty() && first.contradictions.isEmpty() && work.points >= first.points }
         before = work; worked = records.size
         // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
-        val evidence = review(text, records)
-        CompletionJudge.request(work).takeIf { again }?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
+        val evidence = unread?.let { it + " " + SAME_FORM } ?: review(text, records)
+        val unfinished = CompletionJudge.request(work).takeIf { again }
+        previous = text.takeIf { unfinished != null && evidence == null }
+        unfinished?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
     }
     }
 

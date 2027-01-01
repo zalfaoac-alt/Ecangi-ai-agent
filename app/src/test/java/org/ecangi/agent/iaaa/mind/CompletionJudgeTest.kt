@@ -69,4 +69,10 @@ class CompletionJudgeTest {
         val p = CompletionJudge.prompt(words, "done", listOf(alarm)).getJSONObject(1).getString("content")
         assertTrue("message-10." in p && "message-9." !in p)
     }
+
+    /** Dot M4-24. */
+    @Test fun whatIsMissingIsNamedInTheOrderHeAskedForIt() {
+        val asked = CompletionJudge.request(CompletionJudge.Finding(listOf("the price", "the date")))!!
+        assertTrue(asked.indexOf("the price") in 0 until asked.indexOf("the date"))
+    }
 }

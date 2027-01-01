@@ -71,7 +71,7 @@ jobs:
           EAGLE_FREE_EXAM_URL: http://127.0.0.1:8081
           EAGLE_FREE_EXAM_MODEL: ${{ env.MODEL }}
           EAGLE_EXAM_SHARD: ${{ matrix.shard }}/8
-          EAGLE_SHA: EAGLE-BASE-1+17
+          EAGLE_SHA: EAGLE-BASE-1+18
         run: |
           gradle --no-daemon :app:testDebugUnitTest --rerun --tests 'org.ecangi.agent.tasks.GptTasks45Test' -i 2>&1 | grep -E "GPT TASK|FAILED|BUILD|Exception" | cut -c1-600
           test -s app/build/eagle-exam/gpt-${{ matrix.shard }}.json

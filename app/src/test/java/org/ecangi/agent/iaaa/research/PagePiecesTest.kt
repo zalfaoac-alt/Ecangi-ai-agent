@@ -29,4 +29,19 @@ class PagePiecesTest {
         assertEquals("", PagePieces.around(text, "not there"))
         assertEquals(quote, PagePieces.around(quote, quote))
     }
+
+    /** Dot M5-06: a quote that stands twice is shown where it is said first. */
+    @Test fun aRepeatedQuoteIsShownWhereItIsSaidFirst() {
+        val quote = "The plant made 5 MW."
+        val around = PagePieces.around("In Tyre. $quote " + "word ".repeat(300) + "In Zahle. " + quote, quote)
+        assertTrue(around, "Tyre" in around && "Zahle" !in around)
+    }
+
+    /** Dot M5-03, M5-04: a page that fits exactly shares the reading, and a paragraph's end is a better cut than a line's. */
+    @Test fun theLastRoomIsUsedAndAParagraphIsNotCutAtALineWhenItsEndIsNear() {
+        val exact = PagePieces.of(listOf(page("a", "x".repeat(400)), page("b", "y".repeat(600))), size = 1_000)
+        assertEquals(1, exact.size)
+        val text = "a".repeat(700) + "\n\n" + "b".repeat(200) + "\n" + "c".repeat(300)
+        assertTrue(PagePieces.of(listOf(page("a", text)), size = 1_000).flatten().first().text.trimEnd().endsWith("a"))
+    }
 }

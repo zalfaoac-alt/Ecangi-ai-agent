@@ -123,6 +123,8 @@ class RecallNativeTool(
             put("count", entries.size)
             put("entries", arr)
             put("related_count", related.size)
+            if (query.isNotEmpty() && entries.isEmpty() && related.isEmpty()) put("look_also",
+                "Earlier web researches and the pages read for them are kept apart: look with ${org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME} before saying that nothing is saved.")
             if (inside) put("scope", "Only this project was searched: the owner did not agree to search his other projects.")
             retrieval?.let { r ->
                 // Notes found by key or listed in full count as found, unless the stores report something worse.
