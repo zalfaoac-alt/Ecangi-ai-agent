@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
-      matrix: { part: [0,1,2,3,4,5,6,7] }
+      matrix: { part: ['M08','M16,M24','M32,M40'] }
     env:
       TZ: Asia/Beirut
     steps:
@@ -20,4 +20,4 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: python3 mutants.py ${{ matrix.part }} 8
+      - run: python3 mutants.py ${{ matrix.part }}
