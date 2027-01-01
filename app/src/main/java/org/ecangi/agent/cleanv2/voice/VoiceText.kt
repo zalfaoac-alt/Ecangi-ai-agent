@@ -112,7 +112,7 @@ object VoiceText {
 
     /** What a speaker should say: no Markdown marks, no citation numbers, no links, no symbols read out loud. */
     fun forSpeech(markdown: String): String = MarkdownLite.plain(markdown)
-        .replace(Regex("\\[\\d{1,2}]"), "")
+        .replace(Regex("\\[\\d{1,3}]"), "")
         .replace(Regex("https?://\\S+"), "")
         .replace(Regex("[*_`#>|—]"), " ")
         .replace(Regex("[ \\t]{2,}"), " ")

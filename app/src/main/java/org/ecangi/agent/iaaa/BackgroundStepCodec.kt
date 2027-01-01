@@ -11,7 +11,7 @@ internal object BackgroundStepCodec {
                 .put("instruction", step.instruction).put("state", step.state.name)
                 .put("discarded", step.discarded)
                 .put("completedAt", step.completedAt).put("text", step.text)
-                .put("verification", step.verification).put("own", step.own)
+                .put("verification", step.verification).put("own", step.own).put("asked", step.asked)
                 .put("citations", JSONArray().also { verified ->
                     step.citations.forEach { sentence ->
                         verified.put(JSONObject().put("text", sentence.text)
@@ -32,6 +32,6 @@ internal object BackgroundStepCodec {
                 BackgroundTaskStore.Citation(item.getString("text"), item.getString("quote"), item.getString("sourceId"))
             }, row.optInt("discarded", 0),
             if (row.has("completedAt") && !row.isNull("completedAt")) row.getLong("completedAt") else null,
-            row.optString("text"), row.opt("verification") as? String, row.optBoolean("own", true))
+            row.optString("text"), row.opt("verification") as? String, row.optBoolean("own", true), row.opt("asked") as? String)
     }
 }

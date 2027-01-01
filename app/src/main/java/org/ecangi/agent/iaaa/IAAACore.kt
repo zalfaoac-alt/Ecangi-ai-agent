@@ -157,8 +157,8 @@ class NativeToolOrchestrator(
                     if (observations.size > reviewedAt && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
                         val revision = reviewer?.invoke(text, observations.toList())
                         if (revision != null) {
-                            reviewedAt = observations.size // again only after new work
                             beforeRevision = text.takeIf { org.ecangi.agent.iaaa.mind.CompletionJudge.OPENING !in revision }
+                            reviewedAt = if (beforeRevision == null) -1 else observations.size // again after new work, or a corrected gap
                             messages.put(JSONObject().put("role", "assistant").put("content", said))
                             messages.put(JSONObject().put("role", "user").put("content", revision))
                             continue

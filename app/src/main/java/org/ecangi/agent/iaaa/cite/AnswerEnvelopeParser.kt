@@ -65,7 +65,7 @@ object AnswerEnvelopeParser {
             // Models sometimes rename the key; the value is still checked against pages read in this request.
             val idKey = ID_KEYS.firstOrNull { !c.isNull(it) }
             val n = when (val value = c.opt("n")) { is Int -> value.toLong(); is Long -> value; else -> null }
-            if (n == null || n !in 1L..99L) return Parsed.Invalid("bad_citation_number")
+            if (n == null || n !in 1L..FreeAnswer.MOST.toLong()) return Parsed.Invalid("bad_citation_number")
             citations += CitedAnswerVerifier.Citation(
                 n = n.toInt(),
                 sourceId = idKey?.let { c.opt(it) as? String ?: return Parsed.Invalid("bad_citation") },

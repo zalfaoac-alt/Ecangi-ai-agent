@@ -163,7 +163,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             mind?.provider(app, wire, reply) ?: ModelProviderFactory.deepSeek(app, wire, reply)
         }
         val model = BudgetHandover.of(app, authorization.model(primary), allowed = authorization::requireRunning)
-        val instruction = tasks.get(taskId)?.let { it.steps.getOrNull(it.next)?.instruction } ?: prompt
+        val instruction = tasks.get(taskId)?.let { it.steps.getOrNull(it.next)?.order } ?: prompt
         return ListedTaskStep.run(model, tools, instruction, prompt).first
     }
 

@@ -124,7 +124,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-settings").assertDoesNotExist()
         compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-background-tasks").performClick()
         awaitText(unique)
-        awaitText(tr("المهام المكتملة"))
+        awaitText(tr("المهام المنتهية"))
         EmulatorEvidence.capture("06_completed_task_after_recreate")
     }
 }

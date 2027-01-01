@@ -41,4 +41,19 @@ class EvidenceReaderTest {
         for (answer in listOf<() -> String>({ throw java.io.IOException("offline") }, { """{"found":[{"i":1,"passage":null}]}""" }, { "no json" }, { """{"found":[{"i":9,"passage":"x"}]}""" }))
             assertEquals(listOf<Any?>(JSONObject.NULL), quotes(EvidenceReader.settled(Reader(answer), said, listOf(page))))
     }
+
+    /** One page that cannot be looked at says nothing about the next. */
+    @Test fun aFailureOnOnePageDoesNotEndTheLookingOnTheOthers() = runBlocking {
+        fun other(n: Int) = ToolExecutionRecord("$n", "read_web_page", true, JSONObject().put("success", true)
+            .put("sourceId", "1111111$n-1111-4111-8111-111111111111").put("text", "Page $n says that demand for flats grew.").toString())
+        val pages = (1..4).map(::other)
+        val lost = (1..4).map { FreeAnswer.Lost("ازداد الطلب $it", it) }
+        fun reader(fails: (Int) -> Boolean): Reader { var n = 0; return Reader { n++; if (fails(n)) throw java.io.IOException("down")
+            """{"found":[{"i":1,"passage":"p$n"}]}""" } }
+        val one = reader { it == 1 }
+        assertEquals(listOf(2, 3, 4), EvidenceReader.find(one, lost, pages).keys.map { it.page })
+        val none = reader { true }
+        assertTrue(EvidenceReader.find(none, lost, pages).isEmpty())
+        assertEquals("two silences in a row: nobody is there", 2, none.asked.size)
+    }
 }

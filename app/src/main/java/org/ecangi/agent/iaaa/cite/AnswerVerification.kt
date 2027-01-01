@@ -116,7 +116,7 @@ internal object AnswerVerification {
                 .thenBy { -it.quote.orEmpty().length }
             val candidate = candidates(false).maxWithOrNull(order)
                 ?: candidates(true).maxWithOrNull(order) ?: continue
-            val n = (1..99).firstOrNull { it !in used } ?: break
+            val n = (1..FreeAnswer.MOST).firstOrNull { it !in used } ?: break
             used += n
             citations += candidate.copy(n = n)
             inserts += cursor to " [$n]"

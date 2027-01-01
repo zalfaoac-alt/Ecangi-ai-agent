@@ -48,13 +48,20 @@ internal object DeepResearchText {
     }
 
     /** What stayed open, by name: that is what he can act on. */
-    fun notice(pages: Int, short: List<String>, lang: String): String = when {
+    fun notice(pages: Int, plan: DeepResearchGate.Coverage?, lang: String): String = when {
         pages == 0 -> say(lang, "لم أقرأ أي صفحة في هذا البحث.", "Aucune page n’a pu être lue pour cette recherche.",
             "No page could be read for this research.")
-        short.isEmpty() -> say(lang, "لم يثبت أن البحث اكتمل.", "Rien ne prouve que la recherche soit complète.",
+        plan == null || plan.short.isEmpty() && plan.unsure.isEmpty() -> say(lang, "لم يثبت أن البحث اكتمل.", "Rien ne prouve que la recherche soit complète.",
             "Nothing proves that this research is complete.")
-        else -> say(lang, "لم أجد جواباً كاملاً عن: ", "Sans réponse complète : ", "Not fully answered: ") + short.joinToString("; ")
+        else -> listOf(say(lang, "لم أجد جواباً كاملاً عن: ", "Sans réponse complète : ", "Not fully answered: ") to plan.short,
+            say(lang, "وجدت معلومات، ولم يثبت أنها الجواب الكامل عن: ", "Trouvé, mais rien n’établit que la réponse soit complète : ",
+                "Something was found, but not established as the whole answer: ") to plan.unsure)
+            .filter { it.second.isNotEmpty() }.joinToString("\n") { it.first + it.second.joinToString("; ") }
     }
+
+    fun partlyRead(sites: List<String>, lang: String): String = if (sites.isEmpty()) "" else
+        say(lang, "لم أستطع قراءة الصفحة كاملة في: ", "Page lue en partie seulement : ", "Only part of the page could be read on: ") +
+            sites.joinToString("; ")
 
     fun goalNotice(result: ResearchGoalAssessment.Result, lang: String): String = when (result.status) {
         ResearchGoalAssessment.Status.ASSESSED -> ""

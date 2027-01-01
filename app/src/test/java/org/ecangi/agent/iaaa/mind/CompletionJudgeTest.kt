@@ -48,4 +48,25 @@ class CompletionJudgeTest {
             throw java.io.IOException("offline") }
         assertNull(runBlocking { CompletionJudge.judge(down, listOf("x"), answer, listOf(alarm)) })
     }
+
+    /** What the check left out is not known: that is neither a fault to send back nor a proof that all is well. */
+    @Test fun aCheckWithGapsIsNotAProofButWhatItFoundStillCounts() {
+        listOf("""{"missing":[]}""", """{"missing":[],"untrue":[]}""", """{"missing":[],"contents":[]}""", """{"missing":[],"untrue":{},"contents":[]}""").forEach {
+            val f = CompletionJudge.parse(it, answer)!!
+            assertFalse(it, f.clean || f.whole); assertNull(CompletionJudge.request(f))
+        }
+        assertTrue(CompletionJudge.parse("""{"missing":[],"untrue":[],"contents":[]}""", answer)!!.clean)
+        assertTrue("Still missing: x" in CompletionJudge.request(CompletionJudge.parse("""{"missing":["x"]}""", answer))!!)
+    }
+
+    /** Two results that differ only at their end must not look the same to the check. */
+    @Test fun theEndOfALongResultIsSeenAndWhatIsLeftOutIsSaid() {
+        fun seen(output: String) = CompletionJudge.prompt(listOf("x"), "done", listOf(alarm.copy(output = output))).getJSONObject(1).getString("content")
+        val long = "x".repeat(5_000)
+        assertTrue("DECLINED>>>" in seen(long + "DECLINED") && "characters left out here" in seen(long + "DECLINED"))
+        assertFalse("left out here" in seen("y".repeat(3_000)))
+        val words = (1..30).map { "message-$it." }
+        val p = CompletionJudge.prompt(words, "done", listOf(alarm)).getJSONObject(1).getString("content")
+        assertTrue("message-10." in p && "message-9." !in p)
+    }
 }

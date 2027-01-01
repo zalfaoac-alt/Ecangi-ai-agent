@@ -25,7 +25,7 @@ internal object ResearchGoalAssessment {
     }
     data class Review(val result: Result, val calls: Int)
     private val unknown = Result(Status.NOT_ASSESSED)
-    private val marker = Regex("\\[(\\d{1,2})]")
+    private val marker = Regex("\\[(\\d{1,3})]")
     private val separators = Regex("[\\s\\p{P}]+")
 
     private fun verified(text: String, records: List<ToolExecutionRecord>): CitedAnswerVerifier.Result? {

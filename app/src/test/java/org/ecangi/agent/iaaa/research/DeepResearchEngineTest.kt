@@ -213,4 +213,43 @@ class DeepResearchEngineTest {
         assertTrue(answer.toolResults.any { it.name == "deep_research_provider" && !it.transportSuccess })
     }
 
+    private fun onlyAnswering(extract: (String) -> String, judge: () -> String?, seen: MutableList<String>) = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            val last = messages.getJSONObject(messages.length() - 1).getString("content")
+            synchronized(seen) { seen += last }
+            return ModelTurn(when {
+                "Split the request" in last -> """{"parts":["How much solar?"]}"""
+                "Check the list against" in last -> """{"forgotten":["Since when?"]}"""
+                "Extract every learning" in last -> extract(Regex("sourceId: (\\S+)").find(last)!!.groupValues[1])
+                "Judge the state" in last -> judge() ?: "I cannot say"
+                "Verified learnings" in last -> "Solar capacity reached 1,081 MW in 2024 [1]."
+                "EAGLE_GOAL_REVIEW_V1" in last -> "{}"
+                else -> """{"queries":[{"query":"solar ${seen.size}","goal":"g"}]}"""
+            })
+        }
+    }
+    private val quoted = "Installed solar capacity reached 1,081 MW at the end of 2024."
+
+    /** The case of Dot's audit: one true quote, and nobody able to say whether that is the whole answer. */
+    @Test fun aQuoteWithoutAJudgementNeverMakesAResearchComplete() = runBlocking {
+        val seen = mutableListOf<String>()
+        val model = onlyAnswering({ """{"learnings":[{"text":"1,081 MW in 2024","part":1,"sourceId":"$it","quote":"$quoted"}]}""" }, { null }, seen)
+        val answer = DeepResearchEngine(model, onePage(), readTool()).runAccepted("Solar in Lebanon?")
+        assertEquals(DeepResearchGate.Status.PARTIAL, answer.researchEvidence!!.status)
+        assertTrue("How much solar?" in DeepResearchGate.notice(answer.researchEvidence!!))
+        assertTrue("an unreadable judgement is asked for again", seen.count { "Judge the state" in it } >= 2)
+    }
+
+    @Test fun whatThePlanForgotIsAddedAndOnePassageCountsForEachPartItAnswers() = runBlocking {
+        val seen = mutableListOf<String>()
+        val model = onlyAnswering({ """{"learnings":[{"text":"1,081 MW in 2024","part":[1,2],"sourceId":"$it","quote":"$quoted"}]}""" },
+            { """{"parts":[{"n":1,"state":"answered"},{"n":2,"state":"answered"}]}""" }, seen)
+        val answer = DeepResearchEngine(model, onePage(), readTool()).runAccepted("Solar in Lebanon, and since when?")
+        assertEquals(DeepResearchGate.Status.COMPLETE, answer.researchEvidence!!.status)
+        val judged = seen.first { "Judge the state" in it }
+        assertEquals("under both parts", 2, Regex("found: 1,081 MW").findAll(judged).count())
+        val report = seen.first { "Verified learnings" in it }
+        assertEquals("told to the writer once", 1, Regex("\\[L\\d+]").findAll(report).count())
+        assertTrue("Since when?" in report)
+    }
 }

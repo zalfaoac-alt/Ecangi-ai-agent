@@ -43,10 +43,11 @@ internal object DeepResearchPrompts {
             if (parts.size > 1) appendLine("Parts still open:\n" + parts.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n"))
             appendLine("Pages:")
             pages.forEach { appendLine("=== sourceId: ${it.sourceId}\nURL: ${it.url}" +
-                (if (it.about.isNotEmpty()) "\nPage declares: ${it.about}" else "") + "\n${it.text}") }
+                (if (it.about.isNotEmpty()) "\nPage declares: ${it.about}" else "") +
+                (if (it.unread.isNotEmpty()) "\nNot read of this page: ${it.unread}" else "") + "\n${it.text}") }
             appendLine("Extract every learning that matters for the request, as many as the pages really hold and none when they")
             appendLine("hold none (for a list or a comparison, every item): each one concise, with exact figures, dates and names;")
-            if (parts.size > 1) appendLine("give part, the number of the open part it answers;")
+            if (parts.size > 1) appendLine("give part, the number of the open part it answers, or a list of numbers when it answers several;")
             appendLine(" give the sourceId of its page and a quote copied character for character from")
             appendLine("that page in its original language, never translated (a full sentence or table row of at least")
             appendLine("20 characters containing the figure). Keep each fact's sign, unit, currency, period, conditions,")
@@ -78,7 +79,8 @@ internal object DeepResearchPrompts {
         found.withIndex().groupBy { it.value.sourceId }.forEach { (_, rows) ->
             val first = rows.first().value
             appendLine("PAGE [${page(first)}] sourceId: ${first.sourceId}\n  url: ${first.url} (tier: ${SourceTier.of(first.url)})" +
-                if (first.about.isEmpty()) "" else "\n  page declares: ${first.about}")
+                (if (first.about.isEmpty()) "" else "\n  page declares: ${first.about}") +
+                if (first.unread.isEmpty()) "" else "\n  not read of this page: ${first.unread}; never say that the page does not mention something")
             rows.forEach { (i, l) ->
                 appendLine("  [L${i + 1}] ${l.text}\n    quote: \"${l.quote}\"")
                 if (l.around.length > l.quote.length) appendLine("    around it: ${l.around}")
@@ -185,13 +187,16 @@ Then, on a line of its own, write === and under it for the app only, one line fo
     fun parseExtract(raw: String?): Pair<List<DeepResearchEngine.Learning>, List<String>> {
         val o = researchJson(raw) ?: return emptyList<DeepResearchEngine.Learning>() to emptyList()
         val rows = o.optJSONArray("learnings") ?: JSONArray()
-        val found = (0 until rows.length()).mapNotNull { i ->
-            val l = rows.optJSONObject(i) ?: return@mapNotNull null
+        val found = (0 until rows.length()).flatMap { i ->
+            val l = rows.optJSONObject(i) ?: return@flatMap emptyList()
             val text = l.optString("text").trim()
             val id = l.optString("sourceId").trim()
             val quote = l.optString("quote").trim()
-            if (text.isEmpty() || id.isEmpty() || quote.isEmpty()) null
-            else DeepResearchEngine.Learning(text, id, "", quote, measurement = l.optJSONObject("measurement"), part = l.optInt("part"))
+            val parts = l.optJSONArray("part")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? Int }.distinct() }
+                ?.ifEmpty { null } ?: listOf(l.optInt("part"))
+            if (text.isEmpty() || id.isEmpty() || quote.isEmpty()) emptyList()
+            else parts.mapIndexed { k, part -> DeepResearchEngine.Learning(text, id, "", quote,
+                measurement = l.optJSONObject("measurement").takeIf { k == 0 }, part = part) }
         }
         val ups = o.optJSONArray("followUps") ?: JSONArray()
         val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf(String::isNotEmpty) }

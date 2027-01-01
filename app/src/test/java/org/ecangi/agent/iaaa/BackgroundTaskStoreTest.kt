@@ -199,5 +199,9 @@ class BackgroundTaskStoreTest {
         assertEquals(listOf("one", "two, in Tripoli", "three", "four"), steps.map { it.instruction })
         assertEquals(task.steps.map { it.id }, steps.take(3).map { it.id })
         assertEquals(listOf(true, true, true, false), steps.map { it.own })
+        // His own words are kept beside the new ones, also after another change, and go with the work.
+        assertEquals(listOf(null, "two", null, null), steps.map { it.asked })
+        assertTrue(steps[1].order.startsWith("two, in Tripoli\n") && steps[1].order.endsWith(": two") && steps[2].order == "three")
+        assertEquals(steps, BackgroundStepCodec.decode(BackgroundStepCodec.encode(steps)))
     }
 }

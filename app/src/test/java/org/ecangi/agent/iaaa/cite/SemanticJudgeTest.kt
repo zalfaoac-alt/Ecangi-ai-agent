@@ -246,4 +246,20 @@ class SemanticJudgeTest {
             mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(Status.UNVERIFIED, rejected.segments.single().status)
     }
+
+    /** A long report is checked to its end, and a batch that fails does not take the others with it. */
+    @Test fun everySentenceOfALongReportIsAssessed() = runBlocking {
+        fun word(n: Int) = "w" + n.toString().map { 'a' + (it - '0') }.joinToString("")
+        for (count in listOf(73, 145)) {
+            SemanticSupport.clear()
+            val text = envelope((1..count).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." }, "Le port a rouvert en mars.")
+            val all = Script { p -> """{"items":[${Regex("\\[(\\d+)] SENTENCE").findAll(p).joinToString(",") { """{"i":${it.groupValues[1]},"verdict":"supported"}""" }}]}""" }
+            assertEquals((count + SemanticJudge.MAX_ITEMS - 1) / SemanticJudge.MAX_ITEMS, SemanticJudge.assess(all, text, records))
+            assertEquals(count, segments(text).count { it.status == Status.SUPPORTED })
+        }
+        SemanticSupport.clear()
+        val down = Script { null }
+        val text = envelope((1..90).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." }, "Le port a rouvert en mars.")
+        assertEquals("nobody answers: one try is enough", 1, SemanticJudge.assess(down, text, records))
+    }
 }

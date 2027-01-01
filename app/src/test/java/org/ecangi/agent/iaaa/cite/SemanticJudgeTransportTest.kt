@@ -170,8 +170,8 @@ class SemanticJudgeTransportTest {
         assertEquals("an ended turn keeps nothing", "not_assessed", status(text, "turn-1").last().reason)
     }
 
-    // GPT C: beyond 72 items (3 calls x 24) nothing more is sent and the rest stays not established.
-    @Test fun itemsBeyondTheCapStayNotEstablished() {
+    // There is no cap any more (audits of phase 4): 24 items go in each call, and as many calls as the answer needs.
+    @Test fun noItemIsLeftOutHoweverManyThereAre() {
         SemanticSupport.clear()
         val primary = Capturing { null }.let { c ->
             object : LLMProvider {
@@ -184,10 +184,10 @@ class SemanticJudgeTransportTest {
             }
         }
         val text = envelope("Exports rose sharply in 2024 [1]. " + answer(80))
-        assertEquals(3, run(primary, text))
+        assertEquals(4, run(primary, text))
         val segs = status(text, "")
-        assertEquals(72, segs.count { it.status == CitedAnswerVerifier.Status.PLAIN })
-        assertEquals(8, segs.count { it.reason == "not_assessed" })
+        assertEquals(80, segs.count { it.status == CitedAnswerVerifier.Status.PLAIN })
+        assertEquals(0, segs.count { it.reason == "not_assessed" })
     }
 }
 

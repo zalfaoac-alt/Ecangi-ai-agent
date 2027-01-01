@@ -211,8 +211,8 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 إيقاف	Stop	Arrêter
 المهام الموقوفة	Stopped tasks	Tâches arrêtées
 أُوقفت · الخطوات %s من %s	Stopped · %s of %s steps	Arrêtée · %s étapes sur %s
-المهام المكتملة	Finished tasks	Tâches terminées
-مكتملة · عدد الخطوات %s	Finished · %s steps	Terminée · %s étapes
+المهام المنتهية	Finished tasks	Tâches terminées
+منتهية · عدد الخطوات %s	Finished · %s steps	Terminée · %s étapes
 تحديث	Refresh	Actualiser
 تأكيد حذف المهمة	Delete this task?	Supprimer cette tâche ?
 حذف المهمة ونتائجها المحفوظة؟	Delete the task and its saved results?	Supprimer la tâche et ses résultats ?
@@ -1841,3 +1841,5 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة. وفي الحديث المتواصل يبقى يعمل دوراً بعد دور حتى تنهيه.	Your voice is never stored. The microphone opens only with your tap, and closes when you tap again or leave the screen. In a conversation by voice it goes on turn after turn until you end it.	Votre voix n'est jamais enregistrée. Le micro s'ouvre seulement quand vous le touchez, et se ferme quand vous touchez de nouveau ou quittez l'écran. Dans une conversation vocale, il continue tour après tour jusqu'à ce que vous y mettiez fin.
 أظهر المزيد	Show more	Afficher plus
 تعذّرت قراءة سجل ما سبق من هذا العمل، فهذه الأرقام لما بعده فقط.	The earlier record of this work could not be read, so these figures cover only what came after.	Le journal précédent de ce travail est illisible : ces chiffres ne couvrent que la suite.
+انتهت	Finished	Terminée
+كما طلبتها: %s	As you asked for it: %s	Telle que demandée : %s

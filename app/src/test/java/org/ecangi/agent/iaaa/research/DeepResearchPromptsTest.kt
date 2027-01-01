@@ -26,4 +26,19 @@ class DeepResearchPromptsTest {
             said("b", "The dam produces power", "produces 250 MW"), said("c", "Bread prices rose", "rose by 7 percent"))
         assertEquals(mapOf(0 to "[L2]", 1 to "[L1]"), DeepResearchPrompts.conflicts(found))
     }
+
+    @Test fun oneLearningMayAnswerSeveralParts() {
+        val (found, _) = DeepResearchPrompts.parseExtract("""{"learnings":[
+            {"text":"t","sourceId":"s","quote":"q","part":[1,3,3],"measurement":{"unit":"USD"}},{"text":"u","sourceId":"s","quote":"q","part":2},
+            {"text":"v","sourceId":"s","quote":"q","part":[]}]}""")
+        assertEquals(listOf("t" to 1, "t" to 3, "u" to 2, "v" to 0), found.map { it.text to it.part })
+        assertEquals("measured once", 1, found.count { it.measurement != null })
+    }
+
+    @Test fun theWriterKnowsWhatOfAPageWasNotRead() {
+        val l = DeepResearchEngine.Learning("t", "s", "https://a.example/p", "q", unread = "its end, because it is too long")
+        assertTrue("not read of this page: its end" in DeepResearchPrompts.report("x", listOf(l)))
+        assertTrue("Not read of this page: its end" in DeepResearchPrompts.extract("x", "q", "g",
+            listOf(DeepResearchEngine.Page("s", "https://a.example/p", "text", unread = "its end"))))
+    }
 }

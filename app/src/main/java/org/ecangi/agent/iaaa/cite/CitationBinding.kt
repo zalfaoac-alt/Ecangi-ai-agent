@@ -16,7 +16,7 @@ internal object CitationBinding {
         val quote = c.quote?.trim().orEmpty()
         val expanded = quoteCheck.expand(id, quote)
         val reason = citationReason(c.n, id, quote, expanded, quoteCheck)
-        val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
+        val resolved = if (reason == null || c.n !in 1..FreeAnswer.MOST || quote.isEmpty()) null
             else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
         val source = if (reason == null) id else resolved
         val q = source?.let { wholeQuote(quoteCheck, it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
@@ -59,7 +59,7 @@ private fun wholeQuote(quoteCheck: QuoteCheck, source: String, q: String): Strin
 
 private fun citationReason(number: Int, id: String, quote: String, expanded: String, check: QuoteCheck): String? =
     when {
-        number !in 1..99 -> "bad_citation_number"
+        number !in 1..FreeAnswer.MOST -> "bad_citation_number"
         quote.isEmpty() -> "missing_quote"
         id.isEmpty() -> "missing_source_id"
         else -> check.reasonOrNull(id, expanded)

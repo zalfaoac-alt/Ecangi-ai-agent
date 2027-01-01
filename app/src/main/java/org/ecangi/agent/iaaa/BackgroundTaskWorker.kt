@@ -54,7 +54,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 ScreenPolicy.stoppable {
                     withContext(WorkLease.joined(owns)) {
                         requireDispatchAuthority()
-                        execute(step.instruction).also { requireDispatchAuthority() }
+                        execute(step.order).also { requireDispatchAuthority() }
                     }
                 }
             } catch (e: CancellationException) {

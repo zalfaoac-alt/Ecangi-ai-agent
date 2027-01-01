@@ -34,6 +34,19 @@ class EarlierResearchTest {
         assertEquals("", EarlierResearch.of(ResearchLibraryTool({ library }), question))
     }
 
+    /** More than three that bear on it: the others are at least named, with their pages, and nothing is cut in silence. */
+    @Test fun theOthersThatBearOnItAreNamedToo() = runBlocking {
+        val library = ResearchLibrary(temp.newFolder()).apply {
+            (1..5).forEach { keep(LibraryFixture.item("r$it", at = it.toLong(), report = "x".repeat(5_000)), listOf(LibraryFixture.page())) }
+        }
+        listOf(EarlierResearch.of(library, question, null), EarlierResearch.of(ResearchLibraryTool({ library }), question)).forEach {
+            assertEquals(5, Regex("Researched ").findAll(it).count())
+            assertEquals(3, Regex("It said: ").findAll(it).count())
+            assertEquals(5, Regex("It stood on: https://a.example/p").findAll(it).count())
+            assertEquals(3, Regex("the rest is in the library").findAll(it).count())
+        }
+    }
+
     @Test fun withoutALibraryOrWithABrokenOneTheResearchSimplyBegins() = runBlocking {
         assertEquals("", EarlierResearch.of(null as NativeTool?, question))
         assertEquals("", EarlierResearch.of(object : NativeTool {

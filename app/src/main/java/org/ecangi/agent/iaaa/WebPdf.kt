@@ -20,10 +20,14 @@ internal object WebPdf {
             val pages = read(file).map { it.trim() }
             val scanned = pages.indices.filter { pages[it].isEmpty() }.map { it + 1 }
             pages.filter { it.isNotEmpty() }.joinToString("\n\n").ifEmpty { null }?.let { words ->
-                words + if (scanned.isEmpty()) "" else "\n\n[Pages without readable words: ${scanned.joinToString(", ")}]"
+                words + if (scanned.isEmpty()) "" else "\n\n$SCANNED${scanned.joinToString(", ")}]"
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null } finally { file.delete() }
     }
 
+    /** The pages a text from here says it could not read; null when it read them all. */
+    fun scanned(text: String): String? = text.substringAfterLast("\n\n$SCANNED", "").takeIf { it.endsWith("]") }?.dropLast(1)
+
+    private const val SCANNED = "[Pages without readable words: "
     private fun pages(file: File) = runBlocking { PdfFormatAdapter().pageTexts(file, Int.MAX_VALUE) }
 }

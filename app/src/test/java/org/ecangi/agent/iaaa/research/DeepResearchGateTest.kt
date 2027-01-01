@@ -56,4 +56,14 @@ class DeepResearchGateTest {
         assertEquals(DeepResearchGate.Status.PARTIAL, DeepResearchGate.assess((1..4).map { page(it) } + bad).status)
     }
 
+    @Test fun whatNobodyCouldJudgeIsNotCompleteAndAPagePartlyReadIsNamed() {
+        val unsure = DeepResearchGate.Coverage(2, emptyList(), listOf("how much"))
+        assertEquals(DeepResearchGate.Status.PARTIAL, status(listOf(page(1)), unsure))
+        val whole = DeepResearchGate.assess(listOf(page(1))).also { it.plan = whole; it.partlyRead = listOf("a.example"); it.lang = "en" }
+        assertEquals(DeepResearchGate.Status.COMPLETE, whole.status)
+        assertEquals("Only part of the page could be read on: a.example", DeepResearchGate.notice(whole))
+        assertEquals("", DeepResearchGate.unread(JSONObject().put("text", "all of it")))
+        assertEquals("its end, because it is too long; pages without readable words: 2, 5", DeepResearchGate.unread(JSONObject()
+            .put("truncated", true).put("text", "words\n\n[Pages without readable words: 2, 5]")))
+    }
 }
