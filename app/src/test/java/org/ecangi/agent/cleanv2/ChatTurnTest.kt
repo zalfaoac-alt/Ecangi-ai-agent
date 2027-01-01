@@ -106,8 +106,8 @@ class ChatTurnTest {
         val r = reply("{\"mode\":\"chat\",\"answer\":")
         assertFalse(r.message.content.contains("FAILED:"))
         assertEquals("{\"mode\":\"chat\",\"answer\":", r.message.rawReply)
-        assertEquals("Not verified", r.message.unverifiedLabel)
-        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+        assertEquals(ChatInternalText.notShown("json_parse_failed", "en"), r.message.content)
+        assertNull("no answer came, so none is called unverified", r.message.unverifiedLabel)
     }
 
     @Test fun truncatedEnvelopeRecoversUnescapedAnswer() {
@@ -120,7 +120,7 @@ class ChatTurnTest {
 
     @Test fun unfinishedAnswerStringRecoversReadablePrefix() {
         assertEquals("Hello world", ChatTurn.recoverAnswer("""{"answer":"Hello world"""))
-        assertEquals("Unable to recover the answer.", reply("""{"mode":"chat","answer":""").message.content)
+        assertEquals(ChatInternalText.notShown("json_parse_failed", "en"), reply("""{"mode":"chat","answer":""").message.content)
     }
 
     @Test fun plainProseIsShownAsGeneralAnswer() {

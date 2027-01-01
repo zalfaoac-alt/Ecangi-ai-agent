@@ -78,4 +78,11 @@ class ListedTaskStepTest {
         assertNull(ListedTaskStep.reviewed(model, task(1, true)))
         assertEquals("", model.asked)
     }
+
+    @Test fun anAnswerInTheOlderListFormKeepsItsSources() = runBlocking {
+        val old = JSONArray().put(JSONObject().put("type", "fact").put("text", "$quote.").put("quote", "$quote.")
+            .put("sourceId", LibraryFixture.SOURCE)).toString()
+        val (found, _) = ListedTaskStep.run(provider(old), listOf(page), "Find the price", "Find the price")
+        assertEquals(found.text, listOf("$quote."), found.citations.map { it.quote })
+    }
 }

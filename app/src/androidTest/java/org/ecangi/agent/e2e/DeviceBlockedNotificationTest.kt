@@ -27,7 +27,10 @@ class DeviceBlockedNotificationTest : InstrumentationBase() {
         val today = LocalDate.now().toString()
         val store = ScheduledWorker.store(app)
         val reminder = store.add(true, "09:30", "Synthetic morning note")
+        // The short note speaks only when the written brief is stopped, so this test stops it for its own time.
+        val brief = prefs.getString("brief_day", null)?.let(store::get)
         try {
+            brief?.let { was -> store.update(was.id) { it.copy(enabled = false) } }
             assertTrue(prefs.edit().remove("sent").remove("blocked").commit())
             manager.createNotificationChannel(NotificationChannel("eagle_morning", "Eagle morning note", NotificationManager.IMPORTANCE_NONE))
             assertEquals("The test needs a blocked channel, not a mock", NotificationManager.IMPORTANCE_NONE,
@@ -38,6 +41,7 @@ class DeviceBlockedNotificationTest : InstrumentationBase() {
             assertNotEquals(today, prefs.getString("sent", null))
             assertTrue(manager.activeNotifications.none { it.id == 7007 })
         } finally {
+            brief?.let { was -> store.update(was.id) { it.copy(enabled = was.enabled) } }
             store.update(reminder.id) { it.copy(enabled = false) }
             WorkManager.getInstance(app).cancelUniqueWork("eagle-morning-note").result.get()
             manager.deleteNotificationChannel("eagle_morning")
