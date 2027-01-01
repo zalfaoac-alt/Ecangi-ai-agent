@@ -42,8 +42,7 @@ internal class ComposioExecutionTool(
     override suspend fun execute(arguments: JSONObject): String {
         val ctx = coroutineContext
         val turn = ctx[ComposioRun] ?: return refused("PERMISSION_DENIED")
-        val promise = ctx[PromiseGmailRun]
-        promise?.requireActive?.invoke()
+        val promise = ctx[PromiseGmailRun]?.also { it.requireActive.invoke() }
         val auditSession = ctx[SelfCheckBoundary.Key]
         val radarRead = ctx[org.ecangi.agent.iaaa.radar.RadarGmailReadScope]
         val readFence: (() -> Unit)? = if (promise == null && radarRead == null) null else ({

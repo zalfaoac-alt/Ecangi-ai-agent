@@ -55,8 +55,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     return recovery(context, meant, receivedAt, "storage_read_failed:" + it.javaClass.simpleName)
                 }
             if (e == null || !e.runnable) {
-                trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
-                return
+                return trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
             }
             if (stale(context, e, meant.occasion)) return
             if (!e.daily) {
