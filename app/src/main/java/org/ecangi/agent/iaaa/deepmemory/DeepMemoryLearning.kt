@@ -54,13 +54,13 @@ internal fun learnWords(store: FactStore, question: String, project: String? = n
     }
 }
 
-internal suspend fun DeepMemory.extract(context: Context, question: String, reply: String) {
+internal suspend fun DeepMemory.extract(context: Context, question: String, reply: String, previous: List<ChatMessage> = emptyList()) {
     val permit = currentCoroutineContext()[MemorySwitch.Permit] ?: MemorySwitch.permit(context)
     if (!permit.holds()) return
-    // C4-AUD-07: a question, or words he quoted, is not a statement to learn from.
+    // C4-AUD-07: words he quoted are someone else's. A question can also state something; what it asks is never kept.
     val asked = ActionPolicy.unquoted(question).trim()
-    if (asked.endsWith("?") || asked.endsWith("؟")) return
-    val project = currentCoroutineContext()[ChatProject]?.name
+    val chat = currentCoroutineContext()[ChatProject]
+    val project = chat?.name
     val store = facts(context)
     // C4-AUD-08: the provider receives only what this question may disclose, after the secrets are removed; if the
     // notes cannot be read, the deleted-knowledge check cannot run, so nothing is sent.
@@ -68,8 +68,14 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
         MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll().mapTo(HashSet()) { it.id }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
     val related = extractionRelated(ChatProject.knownIn(store.working(asked), project).filterNot { it.trashed }, asked, notes)
-    val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
-    val seen = related.associate { it.id to it.updated }
+    val ledger = ThreadLedger.of(context)
+    val cards = if (chat?.chat.isNullOrEmpty()) emptyList() else topicsOf(context, ledger, project.orEmpty())
+    val likes = store.profile().filter { Preferences.isOne(it) && !it.trashed && !it.sensitive }
+    val known = (related + likes).distinctBy { it.id }
+    val messages = TurnNotes.messages(BackupSecretValues.text(asked), known, java.time.LocalDate.now().toString(),
+        BackupSecretValues.text(org.ecangi.agent.iaaa.ReceiptMarks.strip(reply)),
+        previous.filter { it.role == "user" }.takeLast(2).map { BackupSecretValues.text(it.content) }, cards, chat?.chat.orEmpty())
+    val seen = known.associate { it.id to it.updated }
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
     val on = permit::holds
@@ -79,9 +85,23 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     MemoryBackup.changeMemory(context, Unit) {
         if (!on()) return@changeMemory   // he switched memory off while this was waiting for its turn
         val current = facts(context)
-        FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen, project)
+        FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen, project, asked)
         if (current.refused) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS)
+        keepTopic(context, ledger, TurnNotes.topic(out, asked, cards), chat, question)
     }
+}
+
+private fun topicsOf(context: Context, ledger: ThreadLedger, project: String): List<ThreadLedger.Card> {
+    val live = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context).filterNot { it.trashed }.mapTo(HashSet()) { it.id }
+    return ledger.visible(project).map { it.within(live) }
+}
+
+/** The card follows the chat: nothing is kept for a chat he deleted while the note was being written. */
+private fun keepTopic(context: Context, ledger: ThreadLedger, note: ThreadLedger.Note?, chat: ChatProject?, question: String) {
+    if (note == null || chat == null || chat.chat.isEmpty()) return
+    val session = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context).firstOrNull { it.id == chat.chat && !it.trashed } ?: return
+    val said = session.messages.lastOrNull { it.role == "user" && it.content.contains(question) }?.timestamp ?: 0L
+    ledger.keep(note, chat.name.orEmpty(), chat.chat, said)
 }
 
 

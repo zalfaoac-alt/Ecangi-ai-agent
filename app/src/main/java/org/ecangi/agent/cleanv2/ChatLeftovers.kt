@@ -88,6 +88,7 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
                 store.remove(verified + (rest.times - otherTimes))
             },
             runCatching { archive(context)?.remove(rest.chat) },
+            runCatching { org.ecangi.agent.iaaa.deepmemory.ThreadLedger.of(context).forget(rest.chat) },
             runCatching {
                 // A research still running for a deleted chat ends with it: nobody is left to read its report.
                 // One that another chat shows too stays with that chat.
@@ -113,6 +114,7 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
                     if (key.startsWith("s2:")) prefixes.none { key.startsWith(it) } else key !in times
                 }.toSet())
             }
+            org.ecangi.agent.iaaa.deepmemory.ThreadLedger.of(context).sweep(chats)
             archive(context)?.let { rows -> (rows.marks().keys - chats).forEach(rows::remove) }
         }.isSuccess
 

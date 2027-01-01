@@ -65,6 +65,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var restorePending by remember { mutableStateOf(MemoryBackup.restorePending(context)) }
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     var recovery by remember { mutableStateOf(false) }
+    var topics by remember { mutableStateOf(false) }
+    if (topics) topicsDialog(context) { topics = false }
     if (recovery) {
         recoveryScreen(onDismiss = { recovery = false; hasPass = MemoryBackup.hasPassphrase(context) })
         return
@@ -120,7 +122,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
             if (f.status == FactStore.Status.PROVISIONAL || f.status == FactStore.Status.CONTRADICTED)
                 TextButton(onClick = { factWriteApplied(store.confirm(f.id)) }) { Text(tr("تأكيد")) }
             TextButton(onClick = { editing = f.id; draft = f.text }) { Text(tr("تعديل")) }
-            if (f.kind == FactStore.Kind.FACT) TextButton(onClick = { factWriteApplied(store.setKind(f.id, FactStore.Kind.PROFILE)) }) { Text(tr("↑ للبطاقة")) }
+            if (likesLine(f)) Unit
+            else if (f.kind == FactStore.Kind.FACT) TextButton(onClick = { factWriteApplied(store.setKind(f.id, FactStore.Kind.PROFILE)) }) { Text(tr("↑ للبطاقة")) }
             else TextButton(onClick = { factWriteApplied(store.setKind(f.id, FactStore.Kind.FACT)) }) { Text(tr("↓ من البطاقة")) }
             TextButton(onClick = { factWriteApplied(store.trash(f.id)) }) { Text(tr("سلة")) }
         }
@@ -141,8 +144,10 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 memorySwitch(context)
+                TextButton(onClick = { topics = true }) { Text(tr("مواضيعنا وأين وصلنا")) }
+                preferencesCard(facts, store, ::factWriteApplied) { FactRow(it) }
                 Text(tr("بطاقة التعريف — يقرؤها Eagle مع كل رسالة"), style = MaterialTheme.typography.titleSmall)
-                facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE }.forEach { FactRow(it) }
+                facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE && !likesLine(it) }.forEach { FactRow(it) }
                 OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text(tr("أضف سطراً")) })
                 TextButton(onClick = {
                     if (newLine.isNotBlank() && factWriteApplied(
@@ -226,9 +231,9 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                         toast(if (ok) tr("تم حفظ كلمة السر") else tr("تعذّر")) }
                 }) { Text(if (hasPass) tr("تغيير كلمة السر") else tr("حفظ كلمة السر")) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(tr("استخراج أذكى عبر DeepSeek (يُرسل رسالتك)"), Modifier.weight(1f))
+                    Text(tr("الحفظ بالمعنى: بعد الجواب يقرأ العقل نفسه رسالتك ويدوّن ما يهم"), Modifier.weight(1f))
                     Switch(checked = cloud, onCheckedChange = { DeepMemory.setCloudExtraction(context, it); cloud = it },
-                        modifier = Modifier.named(tr("استخراج أذكى عبر DeepSeek (يُرسل رسالتك)")))
+                        modifier = Modifier.named(tr("الحفظ بالمعنى: بعد الجواب يقرأ العقل نفسه رسالتك ويدوّن ما يهم")))
                 }
                 TextButton(onClick = { pickFolder.launch(null) }) { Text(tr("اختيار المجلد")) }
                 if (folder != null) TextButton(onClick = {

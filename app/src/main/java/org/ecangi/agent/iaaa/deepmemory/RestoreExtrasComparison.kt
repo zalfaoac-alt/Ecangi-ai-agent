@@ -18,7 +18,7 @@ internal class RestoreExtrasComparison(
         val extras = input.extras
         val stores = a.extras
         val sections = listOf("usage", "sources", "events", "decisions", "settings", "localSchedules",
-            "promises", DynamicProviderBackup.FIELD)
+            "promises", "topics", DynamicProviderBackup.FIELD)
         if (extras == null && sections.none(b.o::has)) return@with
         if (stores == null) {
             missing["local ledgers unreadable"] = 1
@@ -34,6 +34,7 @@ internal class RestoreExtrasComparison(
             PromiseReminderRestoreVerification.verify(extras, b.o, stores.schedules, missing)
         }
         if (b.o.has("localSchedules")) localSchedules(stores)
+        if (rows.topics.isNotEmpty() || b.o.has("topics")) topics(rows, stores)
         compareLedgers(rows, stores, extras != null)
     }
 
@@ -73,6 +74,21 @@ internal class RestoreExtrasComparison(
                     digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial)
                 }
                 if (now != b.get("usage", day)) miss("usage days")
+            }
+        }
+    }
+
+    /** Every line of the copy is here now, and every line that was here before is still as it was. */
+    private fun topics(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("topic cards") {
+            val here = topicLines(stores.topics.all(), digests)
+            topicLines(extras.topics, digests).forEach { (id, content) ->
+                val before = b.get("topics", id)
+                if (here[id] != (before ?: content)) miss("topic cards") else if (before == null) restored++ else preserved++
+            }
+            val incoming = topicLines(extras.topics, digests).keys
+            b.map("topics").keys().asSequence().filterNot { it in incoming }.forEach { id ->
+                if (here[id] != b.get("topics", id)) miss("topic cards")
             }
         }
     }
@@ -169,6 +185,9 @@ internal class RestoreExtrasComparison(
     }
 
 }
+
+internal fun topicLines(cards: List<ThreadLedger.Card>, digests: RestoreDigests): Map<String, String> =
+    cards.flatMap { c -> c.lines.map { "${c.id}/${it.id}" to digests.hash(it.kind, it.text, it.done, it.his) } }.toMap()
 
 private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))

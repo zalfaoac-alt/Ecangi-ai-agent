@@ -101,7 +101,8 @@ object ChatTurn {
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous,
                             if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""),
                             org.ecangi.agent.iaaa.deepmemory.DeepMemory.AfterTurnScope(memoryPermit,
-                                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name))
+                                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name,
+                                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.chat.orEmpty()))
                 }
             }
         } }

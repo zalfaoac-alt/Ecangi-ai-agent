@@ -24,13 +24,14 @@ class MemorySearchTest {
             Item(Kind.NOTE, "dentist: Dr. Haddad, Hamra", "n"), Item(Kind.NOTE, "dentist bill paid", "n2"),
             Item(Kind.FACT, "the owner's dentist is in Hamra", "f"),
             Item(Kind.PROJECT, "Project clinic move: find a dentist closer to home", "p"),
+            Item(Kind.TOPIC, "TOPIC dentist: still open: the bill", "topic:1"),
             Item(Kind.SUMMARY, "We discussed the dentist appointment and the bill", "s"),
             Item(Kind.CONVERSATION, "[2026-11-02] Owner: book the dentist | Eagle: done", "c"),
             Item(Kind.SOURCE, "https://clinic.example/dentist (read 2026-11-02)", "src"))
         val hits = MemorySearch.search("dentist", items, limit = 10)
-        assertEquals(Kind.entries.toSet(), hits.take(6).map { it.kind }.toSet())
-        assertTrue(hits.take(6).all { it.rank == 1 })
-        assertEquals(Kind.NOTE, hits.last().kind); assertEquals(2, hits.last().rank); assertEquals(7, hits.size)
+        assertEquals(Kind.entries.toSet(), hits.take(7).map { it.kind }.toSet())
+        assertTrue(hits.take(7).all { it.rank == 1 })
+        assertEquals(Kind.NOTE, hits.last().kind); assertEquals(2, hits.last().rank); assertEquals(8, hits.size)
     }
 
     @Test fun unrelatedMemoryIsNeverReturned() {

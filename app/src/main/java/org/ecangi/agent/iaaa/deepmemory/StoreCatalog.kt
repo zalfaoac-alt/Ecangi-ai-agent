@@ -23,6 +23,7 @@ object StoreCatalog {
         Entry("sovereign_memory.json", Class.BACKED_UP, "explicit memory notes"),
         Entry("sovereign_memory_trash.json", Class.BACKED_UP, "explicit notes in trash (part of the notes snapshot)"),
         Entry("projects.json", Class.BACKED_UP, "projects"),
+        Entry("topics.json", Class.BACKED_UP, "the card of each topic: goal, decisions, corrections, open points (BackupExtras)"),
         Entry("eagle_vault.db", Class.VAULT, "unified memory database: holds the sealed records of every routed store"),
         Entry("eagle_vault_state.json", Class.EXCLUDED, "vault authority state (migrated / damaged / owner decision); no memory content"),
         Entry("promises.json", Class.BACKED_UP, "evidenced commitments and owner dispositions (BackupExtras)"),

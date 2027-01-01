@@ -9,7 +9,7 @@ import android.content.Context
  * any second-best. A large store (years of chats) therefore cannot hide a small one (a single saved note).
  */
 object MemorySearch {
-    enum class Kind { NOTE, FACT, PROJECT, SUMMARY, CONVERSATION, SOURCE }
+    enum class Kind { NOTE, FACT, TOPIC, PROJECT, SUMMARY, CONVERSATION, SOURCE }
 
     data class Item(val kind: Kind, val text: String, val ref: String)
     data class Hit(val kind: Kind, val text: String, val ref: String, val rank: Int)
@@ -140,6 +140,10 @@ object MemorySearch {
                     // C3-AUD-05: a conversation excerpt is referenced by its conversation id and message time.
                     sessions.forEach { chat -> DeepMemory.conversationRefs(listOf(chat), emptySet()).forEach { (ref, row) ->
                         items += Item(Kind.CONVERSATION, ChatProject.labelled(row, chat.project), ref) } }
+                    val live = sessions.filterNot { it.trashed }.mapTo(HashSet()) { it.id }
+                    runCatching { ThreadLedger.of(context).visible(chatProject?.ifEmpty { null }).map { it.within(live) }
+                        .filter { it.lines.isNotEmpty() }.forEach { items += Item(Kind.TOPIC, ChatProject.labelled(TopicContext.text(it), it.project), "topic:${it.id}") } }
+                        .onFailure { unreadable += "topic cards" }
                 }.onFailure { unreadable += "conversations" }
             }
             runCatching {

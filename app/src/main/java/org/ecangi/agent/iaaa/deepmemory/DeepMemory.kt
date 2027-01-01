@@ -27,8 +27,8 @@ import java.io.File
  *  2. remembered facts and past conversations, searched on the phone for the current question;
  *  3. a rolling summary of the earlier part of a long conversation.
  * After each answer, new facts are extracted ON THE PHONE (LocalExtractor), the summary is updated on the phone
- * (LocalSummary) and the encrypted backup rewritten, in the background. Model-based extraction (mem0 style) is an
- * opt-in setting and only ever adds PROVISIONAL facts. Memory files are sealed with the phone's key (SecureJson).
+ * (LocalSummary) and the encrypted backup rewritten, in the background. The mind notes by meaning what he stated, how
+ * he likes things done and where each topic stands (TurnNotes); what it only inferred stays PROVISIONAL. Memory files are sealed with the phone's key (SecureJson).
  * Only the part of memory that matters to the question is sent (HybridRetriever), never the whole profile.
  */
 object DeepMemory {
@@ -38,8 +38,11 @@ object DeepMemory {
     private const val PREFS = "deepmemory"
     private const val CLOUD = "cloud_extraction"
 
-    /** Opt-in: also let DeepSeek suggest facts (PROVISIONAL, shown as unconfirmed). Off by default. */
-    fun cloudExtraction(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CLOUD, false)
+    /**
+     * The mind that answers also notes, after the answer, what is worth keeping (owner's rule, 1 Jan 2027: by meaning,
+     * not by words). On unless he switches it off; then only the rules on the phone read his words.
+     */
+    fun cloudExtraction(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CLOUD, true)
     fun setCloudExtraction(context: Context, on: Boolean) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CLOUD, on).apply()
 
@@ -157,9 +160,14 @@ object DeepMemory {
                     contextNotes(question, byText.keys.toList()).map { t -> byText[t]?.let { e ->
                         "$t [note:${e.id} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
+                val topics = try {
+                    val live = sessions.filterNot { it.trashed }.mapTo(HashSet()) { it.id }
+                    TopicContext.block(question, ThreadLedger.of(context).visible(chatProject).map { it.within(live) },
+                        kotlin.coroutines.coroutineContext[ChatProject]?.chat.orEmpty())
+                } catch (_: Exception) { unreadable += "topic cards"; null }
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
                 var reasonFacts = emptyList<String>()
-                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health) { rows ->
+                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health, topics) { rows ->
                     if (chatProject != null && !MemorySwitch.off(context)) reasonFacts = rows
                 }
                 with(text.ifBlank { statusOnly(outcome, health) }, reasonFacts)
@@ -175,9 +183,9 @@ object DeepMemory {
         MemoryContextComposition.statusOnly(o, h)
 
     fun compose(question: String, all: List<FactStore.Fact>, notes: List<String>, summary: String?, past: List<String>,
-                project: String?, health: KnowledgeAuthority.Health,
+                project: String?, health: KnowledgeAuthority.Health, topics: String? = null,
                 onReasonFacts: ((List<String>) -> Unit)? = null): Pair<KnowledgeAuthority.Outcome, String> =
-        MemoryContextComposition.compose(question, all, MemoryContextComposition.Input(notes, summary, past, project), health, onReasonFacts)
+        MemoryContextComposition.compose(question, all, MemoryContextComposition.Input(notes, summary, past, project, topics), health, onReasonFacts)
 
     internal fun disclosableIds(all: List<FactStore.Fact>, question: String): Set<String> =
         MemoryContextComposition.disclosableIds(all, question)
@@ -201,7 +209,7 @@ object DeepMemory {
     internal fun key(previous: List<ChatMessage>) = ConversationIdentity.windowKey(previous)
 
     /** Immutable project/permission identity carried together from the original chat turn. */
-    internal class AfterTurnScope(val permit: MemorySwitch.Permit, val project: String?)
+    internal class AfterTurnScope(val permit: MemorySwitch.Permit, val project: String?, val chat: String = "")
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
     internal fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer,
@@ -212,13 +220,13 @@ object DeepMemory {
         val reply = runCatching { JSONObject(answer.text).optString("answer") }.getOrNull()?.takeIf { it.isNotBlank() } ?: answer.text
         val memoryPermit = turnScope.permit
         val project = turnScope.project
-        scope.launch(ChatProject(project) + memoryPermit) {
+        scope.launch(ChatProject(project, turnScope.chat) + memoryPermit) {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
                 // Chats are backed up below even when the turn's learning permit was revoked.
                 if (memoryPermit.holds()) rememberWords(app, question)
                 val cloud = memoryPermit.holds() && cloudExtraction(app) && TextIndex.tokens(question).size >= 3
-                if (cloud) runCatching { extract(app, question, reply) }
+                if (cloud) runCatching { extract(app, question, reply, previous) }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 if (memoryPermit.holds()) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
                     ConversationIdentity.match(ChatProject.reminded(ChatHistoryManager.loadSessions(app), project), previous, RECENT)

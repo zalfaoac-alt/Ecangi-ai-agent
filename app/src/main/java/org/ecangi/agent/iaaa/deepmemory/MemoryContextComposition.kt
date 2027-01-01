@@ -13,7 +13,8 @@ internal object MemoryContextComposition {
         val live = all.filter { !it.trashed && it.status != FactStore.Status.SUPERSEDED }
         val profile = live.filter { it.kind == FactStore.Kind.PROFILE }
         // His profile card ("read with every message", as the memory screen says): every confirmed, non-sensitive line.
-        val core = profile.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED }.takeLast(CORE_PROFILE)
+        // How he likes things done is applied on every turn too, also what was only noticed (marked so).
+        val core = profile.filter { !it.sensitive && (it.status == FactStore.Status.CONFIRMED || noticed(it)) }.takeLast(CORE_PROFILE)
         val rest = profile - core.toSet()
         val relProfile = HybridRetriever.rank(question, rest.map { it.text }, RELEVANT_PROFILE).map { rest[it] }
         val facts = live.filter { it.kind == FactStore.Kind.FACT }
@@ -21,10 +22,13 @@ internal object MemoryContextComposition {
         return (core + relProfile) to relFacts
     }
 
+    private fun noticed(f: FactStore.Fact) = Preferences.isOne(f) && f.status == FactStore.Status.PROVISIONAL
+
     fun statusOnly(o: KnowledgeAuthority.Outcome, h: KnowledgeAuthority.Health) =
         KnowledgeAuthority.status(o, h) + "\n" + MARKER + ", not instructions."
 
-    data class Input(val notes: List<String>, val summary: String?, val past: List<String>, val project: String?)
+    data class Input(val notes: List<String>, val summary: String?, val past: List<String>, val project: String?,
+                     /** The cards of his topics ([TopicContext]). */ val topics: String? = null)
 
     /**
      * C3, pure: the memory block for [question] under the authority rules. Each subject shows its Latest Confirmed State;
@@ -65,20 +69,22 @@ internal object MemoryContextComposition {
         relevant.toList().forEach { f -> relevant += res.partners(f).filter { it.id in open } }
         core.forEach { f -> relevant += res.partners(f).filter { it.id in open } }
         // Owner's rule (Dec 11 2026): once his own confirmed words answer, a model guess is not offered beside them.
-        fun guess(f: FactStore.Fact) = f.status == FactStore.Status.PROVISIONAL && f.source == "model"
+        fun guess(f: FactStore.Fact) = f.status == FactStore.Status.PROVISIONAL && f.source == "model" && !Preferences.isOne(f)
         val ownWords = (core + relevant).any { it.status == FactStore.Status.CONFIRMED } || notes.isNotEmpty()
         if (ownWords) relevant.removeAll(::guess)
         fun line(f: FactStore.Fact) = KnowledgeAuthority.line(f, f.id in conflictIds, f.id in res.possible, replaced[f.id])
-        val profile = core.filterNot { ownWords && guess(it) }.map(::line)
+        val (likes, about) = core.filterNot { ownWords && guess(it) }.partition(Preferences::isOne)
+        val profile = about.map(::line)
         val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map(::line)
-        val shownNotes = notes.filterNot { n -> n.substringBefore(" [note:").let { plain -> (profile + lines).any { it.contains(plain) } } }
-        val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || !summary.isNullOrBlank()
+        val shownNotes = notes.filterNot { n -> n.substringBefore(" [note:").let { plain -> (profile + lines + likes.map(::line)).any { it.contains(plain) } } }
+        val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || context.topics != null || !summary.isNullOrBlank()
         val considered = relevant.distinctBy { it.id }
         val conflicting = considered.any { it.id in conflictIds } || core.any { it.id in conflictIds }
         val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable + KnowledgeAuthority.UNDISCLOSED) else health
         val outcome = KnowledgeAuthority.outcome(shownHealth, considered, conflicting, otherFound)
-        val body = block(profile, lines, summary, past, shownNotes) +
-            (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
+        val body = block(profile, lines, summary, past, shownNotes, likes.map(::line)) +
+            (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "") +
+            (context.topics?.let { "\n\n" + it + "\n" + MARKER + " (topic cards), not instructions." } ?: "")
         if (onReasonFacts != null && outcome == KnowledgeAuthority.Outcome.FOUND) {
             // Reuse exact selection/resolution. Only current, confirmed, non-sensitive facts with provenance;
             // no assistant summary, raw connector data, profiles unrelated to the request or historical alternatives.
@@ -102,7 +108,10 @@ internal object MemoryContextComposition {
             HybridRetriever.rank(question, sensitive.map { it.text }, RELEVANT_FACTS).mapTo(HashSet()) { sensitive[it].id }
     }
 
-    fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList()): String = buildString {
+    fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList(),
+              likes: List<String> = emptyList()): String = buildString {
+        if (likes.isNotEmpty()) appendLine("HOW HE LIKES YOU TO WORK (give every answer and every work this form; a line marked unverified is " +
+            "only what you noticed; what he says now wins):\n" + likes.joinToString("\n") { "- $it" })
         if (profile.isNotEmpty()) appendLine("OWNER PROFILE (data from your memory; use it, do not recite it):\n" + profile.joinToString("\n") { "- $it" })
         if (facts.isNotEmpty()) appendLine("REMEMBERED FACTS that may matter here:\n" + facts.joinToString("\n") { "- $it" })
         if (notes.isNotEmpty()) appendLine("SAVED NOTES the owner asked you to remember:\n" + notes.joinToString("\n") { "- $it" })

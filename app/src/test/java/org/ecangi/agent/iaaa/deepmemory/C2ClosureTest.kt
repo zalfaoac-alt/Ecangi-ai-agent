@@ -134,6 +134,24 @@ class C2ClosureTest {
         assertEquals(unrelated, stores.schedules.get(unrelated.id))
     }
 
+    @Test fun topicCardsComeBackBesideWhatIsHereAndALostLineIsReported() {
+        val world = World()
+        fun note(title: String) = ThreadLedger.Note(null, title, listOf(ThreadLedger.Kind.GOAL to "goal of $title"))
+        val here = world.extras.topics.keep(note("here"), "", "c1", 1)!!
+        val copy = ThreadLedger(f("other-topics.json")).also { it.keep(note("copied"), "", "c2", 2) }.all()
+        val extras = JSONObject().put("v", 1).put("topics", ThreadLedger.encode(copy))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1).put(BackupExtras.FIELD, extras).toString())
+        val baseline = MemoryRestoreVerification.Baseline.capture(world.actual())
+        BackupExtras.restore(world.extras, requireNotNull(input.extras))
+        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts, world.summaries,
+            world.sessions, emptyList(), world.notes, world.extras), baseline).missing
+        assertEquals(emptyList<String>(), check())
+        assertEquals(setOf("here", "copied"), world.extras.topics.all().map { it.title }.toSet())
+        world.extras.topics.delete(here.id)
+        assertEquals(listOf("topic cards (1)"), check())
+        assertEquals(copy.map { it.id }, BackupExtras.parse(BackupExtras.export(world.extras))!!.topics.map { it.id })
+    }
+
     @Test fun promiseChangedAfterExtrasRestoreIsRejectedByFinalVerification() {
         val world = World()
         val promise = PromiseRecord("c2-review-fixture", PromiseKind.OWED_BY_OWNER,

@@ -54,7 +54,6 @@
 تعذّر	It did not work	Échec
 تغيير كلمة السر	Change the passphrase	Changer la phrase secrète
 حفظ كلمة السر	Save the passphrase	Enregistrer la phrase secrète
-استخراج أذكى عبر DeepSeek (يُرسل رسالتك)	Smarter extraction through DeepSeek (sends your message)	Extraction plus fine via DeepSeek (envoie votre message)
 اختيار المجلد	Choose the folder	Choisir le dossier
 تعذّر الحفظ	Could not save	Échec de l’enregistrement
 احفظ الآن	Save now	Enregistrer maintenant
@@ -1732,3 +1731,22 @@ Eagle يطلب إذنك	Eagle asks for your permission	Eagle demande votre permi
 الصفحة الرسمية	Official page	Page officielle
 يظهر %s من %s. اكتب اسماً لتضييق القائمة.	Showing %s of %s. Type a name to narrow the list.	%s sur %s affichées. Écrivez un nom pour réduire la liste.
 تعذّر فتح الدليل الآن. تحقق من الإنترنت ومن مفتاح Composio.	The directory could not be opened now. Check the internet and the Composio key.	Impossible d’ouvrir le répertoire. Vérifiez Internet et la clé Composio.
+الحفظ بالمعنى: بعد الجواب يقرأ العقل نفسه رسالتك ويدوّن ما يهم	Save by meaning: after the answer, the same model reads your message and notes what matters	Mémoriser par le sens : après la réponse, le même modèle lit votre message et note l'essentiel
+ما ثبت	Established	Établi
+القرارات	Decisions	Décisions
+التصحيحات	Corrections	Corrections
+ما زال مفتوحاً	Still open	Encore ouvert
+جُرّب ولم ينجح	Tried without success	Essayé sans succès
+كُتب هنا · %s	Written here · %s	Écrit ici · %s
+من «%s» · %s	From “%s” · %s	De « %s » · %s
+محادثة محذوفة	deleted chat	discussion supprimée
+تعذّرت قراءة المواضيع. أغلق هذه الشاشة وافتحها من جديد.	The topics could not be read. Close this screen and open it again.	Les sujets n'ont pas pu être lus. Fermez cet écran et rouvrez-le.
+مواضيعنا وأين وصلنا	Our topics and where they stand	Nos sujets et où ils en sont
+لا موضوع محفوظ بعد. بعد كل حوار يكتب Eagle هنا الهدف والقرارات وما بقي مفتوحاً.	No topic saved yet. After each exchange Eagle writes here the goal, the decisions and what is still open.	Aucun sujet enregistré. Après chaque échange, Eagle note ici l'objectif, les décisions et ce qui reste ouvert.
+ · مفتوح: %s	 · open: %s	 · ouverts : %s
+أعد فتحه	Reopen	Rouvrir
+انتهى	Settled	Réglé
+حذف الموضوع	Delete the topic	Supprimer le sujet
+كيف تحب أن يعمل Eagle	How you like Eagle to work	Comment vous aimez qu'Eagle travaille
+ما قلته أنت يُطبَّق فوراً، وما لاحظه Eagle مكتوب بجانبه «غير مؤكَّد» حتى تؤكده.	What you said applies at once; what Eagle noticed is marked “unconfirmed” until you confirm it.	Ce que vous avez dit s'applique aussitôt ; ce qu'Eagle a remarqué est marqué « non confirmé » jusqu'à votre confirmation.
+أضف تفضيلاً	Add a preference	Ajouter une préférence

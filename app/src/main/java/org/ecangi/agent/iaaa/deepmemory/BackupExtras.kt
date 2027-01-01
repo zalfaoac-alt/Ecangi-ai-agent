@@ -40,7 +40,7 @@ object BackupExtras {
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store } +
-        PromiseStore.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
+        PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -70,6 +70,7 @@ object BackupExtras {
         val decisions = ImprovementProposals.Decisions(File(dir, "improvement_decisions.json"))
         val schedules = ScheduleStore(File(dir, "schedules.json"))
         internal val promises = PromiseStore(dir)
+        val topics = ThreadLedger(File(dir, ThreadLedger.FILE_NAME))
         val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
         private val inbox = ExperienceInbox(File(dir, ExperienceInbox.FILE_NAME))
 
@@ -96,10 +97,10 @@ object BackupExtras {
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
         val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
         val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false,
-        val usageHistoryIncomplete: Boolean = false
+        val usageHistoryIncomplete: Boolean = false, val topics: List<ThreadLedger.Card> = emptyList()
     ) {
         val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
-            promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
+            promises.isEmpty() && topics.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -131,6 +132,7 @@ object BackupExtras {
             .put("usage", usage.days).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
+            .put("topics", ThreadLedger.encode(s.topics.all()))
             .put("learning", ExperienceCodec.encode(s.learned()))
             .apply {
                 if (usage.historyIncomplete) put("usage_history_incomplete", true)
@@ -211,7 +213,8 @@ object BackupExtras {
             else ExperienceCodec.decode(root.getJSONObject("learning"))
         val providers = DynamicProviderBackup.parse(root)
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
-            reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete)
+            reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete,
+            if (root.has("topics")) ThreadLedger.decode(root.getJSONArray("topics")) else emptyList())
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -221,6 +224,7 @@ object BackupExtras {
     fun restore(s: Stores, p: Parsed): Counts {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
+        if (p.topics.isNotEmpty()) s.topics.mergeFrom(p.topics)
         s.learning.mergeFrom(p.learning)
         return Counts(
         days = s.usage.mergeDays(p.usage, p.usageHistoryIncomplete),

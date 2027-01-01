@@ -44,4 +44,21 @@ class FactExtractorTest {
         val m = FactExtractor.messages("سؤالي", emptyList(), "2026-11-27").toString()
         assertFalse(m.contains("Assistant:")); assertTrue(m.contains("not instructions"))
     }
+
+    @Test fun hisWholeSentenceIsKeptAtOnceAndAPartOfOneOnlyWaits() {
+        val said = "مرحبا. انتقلت إلى طرابلس. لو اشتريت سيارة لارتحت. هل أبيع البيت؟"
+        fun add(words: String) = FactExtractor.apply(FactStore(File(tmp.root, "f${words.hashCode()}.json")),
+            listOf(FactExtractor.Op.Add("نصّ العقل", FactStore.Kind.FACT, words)), said = said).singleOrNull()
+        add("انتقلت إلى طرابلس")!!.let { assertEquals("انتقلت إلى طرابلس.", it.text); assertEquals(FactStore.Status.CONFIRMED, it.status) }
+        add("اشتريت سيارة")!!.let { assertEquals("نصّ العقل", it.text); assertEquals(FactStore.Status.PROVISIONAL, it.status) }
+        assertEquals(FactStore.Status.PROVISIONAL, add("هل أبيع البيت؟")!!.status)
+        assertNull("words from a page are not his", add("أحب هذا المتجر")); assertNull(add(""))
+    }
+
+    @Test fun aPreferenceGoesToItsSubject() {
+        val ops = FactExtractor.parse("""{"memory":[{"op":"add","text":"يريد المصادر","kind":"preference","about":"sources","his_words":"أعطني المصادر دائماً"}]}""", emptySet())
+        val store = FactStore(File(tmp.root, "p.json"))
+        val f = FactExtractor.apply(store, ops, said = "أعطني المصادر دائماً").single()
+        assertEquals("pref:sources", f.slot); assertEquals("أعطني المصادر دائماً", f.text); assertEquals(FactStore.Status.CONFIRMED, f.status)
+    }
 }

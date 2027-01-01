@@ -63,9 +63,9 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     /** Adds a fact unless it is a secret or already known (same words); returns the stored fact. */
     @Synchronized fun add(text: String, kind: Kind, source: String = "chat", now: Long = System.currentTimeMillis(),
-                          status: Status = Status.PROVISIONAL, project: String = "", origin: String = ""): Fact? {
+                          status: Status = Status.PROVISIONAL, project: String = "", origin: String = "", slot: String = ""): Fact? {
         val clean = text.trim()
-        if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
+        if (clean.isEmpty() || SecretFilter.isSecret(clean) || isCredentialSlot(slot)) return null
         return try {
             // Already known on its own: it stays independent (deleting the new source later does not remove it).
             // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
@@ -73,7 +73,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
             val old = known(clean, project)
             if (old != null) strengthen(old, Said(status, source, origin, now, project)) else {
                 val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
-                    sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
+                    sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin, slot = slot)
                 fact.takeIf { put(listOf(it)) }
             }
         } catch (_: SecureJson.Damaged) { null }

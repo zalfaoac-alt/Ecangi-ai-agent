@@ -115,6 +115,7 @@ internal object MemoryRestoreVerification {
                     if (capturePromises) o.put(PromiseReminderRestoreVerification.BASELINE,
                         PromiseReminderRestoreVerification.capture(incoming, x.schedules))
                 }
+                capture("topic cards") { put("topics", topicLines(x.topics.all(), digests).entries.asSequence().map { it.toPair() }) }
                 if (gaps.length() > 0) o.put("localBaselineGaps", gaps)
             }
 
@@ -172,6 +173,7 @@ internal object MemoryRestoreVerification {
             "explicit notes" to listOf("notes", "noteTombstones"),
             "local reminders" to listOf("localSchedules"),
             "promises" to listOf("promises"),
+            "topic cards" to listOf("topics"),
             "usage days" to listOf("usage"),
             "sources" to listOf("sources", "sourceMetadata"),
             "improvement events" to listOf("events", "eventTimes"),
