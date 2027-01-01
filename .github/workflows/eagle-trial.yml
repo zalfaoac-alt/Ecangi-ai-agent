@@ -1,25 +1,37 @@
-name: Eagle New direct file
-# Hands out the already tested trial file by itself, not zipped. Builds nothing.
+name: Eagle New link check
 on:
   push:
     branches: ["trial/eagle-new-link"]
 permissions:
   actions: read
+  contents: read
 jobs:
-  file:
+  link:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - name: Download as anyone would
+        run: |
+          curl -fsSL -o link.apk https://raw.githubusercontent.com/zalfaoac-alt/Ecangi-ai-agent/download/eagle-new/Eagle-New.apk
+          echo "5dac35142aea8a8b6ad4ee543a452d7e01192a02194caec14c74efdbe4417cee  link.apk" | sha256sum -c
       - uses: actions/download-artifact@v4
         with:
           name: eagle-new-apks
           path: apks
           run-id: 53068175751
           github-token: ${{ github.token }}
-      - run: echo "7fa78fb5c3949642af8d855c5828d1811117f37f0e6977d0d251cf50f5e1a197  apks/Eagle-New.apk" | sha256sum -c
-      - uses: actions/upload-artifact@v7
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          path: apks/Eagle-New.apk
-          archive: false
-          if-no-files-found: error
-          retention-days: 90
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 4096M
+          script: bash .github/scripts/eagle-link-check.sh
