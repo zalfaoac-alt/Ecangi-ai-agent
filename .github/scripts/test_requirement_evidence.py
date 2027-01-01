@@ -56,15 +56,11 @@ class Sample {
         self.assertTrue(self.judge("DraftTest.deleted", {("a.DraftTest", "deleted"): "passed"})[0])
 
     def test_raw_string_ending_in_literal_quote_does_not_hide_following_tests(self):
-        # The original CP49 source has raw JSON strings ending with a literal quote.
-        # The old lexer silently hid the first two genuine @Test methods.
-        path = Path(__file__).resolve().parents[2] / "app/src/test/java/org/ecangi/agent/iaaa/cognitive/LessonCorrectionsTest.kt"
-        actual = tests_in(path.read_text(encoding="utf-8"))["org.ecangi.agent.iaaa.cognitive.LessonCorrectionsTest"]
-        self.assertEqual({"aStandingInstructionWithNoLessonIsSentBackOnce",
-                          "aKeptOrCancelledLessonSatisfiesAStandingInstruction",
-                          "aStatedLessonWithoutAStandingInstructionIsSentBackWithItsId",
-                          "nothingIsCheckedWithoutTheFieldOrTheTool",
-                          "aFailedTransportCannotProveTheLessonWasSaved"}, actual)
+        # A raw JSON string may end with a literal quote; the old lexer silently hid the tests that followed it.
+        source = 'package a\nclass Sample {\n' \
+            '    private fun reply(x: String?) = """{"language":"en"""" + (x?.let { ""","i":"$it"""" } ?: "") + "}"\n' \
+            '    @Test fun first() { }\n    @Test fun second() { }\n}\n'
+        self.assertEqual({"first", "second"}, tests_in(source)["a.Sample"])
 
     def test_sdk_range_enforces_both_bounds_even_in_one_annotation(self):
         source = """package a

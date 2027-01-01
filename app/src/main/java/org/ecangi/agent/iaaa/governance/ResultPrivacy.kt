@@ -13,6 +13,8 @@ object ResultPrivacy {
         "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily", "watch_start", "watch_stop",
         "cancel_schedule", "undo_last_action", "compose_message", "dial", "save_to_file", "create_document", "edit_document",
         "remember", "learn_lesson",
+        // general steps without names or figures, and public facts about a link
+        "use_skill", "check_link",
         "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",
         "photos_move", "photos_copy", "photos_edit", "photos_trash", "photos_restore", "photos_share",
         // what a connector offers, not what it holds; the content of a connected app or server (composio_execute,

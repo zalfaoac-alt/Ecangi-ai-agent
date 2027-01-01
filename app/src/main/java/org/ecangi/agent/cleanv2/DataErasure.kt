@@ -5,8 +5,10 @@ import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
+import org.ecangi.agent.iaaa.deepmemory.ThreadLedger
 import org.ecangi.agent.iaaa.deepmemory.erased
 import org.ecangi.agent.iaaa.library.ResearchLibrary
+import org.ecangi.agent.iaaa.skills.SkillStore
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -30,7 +32,8 @@ internal object DataErasure {
     suspend fun count(context: Context, area: Area): Int? = runCatching {
         when (area) {
             Area.CHATS -> ChatHistoryManager.loadSessions(context).size.takeUnless { ChatHistoryManager.unreadable }
-            Area.MEMORY -> facts(context)?.let { it.size + notes(context).run { recallAll().size + trashed().size } }
+            Area.MEMORY -> facts(context)?.let { it.size + notes(context).run { recallAll().size + trashed().size } +
+                ThreadLedger.of(context).all().size + SkillStore.of(context).all().size }
             Area.LIBRARY -> ResearchLibrary.of(context).run { all().size + all(trash = true).size }
             Area.PAGES -> SourceLedger(context.filesDir).list().size
             Area.FILES -> files(context.filesDir).size
@@ -46,6 +49,8 @@ internal object DataErasure {
                 Area.MEMORY -> MemoryBackup.changeMemory(context, Unit) {
                     DeepMemory.facts(context).erase(facts(context).orEmpty().map { it.id })
                     notes(context).run { clear(); emptyTrash() }
+                    ThreadLedger.of(context).run { all().forEach { delete(it.id) } }
+                    SkillStore.of(context).clear()
                 }
                 Area.LIBRARY -> ResearchLibrary.of(context).run {
                     (all() + all(trash = true)).mapTo(HashSet()) { it.id }.let { trash(it); erase(it) }

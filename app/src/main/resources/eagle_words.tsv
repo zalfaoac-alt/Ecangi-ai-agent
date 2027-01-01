@@ -1771,3 +1771,14 @@ Eagle موقوف الآن. أعد تشغيله ثم وافق من جديد.	Eagl
 النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.	The copy is incomplete: some of its files are not in this place. %s researches came back, and %s were already here.	La copie est incomplète : certains de ses fichiers ne sont pas à cet endroit. %s recherches sont revenues, et %s étaient déjà là.
 استنتاج	conclusion	conclusion
 استنتاج من Eagle، لا نصّ في مصدر	Eagle's own conclusion, not stated by a source	conclusion d'Eagle, non énoncée par une source
+مهارات تعلّمها Eagle	Skills Eagle learned	Savoir-faire acquis par Eagle
+قيد التجربة	On trial	À l'essai
+مثبتة	Proven	Éprouvé
+وُضعت جانباً لأنها فشلت	Put aside because it failed	Écarté après échec
+نجحت %s · فشلت %s	worked %s · failed %s	réussites %s · échecs %s
+تعذّرت قراءة المهارات. أغلق هذه الشاشة وافتحها من جديد.	The skills could not be read. Close this screen and open it again.	Lecture impossible. Fermez cet écran et rouvrez-le.
+لا مهارة بعد. عندما ينجز Eagle عملاً من عدة خطوات ويثبت أنه اكتمل، يكتب هنا كيف أنجزه ليعيده أسرع.	No skill yet. When Eagle finishes work of several steps and it is proven complete, it writes here how it was done, to do it faster next time.	Aucun savoir-faire pour l'instant. Quand Eagle termine un travail en plusieurs étapes et que c'est vérifié, il note ici comment il a fait, pour aller plus vite la prochaine fois.
+تجنّب: %s	Avoid: %s	À éviter : %s
+حذف المهارة	Delete the skill	Supprimer ce savoir-faire
+يراجع كيف أنجز عملاً مثله…	Looking at how similar work was done…	Revoit comment un travail semblable a été fait…
+يفحص الرابط…	Checking the link…	Vérifie le lien…

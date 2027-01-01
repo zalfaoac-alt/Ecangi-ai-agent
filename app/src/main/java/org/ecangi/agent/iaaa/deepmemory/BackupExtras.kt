@@ -17,6 +17,8 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
 import org.ecangi.agent.iaaa.watch.Watch
 import org.ecangi.agent.iaaa.watch.WatchCodec
 import org.ecangi.agent.iaaa.watch.WatchStore
+import org.ecangi.agent.iaaa.skills.Skill
+import org.ecangi.agent.iaaa.skills.SkillStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -43,7 +45,8 @@ object BackupExtras {
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store } +
-        PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + WatchStore.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
+        PromiseStore.FILE_NAME + ThreadLedger.FILE_NAME + WatchStore.FILE_NAME + ExperienceStore.FILE_NAME +
+        org.ecangi.agent.iaaa.skills.SkillStore.FILE_NAME + DynamicProviderBackup.STORE
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -74,6 +77,7 @@ object BackupExtras {
         val schedules = ScheduleStore(File(dir, "schedules.json"))
         internal val promises = PromiseStore(dir)
         val topics = ThreadLedger(File(dir, ThreadLedger.FILE_NAME))
+        val skills = SkillStore(File(dir, SkillStore.FILE_NAME))
         internal val watches = WatchStore(File(dir, WatchStore.FILE_NAME))
         val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
         private val inbox = ExperienceInbox(File(dir, ExperienceInbox.FILE_NAME))
@@ -102,10 +106,10 @@ object BackupExtras {
         val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
         val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false,
         val usageHistoryIncomplete: Boolean = false, val topics: List<ThreadLedger.Card> = emptyList(),
-        val watches: List<Watch> = emptyList()
+        val watches: List<Watch> = emptyList(), val skills: List<Skill> = emptyList()
     ) {
         val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
-            promises.isEmpty() && topics.isEmpty() && watches.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
+            promises.isEmpty() && topics.isEmpty() && skills.isEmpty() && watches.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -138,6 +142,7 @@ object BackupExtras {
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
             .put("topics", ThreadLedger.encode(s.topics.all()))
+            .put("skills", SkillStore.encode(s.skills.all()))
             .put("watches", JSONArray(WatchCodec.encode(s.watches.all())))
             .put("learning", ExperienceCodec.encode(s.learned()))
             .apply {
@@ -221,7 +226,8 @@ object BackupExtras {
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
             reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete,
             if (root.has("topics")) ThreadLedger.decode(root.getJSONArray("topics")) else emptyList(),
-            if (root.has("watches")) watches(root.getJSONArray("watches")) else emptyList())
+            if (root.has("watches")) watches(root.getJSONArray("watches")) else emptyList(),
+            if (root.has("skills")) SkillStore.decode(root.getJSONArray("skills")) else emptyList())
     }
 
     private fun watches(rows: JSONArray): List<Watch> = WatchCodec.decode(rows.toString()).also { all ->
@@ -237,6 +243,7 @@ object BackupExtras {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
         if (p.topics.isNotEmpty()) s.topics.mergeFrom(p.topics)
+        if (p.skills.isNotEmpty()) s.skills.mergeFrom(p.skills)
         if (p.watches.isNotEmpty()) s.watches.mergeFrom(p.watches)
         s.learning.mergeFrom(p.learning)
         return Counts(

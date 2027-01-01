@@ -1,20 +1,20 @@
 # Which test shows each of the 462 requirements, and what is still open. Checked by RequirementEvidenceTest.
 # requirement <TAB> its words <TAB> tests (Class or Class.test) <TAB> open
 COM-01	Direct answers	ChatPromptsTest	NOT VERIFIED: behaviour
-COM-02	Accurate intent understanding	TurnBriefTest	NOT VERIFIED: behaviour
-COM-03	User language preservation	TurnBriefTest AnswerLanguageTest	
+COM-02	Accurate intent understanding	OwnerRequestTest	NOT VERIFIED: behaviour
+COM-03	User language preservation	ChatPromptsTest AnswerLanguageTest	
 COM-04	Distinction between facts, inferences and assumptions	SemanticSupportTest	NOT VERIFIED: behaviour in plain chat
 COM-05	Hallucination prevention and factual grounding	AnswerEnvelopeParserTest DotComWitnessTest DotSrcWitnessTest	
 COM-06	Explicit uncertainty when evidence is insufficient	AnswerAnnotatorTest	
 COM-07	No unnecessary question repetition		NOT VERIFIED: behaviour
 COM-08	No unnecessary information repetition		NOT VERIFIED: behaviour
-COM-09	Context-appropriate response length	TurnBriefTest	NOT VERIFIED: behaviour
+COM-09	Context-appropriate response length	ChatPromptsTest CompletionJudgeTest	NOT VERIFIED: behaviour
 COM-10	No unnecessary introductions		NOT VERIFIED: behaviour
 COM-11	Appropriate professional terminology	ChatPromptsTest.hisStandingWishesAreKept	NOT VERIFIED: behaviour
 COM-12	Explanation of complex terminology		NOT VERIFIED: behaviour
 COM-13	Objectivity		NOT VERIFIED: behaviour
 COM-14	No sycophancy at the expense of accuracy		NOT VERIFIED: behaviour
-COM-15	User communication preferences	LessonCorrectionsTest	
+COM-15	User communication preferences	PreferencesTest	
 COM-16	Clarification of material ambiguity	ChatPromptsTest	NOT VERIFIED: behaviour
 COM-17	Contradiction detection	TurnBriefTest	PROVED against memory. NOT VERIFIED inside a conversation
 COM-18	Respect for confirmed corrections and decisions	ProjectMergeTest	
@@ -155,7 +155,7 @@ ART-17	Draft versus final status	DocumentChangesTest.aDraftSaysSoUntilItIsFinal
 ART-18	User-selected destination	FileHandOverDeviceTest.theFileLandsWhereHeChoseEvenWhenAndroidClosedEagleMeanwhile	
 ART-19	No fabricated download links	MarkdownFormsTest.aMadeUpDownloadLinkIsNoLink OutputsInReplyTest.onlyReallySavedFilesTravelWithTheReply	
 ART-20	No delivery claims without actual artifacts	ExecutionOutcomeGuardTest.noToolCallCannotBecomeCompletedFileCreation LiveWorkspaceAcceptanceTest.existingFileIsNotOverwrittenOrReportedAsSuccess	
-VIS-01	Comparison tables	ChatEndToEndTest.richAnswerDrawsTableBoldAndFlagsEachStatement AnswerQualityTest.aRequestedTableMustBeATable	
+VIS-01	Comparison tables	ChatEndToEndTest.richAnswerDrawsTableBoldAndFlagsEachStatement MarkdownLiteTest.pipeTableWithCitationInCellAndShortRowPadded	
 VIS-02	Bar charts	VisualBlocksAcceptanceTest.everyBarStandsOverItsOwnLabelInAnArabicAnswer ChartSpecTest.aWellFormedBlockParsesIntoABarOrLineChart	
 VIS-03	Line charts	VisualBlocksAcceptanceTest.everyKindIsDrawnAndNoCodeIsSeen ChartSpecTest.severalRowsOfNumbersShareOneScaleAndSayTheirNamesUnitAndSource	
 VIS-04	Pie charts	VisualBlocksAcceptanceTest.everyKindIsDrawnAndNoCodeIsSeen ChartSpecTest.aPieShowsPartsOfOneWholeAndRefusesWhatIsNotOne ChartViewTest.theNumberOnEverySliceCanBeRead	

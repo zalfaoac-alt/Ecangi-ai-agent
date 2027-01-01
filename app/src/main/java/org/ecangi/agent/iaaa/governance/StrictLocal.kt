@@ -16,7 +16,7 @@ object StrictLocal {
     private val OUTSIDE = setOf("web_search", "read_web_page", "composio_search", "composio_connect",
         "composio_execute", "mcp_servers", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "mcp_add_server",
         "council_ask", "tool_find", "tool_details", "gmail_list", "gmail_open", "gmail_thread", "photos_describe",
-        "youtube_video", "creative_insight", "advanced_reason")
+        "youtube_video", "check_link", "creative_insight", "advanced_reason")
 
     @Volatile private var enabled = false
     private val changes = java.util.concurrent.atomic.AtomicLong()

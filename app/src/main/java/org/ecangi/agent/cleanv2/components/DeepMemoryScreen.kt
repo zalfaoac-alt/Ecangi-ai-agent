@@ -66,6 +66,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     var recovery by remember { mutableStateOf(false) }
     var topics by remember { mutableStateOf(false) }
+    var skills by remember { mutableStateOf(false) }
+    if (skills) skillsDialog(context) { skills = false }
     if (topics) topicsDialog(context) { topics = false }
     if (recovery) {
         recoveryScreen(onDismiss = { recovery = false; hasPass = MemoryBackup.hasPassphrase(context) })
@@ -145,6 +147,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 memorySwitch(context)
                 TextButton(onClick = { topics = true }) { Text(tr("مواضيعنا وأين وصلنا")) }
+                TextButton(onClick = { skills = true }) { Text(tr("مهارات تعلّمها Eagle")) }
                 preferencesCard(facts, store, ::factWriteApplied) { FactRow(it) }
                 Text(tr("بطاقة التعريف — يقرؤها Eagle مع كل رسالة"), style = MaterialTheme.typography.titleSmall)
                 facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE && !likesLine(it) }.forEach { FactRow(it) }

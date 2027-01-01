@@ -76,7 +76,7 @@ internal class Pseudonyms private constructor(
         /** Counted by separators only, so the same card written in two ways has one name. */
         private val SPACED = setOf(PrivateValues.Kind.CARD, PrivateValues.Kind.IBAN, PrivateValues.Kind.ACCOUNT, PrivateValues.Kind.PHONE)
 
-        val OUTWARD = setOf("web_search", "read_web_page", "mcp_discover", "tool_find", "council_ask", "creative_insight", "youtube_video")
+        val OUTWARD = setOf("web_search", "read_web_page", "mcp_discover", "tool_find", "council_ask", "creative_insight", "youtube_video", "check_link")
 
         const val NOTE = "Values such as PRIVATE-CARD-1 or private-email-1@example.com are the owner's private data, kept on " +
             "his phone. Write such a name exactly as it is wherever the value belongs: Eagle puts the real value there. " +

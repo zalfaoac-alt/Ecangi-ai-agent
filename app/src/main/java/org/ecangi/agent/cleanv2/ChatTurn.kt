@@ -19,6 +19,7 @@ import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
 import org.ecangi.agent.iaaa.cite.ReplyFollowUp
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.library.LibraryKeeper
+import org.ecangi.agent.iaaa.skills.SkillKeeper
 import org.ecangi.agent.iaaa.library.ResearchLibrary
 import org.ecangi.agent.iaaa.library.ResearchLibraryTool
 import org.ecangi.agent.iaaa.mind.OwnerRequest
@@ -117,10 +118,10 @@ object ChatTurn {
         val ledger = if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
         val readWeb = ModelProviderFactory.createReadWebTool(ledger)
         val clock = ClockNativeTool()
-        val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool(), OwnerRequest.Tool())
+        val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.scam.LinkTool(), org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool(), OwnerRequest.Tool())
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory), org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory),
-                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock, ResearchLibraryTool({ ResearchLibrary.of(context) })).filter { org.ecangi.agent.iaaa.deepmemory.MemorySwitch.let { m -> m.permits(m.off(context), it.definition.name) } }
+                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock, ResearchLibraryTool({ ResearchLibrary.of(context) }), org.ecangi.agent.iaaa.skills.SkillTool { org.ecangi.agent.iaaa.skills.SkillStore.of(context) }).filter { org.ecangi.agent.iaaa.deepmemory.MemorySwitch.let { m -> m.permits(m.off(context), it.definition.name) } }
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
         val learning = org.ecangi.agent.iaaa.learning.LearningPermit.of(registry) // before any tool runs
         val base = systemMessages(
@@ -134,7 +135,7 @@ object ChatTurn {
                 val gathered = org.ecangi.agent.iaaa.deepmemory.InitialMemoryContext.gather(
                     context, memory, prompt, previous, base)
                 reasonFacts = gathered.reasonFacts
-                LibraryKeeper.hinted(context, question, gathered.messages)
+                SkillKeeper.hinted(context, LibraryKeeper.hinted(context, question, gathered.messages))
             }
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
@@ -152,6 +153,7 @@ object ChatTurn {
                 omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
             .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
+        var found: org.ecangi.agent.iaaa.mind.CompletionJudge.Finding? = null
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         val answer = try { kotlinx.coroutines.withContext(
             org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData(reasoningContext)) { NativeToolOrchestrator(
@@ -164,14 +166,14 @@ object ChatTurn {
                 "save_to_file" to ToolPermission.APPROVAL_REQUIRED,
                 // Writes lasting memory: asks the owner unless his own question asked to remember (RunPolicy).
                 "remember" to ToolPermission.APPROVAL_REQUIRED,
-                "recall" to ToolPermission.READ_ONLY, ResearchLibraryTool.NAME to ToolPermission.READ_ONLY,
+                "recall" to ToolPermission.READ_ONLY, ResearchLibraryTool.NAME to ToolPermission.READ_ONLY, org.ecangi.agent.iaaa.skills.SkillTool.NAME to ToolPermission.READ_ONLY, org.ecangi.agent.iaaa.scam.LinkTool.NAME to ToolPermission.READ_ONLY,
                 "forget" to ToolPermission.APPROVAL_REQUIRED,
                 "read_document" to ToolPermission.READ_ONLY,
                 clock.definition.name to ToolPermission.READ_ONLY,
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
+            reviewer = ChatResearchReview.reviewerFor(provider, question) { found = it },
             preferOriginal = ::preferOriginal,
             researchHandoff = org.ecangi.agent.iaaa.research.ResearchBackgroundHandoff.forTurn(context, prompt, temporary),
             allowModules = !temporary, cognitionCurrent = { cognitionGeneration != null &&
@@ -186,6 +188,7 @@ object ChatTurn {
             throw e
         }
         if (!answer.lastCallUsed) org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, answer.text, answer.toolResults)   // C5.4: verdicts reach reply()
+        SkillKeeper.learn(context, provider, question, answer.toolResults, found)
         SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer, permit = learning)

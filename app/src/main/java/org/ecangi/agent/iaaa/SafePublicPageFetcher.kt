@@ -31,6 +31,9 @@ class SafePublicPageFetcher(
         .build(),
     private val resolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() }
 ) {
+    /** The kinds of content it takes; a public register answers in its own. */
+    internal var types: List<String> = TEXT_TYPES
+
     data class Page(
         val url: String,
         val success: Boolean,
@@ -50,7 +53,7 @@ class SafePublicPageFetcher(
         const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
         const val MAX_REDIRECTS = 3
         private val HOST_PATTERN = Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
-        private val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml")
+        internal val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml")
 
         /** True when the address is not a public unicast address. */
         fun isForbiddenAddress(address: InetAddress): Boolean {
@@ -98,7 +101,7 @@ class SafePublicPageFetcher(
         }).build()
         val request = Request.Builder().url(url).get()
             .header("User-Agent", "IgnacioAI/1.0 (research reader)")
-            .header("Accept", "text/html,text/plain")
+            .header("Accept", types.joinToString(","))
             .header("Accept-Encoding", "identity")
             .build()
         return try {
@@ -125,7 +128,7 @@ class SafePublicPageFetcher(
         val type = response.header("Content-Type").orEmpty().lowercase()
         return when {
             code !in 200..299 -> Hop(fail(original, "http_$code", code), null)
-            TEXT_TYPES.none { type.startsWith(it) } -> Hop(fail(original, "unsupported_content_type"), null)
+            types.none { type.startsWith(it) } -> Hop(fail(original, "unsupported_content_type"), null)
             else -> decodePage(response, original, type)
         }
     }

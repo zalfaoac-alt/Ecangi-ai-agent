@@ -66,6 +66,15 @@ class WatchTest {
         assertTrue(watch.copy(until = 4, nextAt = 5).finished(1))
     }
 
+    /** GPT, phase 2: the last moment still belongs to the watch; one millisecond later it is over, whatever was planned. */
+    @Test fun theLastMomentStillCountsAndTheNextOneDoesNot() {
+        val last = watch.copy(until = 1000, nextAt = 1000)
+        assertFalse(last.finished(999))
+        assertFalse(last.finished(1000))
+        assertTrue(last.finished(1001))
+        assertTrue(watch.copy(until = 1000, nextAt = 1001).finished(1000))
+    }
+
     @Test fun everyFieldSurvivesTheStore() {
         val full = watch.copy(tellWhen = "أقل", until = 9, on = false, misses = 2, turn = 4, owed = "x").then(look(900.5)).watch
             .copy(owed = "y", told = WatchState("كلام", null, "", 3))

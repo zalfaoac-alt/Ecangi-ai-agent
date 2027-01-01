@@ -76,8 +76,7 @@ class BackupRouteTest {
     @Test fun withoutConsentItSeesOnlyHisCurrentQuestionWhateverElseTheChatCarries() = runBlocking {
         val now = ZonedDateTime.parse("2026-12-22T10:00:00+02:00")
         val dentist = Situation.Event("Dentist Haddad", now.plusHours(2).toInstant().toEpochMilli(), "Zahle")
-        val clash = TurnBrief.Brief(TurnBrief.of("x").register, TurnBrief.of("x").format,
-            listOf(TurnBrief.Contradiction("I live in Tyre", "lives in Batroun")), false, null)
+        val clash = TurnBrief.Brief(listOf(TurnBrief.Contradiction("I live in Tyre", "lives in Batroun")))
         val chat = JSONArray().put(system(rules)).put(system("- lives in Jounieh\n" + DeepMemory.MARKER))
             .put(system(Situation.compose(now, listOf(dentist), listOf("Secret project Cedar"))))
             .put(system("Lessons: never call Karim")).put(system(TurnBrief.render(clash)))

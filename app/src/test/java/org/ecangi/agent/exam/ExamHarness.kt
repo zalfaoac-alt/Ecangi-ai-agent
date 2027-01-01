@@ -210,7 +210,7 @@ class ExamHarness(
     }
 
     /** Core tools added after the version the exam compares with: taken by name, so the same exam runs on both. */
-    private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool").mapNotNull {
+    private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool", "org.ecangi.agent.iaaa.scam.LinkTool").mapNotNull {
         runCatching { Class.forName(it).getDeclaredConstructor().newInstance() as NativeTool }.getOrNull() }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,

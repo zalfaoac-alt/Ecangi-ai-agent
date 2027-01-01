@@ -34,7 +34,7 @@ internal object WatchLook {
         .flatMap { record -> runCatching { strings(JSONObject(record.output)) }.getOrElse { listOf(record.output) } }
         .filter { it.length >= QUOTE }.distinct()
 
-    private val NO_EVIDENCE = setOf(ResearchLibraryTool.NAME, "recall", "connect_dots", "get_time", "think_deeply",
+    private val NO_EVIDENCE = setOf(ResearchLibraryTool.NAME, "recall", "connect_dots", "use_skill", "get_time", "think_deeply",
         "understand_request")
 
     private fun strings(node: Any?): List<String> = when (node) {

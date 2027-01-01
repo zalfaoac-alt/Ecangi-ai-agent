@@ -15,7 +15,7 @@ internal object MemorySwitch {
     const val NOTE = "MEMORY: the owner switched long-term memory off. Use only this conversation. Do not claim to " +
         "remember or to save anything; if he asks for it, say the memory is switched off and that he can switch it " +
         "on in the Memory screen."
-    private val TOOLS = setOf("remember", "recall", "connect_dots", "learn_lesson", "research_library")
+    private val TOOLS = setOf("remember", "recall", "connect_dots", "learn_lesson", "research_library", "use_skill")
 
     private val guard = Any()
     private val revision = AtomicLong()

@@ -18,6 +18,8 @@ class ModelGateTest {
     private val question = JSONArray().put(JSONObject().put("role", "user").put("content",
         "What is the capital of France?"))
     private val foreign = """{"mode":"chat","language":"en","answer":"Die Hauptstadt von Frankreich ist Paris und liegt an der Seine.","citations":[]}"""
+    /** The app's own form, cut in the middle: the one reply that is asked for again. */
+    private val broken = "{\"mode\":\"chat\",\"answer\""
     private var asked = 0
 
     private fun raw(vararg replies: String, onAsk: () -> Unit = {}) = object : LLMProvider {
@@ -36,8 +38,8 @@ class ModelGateTest {
 
     @Test fun workHeSwitchedOffAsksNoModelAtAll() = runBlocking {
         stopped { raw("late").ask(question) }
-        stopped { EnvelopeReplyGuard.ensure(raw("late"), question, "plain words") }
-        stopped { EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?", "plain words",
+        stopped { EnvelopeReplyGuard.ensure(raw("late"), question, broken) }
+        stopped { EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?", broken,
             failClosed = true) }
         stopped { ModelTransportRetry.complete(raw("late"), question, JSONArray(), "auto") }
         stopped { NativeToolOrchestrator(raw("late"), emptyList(), emptyMap()).run("What is the capital of France?") }
@@ -70,7 +72,7 @@ class ModelGateTest {
         val good = """{"mode":"chat","answer":"Paris","citations":[]}"""
         withContext(WorkLease { true } + DeepThinking()) {
             assertEquals(EnvelopeReplyGuard.Kept(good, 1),
-                EnvelopeReplyGuard.ensure(raw(good), question, "plain words"))
+                EnvelopeReplyGuard.ensure(raw(good), question, broken))
         }
         assertEquals(1, asked)
     }
@@ -80,7 +82,7 @@ class ModelGateTest {
         val route = DeepThinking().apply { repeat(2) { accepts(ModelTurn("", finishReason = "length")) };
             takeLastTry() }
         withContext(route) {
-            for (text in listOf("plain words", foreign)) assertEquals(EnvelopeReplyGuard.Kept(text, 0),
+            for (text in listOf(broken, foreign)) assertEquals(EnvelopeReplyGuard.Kept(text, 0),
                 EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?", text,
                 failClosed = true))
             assertTrue(runCatching { raw("late").ask(question) }.exceptionOrNull() is ProviderFailure.LastTry)

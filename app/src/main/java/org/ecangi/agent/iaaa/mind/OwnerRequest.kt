@@ -128,8 +128,8 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         const val NAME = "understand_request"
         const val OUTSIDE_CODE = "OUTSIDE_EVIDENCE_SCOPE"
         const val PLAN_ONLY_CODE = "OWNER_WANTS_A_PLAN_ONLY"
-        private val THINKING = setOf(NAME, "think_deeply", "connect_dots")
-        private val WEB = setOf("web_search", "read_web_page")
+        private val THINKING = setOf(NAME, "think_deeply", "connect_dots", "use_skill")
+        private val WEB = setOf("web_search", "read_web_page", "check_link")
         private val MARKS = Regex("[\\p{Mn}\u0640]")
         private val GAPS = Regex("[^\\p{L}\\p{N}]+")
 

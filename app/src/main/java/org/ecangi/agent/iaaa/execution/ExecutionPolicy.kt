@@ -12,7 +12,7 @@ object ExecutionPolicy {
 
     private val CORE = mapOf(
         "web_search" to Level.READ, "read_web_page" to Level.READ, "arithmetic" to Level.READ, "get_time" to Level.READ,
-        "recall" to Level.READ, "research_library" to Level.READ, "read_saved_file" to Level.READ, "read_document" to Level.READ,
+        "recall" to Level.READ, "research_library" to Level.READ, "use_skill" to Level.READ, "check_link" to Level.READ, "read_saved_file" to Level.READ, "read_document" to Level.READ,
         "save_to_file" to Level.REVERSIBLE, "remember" to Level.REVERSIBLE,
         "forget" to Level.PER_OPERATION)
 

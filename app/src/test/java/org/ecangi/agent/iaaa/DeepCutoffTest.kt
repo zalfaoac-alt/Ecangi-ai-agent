@@ -129,14 +129,15 @@ class DeepCutoffTest {
             val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap())
                 .run("What is the capital of France?", envelopeMode = true)
             assertEquals(third, 3, sent.size)
-            assertEquals(third, answer.text)
+            // Free words are an answer as they are; the app only puts them into its own form.
+            assertEquals(third, if (third.startsWith("{")) answer.text else JSONObject(answer.text).getString("answer"))
             assertTrue("the check of its sentences costs no call either", answer.lastCallUsed)
         }
     }
 
     @Test fun anAnswerWithoutTwoCutsIsStillRepaired() = runBlocking {
         val good = """{"mode":"chat","answer":"Paris","citations":[]}"""
-        val real = provider("length" to "", "stop" to "plain words", "stop" to good)
+        val real = provider("length" to "", "stop" to "{\"mode\":\"chat\",\"answer\"", "stop" to good)
         val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap())
             .run("What is the capital of France?", envelopeMode = true)
         assertEquals(good, answer.text)

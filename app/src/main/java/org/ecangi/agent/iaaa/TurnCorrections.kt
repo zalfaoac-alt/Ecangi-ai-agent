@@ -47,7 +47,6 @@ internal object TurnCorrections {
                 "current" to CURRENT_WITHOUT_READING
             else -> null
         }?.let { (kind, message) -> sent += kind; message }
-            ?: org.ecangi.agent.iaaa.cognitive.LessonCorrections.next(text, observations, tools, sent)
     }
 
     /** The model's own envelope flag: the answer depends on facts that change over time. */

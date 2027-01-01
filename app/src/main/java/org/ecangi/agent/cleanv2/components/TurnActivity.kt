@@ -55,6 +55,8 @@ internal object TurnActivity {
         "forget" to "ينقل من الذاكرة إلى السلة…",
         "recall" to "يبحث في الذاكرة…",
         "research_library" to "يبحث في مكتبة بحوثه…",
+        "use_skill" to "يراجع كيف أنجز عملاً مثله…",
+        "check_link" to "يفحص الرابط…",
         "connect_dots" to "يبحث في الذاكرة…",
         "gmail_send" to "يرسل البريد…",
         "gmail_reply" to "يرسل البريد…",
