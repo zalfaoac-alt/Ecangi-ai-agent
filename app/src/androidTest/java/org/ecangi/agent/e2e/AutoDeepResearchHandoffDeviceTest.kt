@@ -19,6 +19,7 @@ import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,12 +41,17 @@ class AutoDeepResearchHandoffDeviceTest : InstrumentationBase() {
 
     private suspend fun send(text: String, temporary: Boolean = false): AgentAnswer {
         val proposed = AtomicBoolean(false)
+        val understood = AtomicBoolean(false)
         ModelProviderFactory.modelOverride = { object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val offered = (0 until tools.length()).any { i ->
                     tools.optJSONObject(i)?.optJSONObject("function")?.optString("name") == "think_deeply"
                 }
-                return if (offered && proposed.compareAndSet(false, true)) ModelTurn(null, listOf(
+                // The mind writes his limit down in his own words; from then on the code keeps it, also against the mind.
+                return if (offered && text.startsWith(LIMIT) && understood.compareAndSet(false, true)) ModelTurn(null, listOf(
+                    NativeToolCall("limit-fixture", "understand_request", JSONObject().put("goal", "a study from his data")
+                        .put("limits", JSONArray().put(JSONObject().put("kind", "no_web").put("his_words", LIMIT))).toString())))
+                else if (offered && proposed.compareAndSet(false, true)) ModelTurn(null, listOf(
                     NativeToolCall("deep-fixture", "think_deeply",
                         """{"reason":"The owner's request needs in-depth public research","research":true}""")))
                 else {
@@ -59,6 +65,8 @@ class AutoDeepResearchHandoffDeviceTest : InstrumentationBase() {
         return if (!temporary) ChatTurn.run(app, memory, DenyAllAuthorizations(), text, emptyList())
             else withContext(TemporaryChat) { ChatTurn.run(app, memory, DenyAllAuthorizations(), text, emptyList()) }
     }
+
+    private companion object { const val LIMIT = "Do not search the web" }
 
     private fun matching() = store.list().filter { task ->
         task.steps.any { it.instruction.contains(tag) }
@@ -90,7 +98,7 @@ class AutoDeepResearchHandoffDeviceTest : InstrumentationBase() {
             StrictLocal.set(app, false)
             send(question, temporary = true)
             assertTrue(matching().isEmpty())
-            send("Do not search the web. Use only the supplied data. $question")
+            send("$LIMIT. Use only the supplied data. $question")
             assertTrue(matching().isEmpty())
         } finally {
             matching().forEach { BackgroundTaskController(app).stop(it.id) }
