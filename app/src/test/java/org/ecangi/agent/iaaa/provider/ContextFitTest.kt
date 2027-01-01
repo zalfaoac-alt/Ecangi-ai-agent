@@ -99,4 +99,22 @@ class ContextFitTest {
         assertFalse(ContextFit.saysTooLong(400, "bad temperature"));
             assertFalse(ContextFit.saysTooLong(500, "maximum context length"))
     }
+
+    /** A whole long page is the newest result itself: its end goes before any word of his, and his words go before its heart. */
+    @Test fun aVeryLongNewestResultIsCutBeforeHisWords() {
+        val forms = ContextFit.shorter(talk(4).put(call("a")).put(result("a", "P".repeat(100_000)))).map(::texts)
+        assertEquals(24_000, forms.first().last().count { it == 'P' })
+        assertTrue(forms.first().any { it.startsWith("old 0") })
+        assertEquals(8_000, forms.last().last().count { it == 'P' })
+        assertTrue(forms.last().none { it.startsWith("old ") } && "THE QUESTION" in forms.last())
+        assertEquals(listOf(24_000, 8_000), ContextFit.shorter(talk(0).put(call("a")).put(result("a", "P".repeat(100_000)))).map { f -> texts(f).last().count { it == 'P' } })
+    }
+
+    @Test fun eachKindOfServiceSaysALengthInItsOwnWords() {
+        listOf("""{"error":{"code":400,"message":"request (52000 tokens) exceeds the available context size (49152 tokens), try increasing it","type":"exceed_context_size_error"}}""",
+            """{"error":{"code":400,"message":"The input token count (1100000) exceeds the maximum number of tokens allowed (1048576)."}}""",
+            """{"error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}""")
+            .forEach { assertTrue(it, ContextFit.saysTooLong(400, it)) }
+        assertFalse(ContextFit.saysTooLong(400, "max_tokens exceeds the maximum number of output tokens"))
+    }
 }

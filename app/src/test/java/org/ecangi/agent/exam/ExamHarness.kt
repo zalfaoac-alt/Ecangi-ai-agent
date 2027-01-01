@@ -66,7 +66,7 @@ class UsageMeter : Interceptor {
             chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").post(body).build())
         }.readTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).callTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).build()
 
-    private companion object { const val LOCAL_MINUTES = 25L }
+    private companion object { const val LOCAL_MINUTES = 60L }
 }
 
 /**

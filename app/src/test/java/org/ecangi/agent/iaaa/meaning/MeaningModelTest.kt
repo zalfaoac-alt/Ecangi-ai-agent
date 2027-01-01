@@ -18,6 +18,12 @@ class MeaningModelTest {
         assertTrue("words alone find $byWords of ${kept.size}", byWords <= kept.size / 3)
     }
 
+    /** Dot M6-25: 256 is one of the lengths the model was trained for (768, 512, 256, 128); the 256th number still counts, the next does not. */
+    @Test fun theFirstNumbersTheModelWasTrainedForAreTaken() {
+        val last = MeaningModel.short(FloatArray(768).also { it[255] = 3f; it[256] = 9f })
+        assertTrue(last.size == 256 && last[255] == 1f)
+    }
+
     @Test fun theRealModelFindsThem() {
         val dir = System.getenv("EAGLE_MEANING_DIR")?.let(::File)
         assumeTrue(dir != null)

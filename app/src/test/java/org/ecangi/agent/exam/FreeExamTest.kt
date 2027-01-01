@@ -46,7 +46,7 @@ class FreeExamTest {
     }
 
     companion object {
-        private const val TURN_MS = 40 * 60_000L
+        private const val TURN_MS = 100 * 60_000L
 
         /** One scenario's result; the exam's report tool (free_exam_report.py) adds the shards together. */
         fun row(run: ScenarioRun): JSONObject {

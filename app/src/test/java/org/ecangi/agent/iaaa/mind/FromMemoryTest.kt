@@ -74,4 +74,15 @@ class FromMemoryTest {
         assertTrue(asked(clock).let { "WHAT THE TOOLS RETURNED" in it && "Tyre" in it && "done: each" !in it && "unsought: each" in it })
         assertFalse("unsought: each" in asked(recall))
     }
+
+    /** GPT P4-05, second trial: two notes were "summed up" with their addresses and neither was opened. The record knows that without a model. */
+    @Test fun anAddressNoToolGaveIsOpenedFirst() = runBlocking {
+        val said = "First note (https://a.example/page): the climate. See **https://b.example/x/**, and `https://code.example` as an example."
+        val search = ToolExecutionRecord("1", "web_search", true, """{"results":[{"url":"https:\/\/b.example\/x"}]}""")
+        assertEquals(listOf("https://a.example/page", "https://b.example/x/"), FromMemory.unopened(said, emptyList()))
+        assertEquals(listOf("https://a.example/page"), FromMemory.unopened(said, listOf(search)))
+        val mind = object : LLMProvider { override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(facts(), finishReason = "stop") }
+        assertTrue(FromMemory.request(mind, listOf("sum them up"), said, emptyList())!!.contains("no tool gave it: https://a.example/page."))
+        assertNull(FromMemory.request(mind, listOf("q"), "No address here.", emptyList()))
+    }
 }

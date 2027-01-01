@@ -8,25 +8,30 @@ import org.json.JSONObject
 
 /**
  * MOD-14: a request larger than the model accepts used to end in a refusal. Eagle now sends the same request again
- * without its least needed parts, in this order: long results of earlier steps, then the oldest messages. Its rules,
- * his
- * question as he wrote it and the newest results always stay whole. The model is told what is missing, and so is he.
+ * without its least needed parts, in this order: long results of earlier steps, the end of a very long newest result,
+ * then the oldest messages. Its rules and his question as he wrote it always stay whole. The model is told what is
+ * missing, and so is he.
  */
 internal object ContextFit {
     private const val KEPT_RESULTS = 2
     private const val SHORT_RESULT = 800
+    /** A newest result beyond this, such as a whole book of a page, is cut before any word of his is left out; the second only at the very end. */
+    private const val LONG_RESULT = 24_000
+    private const val LAST_RESULT = 8_000
     private const val CUT = " […shortened by Eagle: the request was too long for this model]"
 
     /** Pure: ever shorter forms of [messages]; empty when nothing may be left out. */
     fun shorter(messages: JSONArray): List<JSONArray> {
         val all = (0 until messages.length()).map { messages.getJSONObject(it) }
-        val brief = briefResults(all)
+        val old = briefResults(all)
+        val brief = old.map { short(it, LONG_RESULT) }
         // What was said before his question; the question itself and the work on it are never touched.
         val question = all.indexOfLast { it.optString("role") == "user" && !correction(all, it) }
         val earlier = all.indices.filter { it < question && all[it].optString("role") in setOf("user", "assistant") }
         val halves = generateSequence(earlier.size / 2) { gone -> (gone + (earlier.size - gone + 1) / 2).takeIf { it > gone && it <= earlier.size } }
             .filter { it > 0 }.toList()
-        val forms = listOf(brief) + halves.map { gone -> without(brief, earlier.take(gone).toSet()) }
+        val forms = listOf(old, brief) + halves.map { gone -> without(brief, earlier.take(gone).toSet()) } +
+            listOf(old.map { short(it, LAST_RESULT) }.let { last -> if (earlier.isEmpty()) last else without(last, earlier.toSet()) })
         return forms.map { JSONArray(it) }.filter { it.toString() != messages.toString() }.distinctBy { it.toString() }
     }
 
@@ -39,11 +44,13 @@ internal object ContextFit {
 
     private fun briefResults(all: List<JSONObject>): List<JSONObject> {
         val old = all.indices.filter { all[it].optString("role") == "tool" }.dropLast(KEPT_RESULTS).toSet()
-        return all.mapIndexed { i, m ->
-            val text = m.optString("content")
-            if (i !in old || text.length <= SHORT_RESULT + CUT.length) m
-            else JSONObject(m.toString()).put("content", text.take(SHORT_RESULT).dropLastWhile(Char::isHighSurrogate) + CUT)
-        }
+        return all.mapIndexed { i, m -> if (i in old) short(m, SHORT_RESULT) else m }
+    }
+
+    private fun short(m: JSONObject, most: Int): JSONObject {
+        val text = m.optString("content")
+        return if (m.optString("role") != "tool" || text.length <= most + CUT.length) m
+            else JSONObject(m.toString()).put("content", text.take(most).dropLastWhile(Char::isHighSurrogate) + CUT)
     }
 
     private fun without(all: List<JSONObject>, gone: Set<Int>): List<JSONObject> {
@@ -71,15 +78,18 @@ internal object ContextFit {
     }
 
     internal fun notice(language: String): String = when (language) {
-        "ar" -> "⚠️ المحادثة أطول مما يتسع له هذا النموذج، فأجبت دون أقدم أجزائها."
-        "fr" -> "⚠️ La conversation dépasse ce que ce modèle accepte : j’ai répondu sans ses parties les plus anciennes."
-        else -> "⚠️ This conversation is longer than this model accepts, so I answered without its oldest parts."
+        "ar" -> "⚠️ المحادثة أطول مما يتسع له هذا النموذج، فأجبت دون بعض أجزائها الأقدم أو الأطول."
+        "fr" -> "⚠️ La conversation dépasse ce que ce modèle accepte : j’ai répondu sans certaines de ses parties les plus anciennes ou les plus longues."
+        else -> "⚠️ This conversation is longer than this model accepts, so I answered without some of its oldest or longest parts."
     }
 
     /** Pure: does a service's refusal say that the request was too long? Only its status and its own code or limit decide. */
     fun saysTooLong(status: Int, raw: String): Boolean = status == PAYLOAD_TOO_LARGE ||
-        status == BAD_REQUEST && ("context_length_exceeded" in raw || "maximum context length" in raw)
+        status == BAD_REQUEST && TOO_LONG.any { it in raw }
 
+    /** The code or the sentence each kind of service uses: OpenAI and its likes, llama.cpp, Gemini, Claude. */
+    private val TOO_LONG = listOf("context_length_exceeded", "maximum context length", "exceed_context_size_error", "exceeds the available context size",
+        "input token count", "prompt is too long")
     private const val PAYLOAD_TOO_LARGE = 413
     private const val BAD_REQUEST = 400
 }

@@ -22,6 +22,7 @@ class SelfReviewTest {
         val wrong = out.getJSONArray("went_wrong")
         assertEquals(2, wrong.length())
         assertEquals("tool_failure: search" to 2, wrong.getJSONObject(0).let { it.getString("what") to it.getInt("times") })
+        assertEquals("the latest example is the one shown (Dot M6-17)", "example 120", wrong.getJSONObject(0).getString("example"))
         assertEquals("qb", out.getJSONArray("forecasts_decided").getJSONObject(0).getString("question"))
         assertEquals(1, out.getJSONArray("forecasts_decided").length())
         assertTrue(out.getJSONObject("accuracy").getString("note").startsWith("not known yet"))

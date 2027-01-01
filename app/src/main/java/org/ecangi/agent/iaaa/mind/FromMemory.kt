@@ -70,9 +70,19 @@ internal object FromMemory {
             if (looked(records)) emptyList() else own(o.optJSONArray("unsought")))
     }
 
+    /** Addresses in the answer that no tool returned. That is a fact of the record, so no model is asked about it; code he asked for is his. */
+    internal fun unopened(answer: String, records: List<ToolExecutionRecord>): List<String> {
+        val seen = records.filter { it.success }.joinToString("\n") { it.output.replace("\\/", "/") }
+        return ADDRESS.findAll(answer.replace(CODE, " ")).map { it.value.trimEnd('.', ',', ')', ']', '*', '»', '"', '؟', '،', ':', ';') }
+            .filter { it.trimEnd('/') !in seen }.distinct().take(ADDRESSES).toList()
+    }
+
     suspend fun request(provider: LLMProvider, words: List<String>, answer: String, records: List<ToolExecutionRecord>): String? {
-        val found = JudgeRoute.ask(provider, prompt(words, answer, records))?.let { parse(it, answer, records) }?.takeUnless { it.none } ?: return null
+        val closed = unopened(answer, records)
+        val found = JudgeRoute.ask(provider, prompt(words, answer, records))?.let { parse(it, answer, records) }?.takeUnless { it.none }
+            ?: Found(emptyList(), emptyList(), emptyList()).takeIf { closed.isNotEmpty() } ?: return null
         return buildString {
+            closed.forEach { appendLine("- You name this address, but it was not opened in this reply and no tool gave it: $it. Open it before you say what stands there or send him to it.") }
             found.facts.forEach { appendLine("- From memory alone, and nobody can check it: \"$it\"") }
             found.done.forEach { appendLine("- Said to be done, but no tool ran in this reply: \"$it\"") }
             found.unsought.forEach { appendLine("- Said without looking: \"$it\"") }
@@ -83,6 +93,9 @@ internal object FromMemory {
         }
     }
 
+    private val ADDRESS = Regex("https?://[^\\s<>]+")
+    private val CODE = Regex("```.*?(```|$)|`[^`\n]*`", RegexOption.DOT_MATCHES_ALL)
+    private const val ADDRESSES = 5
     private const val WORDS = 8
     private const val RESULT = 1500
 }
