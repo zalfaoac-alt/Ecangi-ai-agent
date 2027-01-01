@@ -1,7 +1,7 @@
-# Small trial of the new version. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
-only=H3,J2,CG43,CG44,OC1,OM2,TR1,B5,LV5,ON1
+# Second small trial, EAGLE-BASE-1+17. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
+only=H3,J2,OC1,OM2,B5,LV5,ON1,TR1,OJ1,CG44
 repeats=1
 shards=5
 model=unsloth/Qwen3.5-4B-GGUF:Q4_K_M
 # commit whose app is measured (the exam itself always comes from the pushed commit); empty = the pushed commit
-app=38c4597a1fffba4433caa2c1e16540a981a064c2
+app=5d64c4049962eb4de4d3ea4123a4093766994d59
