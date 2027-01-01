@@ -66,7 +66,7 @@ class NativeToolOrchestrator(
             org.ecangi.agent.iaaa.modules.ModulePermit.take(registry, org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.ID)
         }
         val said = context.filter { it.first == "user" }.map { it.second } + ActionPolicy.userQuestion(prompt)
-        val result = kotlinx.coroutines.withContext(route + OwnerRequest(said) +
+        val result = kotlinx.coroutines.withContext(route + OwnerRequest(said) + org.ecangi.agent.iaaa.mind.CompletionJudge.Best("read_web_page" in registered) +
             org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() + org.ecangi.agent.iaaa.screen.ScreenRun() +
             org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
                 coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text,
@@ -166,7 +166,7 @@ class NativeToolOrchestrator(
                     }
                     val kept = beforeRevision?.takeIf { preferOriginal?.invoke(it, text,
                         observations.toList()) == true }
-                    return finishLanguage(messages, prompt, kept ?: text, observations, round)
+                    return finishLanguage(messages, prompt, coroutineContext[org.ecangi.agent.iaaa.mind.CompletionJudge.Best]?.earlier ?: kept ?: text, observations, round)
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)

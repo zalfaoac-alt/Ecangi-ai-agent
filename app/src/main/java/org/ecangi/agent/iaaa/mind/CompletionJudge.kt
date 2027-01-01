@@ -16,6 +16,15 @@ import org.json.JSONObject
  * goes back to be done, not to be excused. A reading that fails or cannot be read changes nothing.
  */
 internal object CompletionJudge {
+    /**
+     * The earlier answer of this turn, when correcting it gained nothing: he then gets that one. Free, 1 Jan 2027: a weak
+     * model made a right answer worse by writing about the correction instead of answering.
+     */
+    class Best(val webOffered: Boolean = false) : kotlin.coroutines.AbstractCoroutineContextElement(Best) {
+        companion object Key : kotlin.coroutines.CoroutineContext.Key<Best>
+        @Volatile var earlier: String? = null
+    }
+
     data class Finding(val missing: List<String> = emptyList(), val untrue: List<Pair<String, String>> = emptyList(),
                        val contradictions: Set<Set<String>> = emptySet(),
                        /** Every question of the check was answered; what was left out is not known, and never counts as good. */
@@ -62,7 +71,8 @@ internal object CompletionJudge {
             appendLine("missing: each part of his last message that is neither done nor answered, one short line each, in English. " +
                 "A part the answer gives up is missing too, unless the record shows that it was tried and really could not be " +
                 "done, or it waits for his own yes. The language and the form he asked for count as parts. Nothing that he did " +
-                "not ask for; a question back to him is complete when the work truly depends on it.")
+                "not ask for; a question back to him is complete when the work truly depends on it. An answer that speaks about its " +
+                "own earlier version, about a check or a tool record, or about him as 'the user', lacks the answer itself: say so here.")
             appendLine("untrue: each sentence of the answer that says something was done, sent, saved, read or found although the " +
                 "record does not show it: the sentence copied exactly, and why.")
             appendLine("contents: what the answer's own statements say, only for subjects stated more than once, each with the " +

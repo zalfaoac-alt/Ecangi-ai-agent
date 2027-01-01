@@ -88,5 +88,7 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
  * scripted requests hold no limit, and that is the answer; null for every other question.
  */
 internal fun noLimits(messages: org.json.JSONArray): org.ecangi.agent.iaaa.ModelTurn? =
+    org.ecangi.agent.iaaa.ModelTurn("""{"facts":[],"done":[]}""").takeIf {
+        "statements that nobody can check" in messages.optJSONObject(0)?.optString("content").orEmpty() } ?:
     org.ecangi.agent.iaaa.ModelTurn("""{"limits":[]}""").takeIf {
         "limits HOW the assistant may work" in messages.optJSONObject(0)?.optString("content").orEmpty() }

@@ -1,0 +1,77 @@
+package org.ecangi.agent.iaaa.mind
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.ChatTurn
+import org.ecangi.agent.iaaa.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class FromMemoryTest {
+    private val invented = "The depot is at 12 Harbour Road, Tyre."
+    private fun facts(vararg s: String, done: List<String> = emptyList()) = JSONObject().put("facts", JSONArray(s.toList())).put("done", JSONArray(done)).toString()
+    private fun tool(name: String, reply: String) = object : NativeTool {
+        override val definition = ToolDefinition(name, name, JSONObject("""{"type":"object","properties":{}}"""))
+        override suspend fun execute(arguments: JSONObject) = reply
+    }
+
+    /** The mind invents an address and never notes it; the separate reading sends it to the web, and he gets what the page says. */
+    private fun run(question: String, check: String, second: ModelTurn, web: Boolean = true): Pair<String, List<String>> = runBlocking {
+        val sent = mutableListOf<String>()
+        var answers = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                val last = messages.getJSONObject(messages.length() - 1).optString("content")
+                if ("statements that nobody can check" in messages.getJSONObject(0).getString("content")) return ModelTurn(check, finishReason = "stop")
+                if ("limits HOW the assistant may work" in messages.getJSONObject(0).getString("content")) return ModelTurn("""{"limits":[]}""", finishReason = "stop")
+                if (tools.length() == 0) return ModelTurn("{}", finishReason = "stop")
+                sent += last
+                return if (answers++ == 0) ModelTurn(invented, finishReason = "stop") else second
+            }
+        }
+        val tools = listOf(tool("clock", "{}")) + if (web) listOf(tool("read_web_page", "{}")) else emptyList()
+        val a = NativeToolOrchestrator(provider, tools, tools.associate { it.definition.name to ToolPermission.READ_ONLY },
+            reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal).run(question, envelopeMode = true)
+        JSONObject(a.text).getString("answer") to sent
+    }
+
+    @Test fun anInventedFactGoesBackOnceAndWhatReplacesItIsKept() {
+        val (answer, sent) = run("Where is the depot?", facts(invented), ModelTurn("Which depot do you mean?", finishReason = "stop"))
+        assertEquals("Which depot do you mean?", answer)
+        assertEquals(2, sent.size)
+        assertTrue(sent[1], invented in sent[1] && "read the pages" in sent[1])
+    }
+
+    @Test fun aCleanOrUnreadableCheckAndAClosedWebChangeNothing() {
+        val other = ModelTurn("another", finishReason = "stop")
+        listOf(facts(), "no idea", facts("A sentence that is not in the answer.")).forEach { assertEquals(it, invented to 1, run("q", it, other).let { r -> r.first to r.second.size }) }
+        assertEquals("where the web is not offered", 1, run("q", facts(invented), other, web = false).second.size)
+    }
+
+    @Test fun whereHeClosedTheWebOrAPageWasReadNothingIsAsked() = runBlocking {
+        val page = ToolExecutionRecord("1", "read_web_page", true, """{"success":true,"text":"The depot is in Tyre."}""")
+        val open = OwnerRequest(listOf("use only this text"))
+        withContext(CompletionJudge.Best(true) + open) {
+            assertTrue(FromMemory.applies(emptyList())); assertFalse(FromMemory.applies(listOf(page)))
+            open.limit(OwnerRequest.Limit.GIVEN_ONLY, "only this text")
+            assertFalse(FromMemory.applies(emptyList()))
+        }
+        assertFalse("outside a turn of his", FromMemory.applies(emptyList()))
+    }
+
+    /** "I exported it" with no tool behind it is not so; after a tool ran, the other check compares the two. */
+    @Test fun aDeedWithoutAToolAndAnIgnoranceWithoutALookAreNamed() {
+        val said = "I exported the file. I do not know your dog's name."
+        val both = JSONObject(facts(done = listOf("I exported the file."))).put("unsought", JSONArray().put("I do not know your dog's name.")).toString()
+        val clock = ToolExecutionRecord("1", "clock", true, """{"time":"Tyre"}"""); val recall = clock.copy(name = "recall")
+        assertEquals(FromMemory.Found(emptyList(), listOf("I exported the file."), listOf("I do not know your dog's name.")), FromMemory.parse(both, said, emptyList()))
+        assertEquals(listOf("I do not know your dog's name."), FromMemory.parse(both, said, listOf(clock))!!.run { done + unsought })
+        assertTrue("he was looked up, a tool ran", FromMemory.parse(both, said, listOf(recall))!!.none)
+        assertNull(FromMemory.parse("""{"done":[]}""", said, emptyList()))
+        fun asked(r: ToolExecutionRecord) = FromMemory.prompt(listOf("where?"), said, listOf(r)).getJSONObject(1).getString("content")
+        assertTrue(asked(clock).let { "WHAT THE TOOLS RETURNED" in it && "Tyre" in it && "done: each" !in it && "unsought: each" in it })
+        assertFalse("unsought: each" in asked(recall))
+    }
+}

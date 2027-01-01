@@ -104,4 +104,12 @@ class MemoryToolsTest {
         val out = JSONObject(forget.execute(JSONObject()))
         assertEquals("error", out.getString("status"))
     }
+
+    /** Nothing in the memory is not nothing at all: saved pages lie in the library. */
+    @Test fun anEmptyRecallPointsToTheLibrary() = runBlocking {
+        remember.execute(JSONObject().put("key", "a").put("value", "1"))
+        assertTrue("research_library" in JSONObject(recall.execute(JSONObject().put("query", "shipping"))).getString("look_also"))
+        assertFalse(JSONObject(recall.execute(JSONObject().put("key", "a"))).has("look_also"))
+        assertFalse(JSONObject(recall.execute(JSONObject())).has("look_also"))
+    }
 }
