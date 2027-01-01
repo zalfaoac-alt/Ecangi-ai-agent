@@ -1,0 +1,89 @@
+name: Tasks of an audit on an open model (no key, no cost)
+# Nothing here reads a secret. Only on a trial branch that is never merged.
+on:
+  push:
+    branches: ["trial/gpt-tasks-phase3"]
+permissions:
+  contents: read
+concurrency:
+  group: gpt-tasks-${{ github.sha }}
+jobs:
+  exam:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1,2,3,4,5,6,7,8,9,10]
+    env:
+      TZ: Asia/Beirut
+      MODEL: unsloth/Qwen3.5-4B-GGUF:Q4_K_M
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build first, so the model has the machine to itself
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon -q :app:testDebugUnitTest --tests 'org.ecangi.agent.tasks.GptTasksTest'
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/models
+          key: llama-${{ env.MODEL }}
+      - name: Open model on this machine
+        env:
+          GH: ${{ github.token }}
+        run: |
+          mkdir -p ~/models/bin; cd ~/models
+          if [ ! -s bin/url ]; then
+            # The newest release may still be without its files: take the newest one that has them.
+            curl -fsSL -H "Authorization: Bearer $GH" "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" -o releases.json
+            python3 - <<'PY' > bin/url.new
+          import json, re
+          names = [(a["name"], a["browser_download_url"]) for r in json.load(open("releases.json")) for a in r["assets"]]
+          fit = [u for n, u in names if re.search(r"bin-ubuntu-x64\.(tar\.gz|zip)$", n)]
+          if not fit: raise SystemExit("no build found among: " + ", ".join(n for n, _ in names[:60]))
+          print(fit[0])
+          PY
+            cat bin/url.new; curl -fsSL -o pack "$(cat bin/url.new)"
+            case "$(cat bin/url.new)" in *.zip) unzip -q pack -d bin;; *) tar xzf pack -C bin;; esac
+            mv bin/url.new bin/url
+          fi
+          repo=${MODEL%%:*}; kind=${MODEL##*:}
+          if [ ! -f model.gguf ]; then
+            file=$(curl -fsSL "https://huggingface.co/api/models/$repo" | KIND=$kind python3 -c "import json,os,sys;print(next(f['rfilename'] for f in json.load(sys.stdin)['siblings'] if f['rfilename'].endswith(os.environ['KIND']+'.gguf')))")
+            echo "file $file"; curl -fsSL -o model.gguf "https://huggingface.co/$repo/resolve/main/$file"
+          fi
+          cat bin/url; sha256sum model.gguf; ls -la model.gguf
+          server=$(find bin -name llama-server -type f | head -1)
+          LD_LIBRARY_PATH=$(dirname "$server") nohup "$server" -m model.gguf --host 127.0.0.1 --port 8081 -c 49152 -np 1 --jinja \
+            --reasoning-budget 0 --temp 0.3 --cache-reuse 256 > ~/server.log 2>&1 &
+          for i in $(seq 1 120); do curl -fsS http://127.0.0.1:8081/health >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8081/health || { tail -40 ~/server.log; exit 1; }
+      - name: The tasks
+        env:
+          EAGLE_FREE_EXAM_URL: http://127.0.0.1:8081
+          EAGLE_FREE_EXAM_MODEL: ${{ env.MODEL }}
+          EAGLE_EXAM_SHARD: ${{ matrix.shard }}/10
+          EAGLE_SHA: f25d2b2
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.tasks.GptTasksTest' -i 2>&1 | grep -E "GPT TASK|FAILED|BUILD|Exception" | cut -c1-600
+          test -s app/build/eagle-exam/gpt-${{ matrix.shard }}.json
+      - name: The raw record
+        if: always()
+        run: echo RAWBEGIN; gzip -9c app/build/eagle-exam/gpt-${{ matrix.shard }}.json | base64 -w 4000; echo RAWEND
+      - name: Speed of the model
+        if: always()
+        run: grep -E "eval time" ~/server.log | tail -40; tail -5 ~/server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gpt-tasks-${{ matrix.shard }}
+          path: app/build/eagle-exam/gpt-*.json
+          retention-days: 90
