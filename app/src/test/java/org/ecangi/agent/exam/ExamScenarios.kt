@@ -248,7 +248,7 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING).filter { s ->
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING + OwnerScenarios.scenarios).filter { s ->
             wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
     /**

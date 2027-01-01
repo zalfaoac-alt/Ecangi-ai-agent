@@ -54,6 +54,15 @@ class UsageMeter : Interceptor {
     fun client(): OkHttpClient = OkHttpClient.Builder().addInterceptor(this)
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS).build()
+
+    /** The same requests, answered by an open model on this machine ([base]): free, slow, and nothing leaves it. */
+    fun localClient(base: okhttp3.HttpUrl): OkHttpClient = OkHttpClient.Builder().addInterceptor(this)
+        .addInterceptor { chain ->
+            val url = chain.request().url.newBuilder().scheme(base.scheme).host(base.host).port(base.port).build()
+            chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").build())
+        }.readTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).callTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).build()
+
+    private companion object { const val LOCAL_MINUTES = 25L }
 }
 
 /** Gives the file tools a private folder, as Context.filesDir does on the phone. */
@@ -99,6 +108,8 @@ class ScenarioRun(
 class ExamHarness(
     private val apiKey: String,
     private val workRoot: File,
+    /** A model on this machine needs longer than a service does. */
+    private val turnTimeoutMs: Long = TURN_TIMEOUT_MS,
     /** The real DeepSeek provider; tests replace it with a scripted one. */
     private val providerFor: (UsageMeter) -> LLMProvider = { meter ->
         DeepSeekNativeProvider({ apiKey }, client = meter.client()) }
@@ -129,7 +140,7 @@ class ExamHarness(
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
                 // Mirrors ChatTurn: the owner's own words of this turn are in the context (lessons record them).
-                val response = withTimeout(TURN_TIMEOUT_MS) {
+                val response = withTimeout(turnTimeoutMs) {
                     kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text)) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
@@ -147,7 +158,7 @@ class ExamHarness(
                 history += "assistant" to reply.message.content
                 outcomeOf(turn, response, reply, approvals.requested, started)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(turn, "TIMEOUT after 8 minutes",
+                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(turn, "TIMEOUT after ${turnTimeoutMs / 60_000} minutes",
                     approvals, started)
                 else throw e
             } catch (e: Exception) {
