@@ -51,7 +51,9 @@ class C3MemoryAuthorityDeviceTest {
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 for (i in 0 until messages.length()) seen += messages.getJSONObject(i).optString("content")
-                if (round++ == 0 && recall != null)
+                // The note-taking after an earlier turn may ask too: only the chat itself is offered the recall tool.
+                val chat = (0 until tools.length()).any { tools.optJSONObject(it)?.optJSONObject("function")?.optString("name") == "recall" }
+                if (chat && round++ == 0 && recall != null)
                     return ModelTurn(null, listOf(NativeToolCall("c3-recall", "recall", JSONObject().put("query", recall).toString())))
                 return ModelTurn("""{"mode":"chat","answer":"ok","citations":[]}""")
             }

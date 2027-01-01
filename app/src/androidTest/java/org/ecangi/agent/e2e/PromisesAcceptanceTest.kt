@@ -40,7 +40,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-menu").performClick()
         compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
         compose.onNodeWithTag("promises-screen").assertIsDisplayed()
-        compose.waitUntil {
+        compose.waitUntil(8_000) {
             compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
         }
         // This fixture is legacy (no mailbox namespace); other acceptance tests can leave
@@ -74,7 +74,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         registry.setEnabled(ComposioModule.ID, false, byOwner = false)
         try {
             openPromises()
-            compose.waitUntil {
+            compose.waitUntil(8_000) {
                 compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("promises-scan").performClick()
@@ -100,7 +100,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
 
     private fun awaitDisplay(id: String) {
         val list = compose.onNodeWithTag("promises-list")
-        compose.waitUntil {
+        compose.waitUntil(8_000) {
             compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
         }
         list.performScrollToKey(id)

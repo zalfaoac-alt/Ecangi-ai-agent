@@ -65,6 +65,9 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
             "SELECT RAISE(ABORT, 'injected write failure'); END" else "DROP TRIGGER IF EXISTS inject_fail", emptyArray())
     }
 
+    /** What earlier tests left in this shared memory would stand above the row under test. */
+    @org.junit.Before fun onlyThisRow() { DeviceKey.init(app); DeepMemory.facts(app).run { all().forEach { trash(it.id) } } }
+
     @After fun restoreWrites() { runCatching { writesFail(false) }; DeviceKey.override = null }
 
     @Test fun failedEditKeepsDraftOpenAndStoredTruthUnchanged() {

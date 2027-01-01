@@ -38,7 +38,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** Android's real accessibility service, the real module switch and real gestures, on a screen of the test itself. */
-@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class ScreenControlOffDeviceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createComposeRule()
@@ -55,9 +55,9 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         val output = automation.executeShellCommand(command)
         android.os.ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
     }
-    private fun await(what: String, condition: () -> Boolean) {
+    private fun await(what: String, found: () -> String = { "" }, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
-        while (!condition()) { check(System.currentTimeMillis() < end) { "Timed out: $what" }; Thread.sleep(100) }
+        while (!condition()) { check(System.currentTimeMillis() < end) { "Timed out: $what ${found()}" }; Thread.sleep(100) }
     }
     private fun connect() {
         val service = "${app.packageName}/${EagleAccessibilityService::class.java.name}"
@@ -141,8 +141,12 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
     }
 
     /** The question Eagle shows over the app: its buttons are found in the windows of the accessibility service. */
-    private fun answerCard(label: String) {
-        await("the question is on the screen") {
+    private fun answerCard(label: String, asked: Deferred<JSONObject>) {
+        fun seen() = EagleAccessibilityService.instance?.windows.orEmpty().joinToString { w ->
+            "${w.type}:${w.title}:${w.root?.packageName}:" + w.root?.let { r -> (0 until r.childCount).map { r.getChild(it)?.text } } }
+        fun told() = if (!asked.isCompleted) "still waiting" else
+            asked.getCompletionExceptionOrNull()?.stackTraceToString() ?: asked.getCompleted().toString().take(400)
+        await("the question is on the screen", { "the tool: ${told()}; windows: ${seen()}" }) {
             EagleAccessibilityService.instance?.windows.orEmpty().any { window ->
                 window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
                     window.root?.findAccessibilityNodeInfosByText(label).orEmpty()
@@ -159,7 +163,7 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
         val result = GlobalScope.async(Dispatchers.Default + owner) {
             JSONObject(tools.all.single { it.definition.name == "screen_tap" }.execute(row))
         }
-        answer?.let(::answerCard)
+        answer?.let { answerCard(it, result) }
         withTimeout(20_000) { result.await() }
     }
 
