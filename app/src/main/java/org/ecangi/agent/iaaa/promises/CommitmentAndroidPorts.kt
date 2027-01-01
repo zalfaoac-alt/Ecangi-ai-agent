@@ -61,14 +61,18 @@ internal class CommitmentAndroidPorts(
     override suspend fun calendar(): List<CalendarSlot>? =
         if (registry.isEnabled(PersonalModule.ID)) CommitmentCalendar(context).read(now()) else null
 
-    override suspend fun model(prompt: String, source: CommitmentSource?): String {
-        val chats = source == CommitmentSource.CHATS
-        if (sources.waiting(chats) != null) throw IOException("model not available now")
+    override val ownWordsOnly: Boolean get() = sources.ownWordsOnly()
+
+    override suspend fun model(prompt: String, ownWords: Boolean): String {
+        if (sources.waiting(ownWords) != null) throw IOException("model not available now")
         val approved = PromiseScan.extractionProvider(ModelProviderFactory.create(context))
-        val provider = if (chats) BudgetHandover.of(context, approved, told) else approved
+        val provider = if (ownWords) BudgetHandover.of(context, approved, told) else approved
         val question = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
         val turn = try {
             provider.ask(question)
+        } catch (reached: SpendMeter.BudgetReached) {
+            sources.full()
+            throw reached
         } catch (error: IOException) {
             throw if (refused(error.message.orEmpty())) IllegalArgumentException("text refused", error) else error
         }
@@ -76,8 +80,8 @@ internal class CommitmentAndroidPorts(
         return requireNotNull(answer) { "incomplete model answer" }
     }
 
-    override suspend fun lessons(): String = CommitmentLessons.note(
-        MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll())
+    override suspend fun lessons(ownWords: Boolean): String = CommitmentLessons.note(
+        MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll(), ownWords)
 
     override fun alert(
         notices: List<CommitmentNotices.Notice>, conflicts: List<CommitmentConflicts.Conflict>

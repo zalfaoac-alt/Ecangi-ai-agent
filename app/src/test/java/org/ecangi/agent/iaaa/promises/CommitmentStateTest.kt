@@ -25,7 +25,8 @@ class CommitmentStateTest {
     @Test fun whatIsStillToRepeatSurvives() {
         val state = CommitmentState(mail = mapOf("box" to CommitmentState.MailProgress(NOW,
             listOf(MailWindow(1, 2, tries = 1)), from = 1)), chatsFrom = 4, tries = mapOf("a" to "2"),
-            health = CommitmentHealth(NOW, setOf(CommitmentHealth.Problem.NOT_SHOWN), 1, 1, "2026-12-24"))
+            health = CommitmentHealth(NOW, setOf(CommitmentHealth.Problem.NOT_SHOWN), 1, 1, "2026-12-24"),
+            chatsOwed = 7, chatsKnown = 8)
         assertEquals(state, CommitmentState.decode(JSONObject(CommitmentState.encode(state).toString())))
     }
 }

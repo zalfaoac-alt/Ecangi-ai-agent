@@ -75,11 +75,26 @@ internal class CommitmentWork(
         return shown
     }
 
-    suspend fun ask(prompt: String): String {
+    /**
+     * One step that asks the model. [step] is told whether to put his own words only in the question; then, and only
+     * then, a free service may answer it. [possible] is false for what is never in his own words.
+     */
+    suspend fun <T> inOwnWords(possible: Boolean = true, step: suspend (Boolean) -> T): T {
+        val own = possible && ports.ownWordsOnly
+        return try {
+            step(own)
+        } catch (failed: ModelUnavailable) {
+            // The budget ended with this very question: it is asked again without what may not move.
+            if (own || !possible || !ports.ownWordsOnly) throw failed
+            step(true)
+        }
+    }
+
+    suspend fun ask(prompt: String, ownWords: Boolean = false): String {
         gate.requireMay()
         val answer = try {
             check(questions++ < MAX_QUESTIONS) { "round limit" }
-            ports.model(prompt, gate.reading?.source)
+            ports.model(prompt, ownWords)
         } catch (stop: CancellationException) {
             throw stop
         } catch (error: IllegalStateException) {
@@ -122,9 +137,6 @@ internal class CommitmentWork(
     } catch (_: SecureJson.Damaged) {
         false
     }
-
-    /** A step that needs the model may be missed without losing the round; what it left undone is tried again. */
-    suspend fun optional(step: suspend () -> Unit): Boolean = attempt(step) == Outcome.DONE
 
     companion object {
         const val MAX_QUESTIONS = 40

@@ -30,6 +30,12 @@ class CommitmentLessonsTest {
         assertEquals(listOf("- $correction", "- Dana is my accountant"), note.lines())
     }
 
+    @Test fun aQuotedSentenceIsLeftOutWhereOnlyHisOwnWordsMayGo() {
+        val correction = checkNotNull(CommitmentLessons.of(row("a1"), CommitmentOwner.Action.WRONG_SIDE))
+        assertEquals("- Dana is my accountant", CommitmentLessons.note(listOf(
+            entry("Dana is my accountant", Lessons.Basis.STATED, 1), entry(correction, Lessons.Basis.STATED, 3)), true))
+    }
+
     @Test fun theNoteStaysSmall() {
         val many = (1L..50L).map { entry("rule number $it " + "about this ".repeat(20), Lessons.Basis.STATED, it) }
         val note = CommitmentLessons.note(many)

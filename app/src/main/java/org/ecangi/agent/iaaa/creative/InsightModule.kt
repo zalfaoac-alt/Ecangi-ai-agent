@@ -66,7 +66,7 @@ private fun engineFor(context: Context): InsightEngine {
     return InsightEngine(
         ModelInsightReasoner(main),
         listOf(
-            LlmCandidateProvider(mainId, main) {
+            LlmCandidateProvider(mainId, main, { main.answeredBy }) {
                 mainId != "deepseek" ||
                     runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false)
             },

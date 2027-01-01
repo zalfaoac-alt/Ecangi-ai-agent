@@ -38,7 +38,8 @@ internal object CommitmentChats {
         val after = sessions.flatMap { notes(it, reached, now, read) }.map { it.key }.toSet()
         val outcome = if (waiting.isEmpty()) SourceOutcome.OK else SourceOutcome.PARTIAL
         return CommitmentPorts.Texts(threads, SourceReport(outcome, now, taken.size), state.copy(chatsTo = reached,
-            chatsFrom = if (restart) first else state.chatsFrom, chatsRead = read.filterKeys(after::contains)))
+            chatsFrom = if (restart) first else state.chatsFrom,
+            chatsKnown = if (restart) 0 else state.chatsKnown, chatsRead = read.filterKeys(after::contains)))
     }
 
     private fun notes(session: ChatSession, from: Long, now: Long, read: Map<String, String>): List<Note> {

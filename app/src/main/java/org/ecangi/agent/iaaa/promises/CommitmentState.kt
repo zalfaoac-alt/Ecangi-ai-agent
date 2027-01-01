@@ -25,7 +25,11 @@ internal data class CommitmentState(
     val tries: Map<String, String> = emptyMap(),
     val health: CommitmentHealth = CommitmentHealth(),
     /** Notes after [chatsTo] that were read so far, by note: how many of their passages. */
-    val chatsRead: Map<String, String> = emptyMap()
+    val chatsRead: Map<String, String> = emptyMap(),
+    /** Notes after this moment still wait to be compared with what his mail, files and WhatsApp hold; 0: none. */
+    val chatsOwed: Long = 0,
+    /** Notes up to this moment were searched for commitments; read again, they are only compared. */
+    val chatsKnown: Long = 0
 ) {
     data class MailProgress(
         val searchedTo: Long, val waiting: List<MailWindow>,
@@ -62,6 +66,7 @@ internal data class CommitmentState(
             .put("chatsFrom", state.chatsFrom).put("tries", texts(state.tries, MAX_TRIES))
             .put("health", CommitmentHealth.encode(state.health))
             .put("chatsRead", texts(state.chatsRead, MAX_THREADS))
+            .put("chatsOwed", state.chatsOwed).put("chatsKnown", state.chatsKnown)
 
         private fun progress(done: MailProgress) = JSONObject().put(TO, done.searchedTo)
             .put("waiting", JSONArray().apply {
@@ -87,7 +92,8 @@ internal data class CommitmentState(
                         last.getLong("at"), last.getInt("found"))
                 }, root.getLong("chatsFrom"), pairs(root.getJSONArray("tries")),
                 CommitmentHealth.decode(root.getJSONObject("health")),
-                pairs(root.optJSONArray("chatsRead") ?: JSONArray()))
+                pairs(root.optJSONArray("chatsRead") ?: JSONArray()),
+                root.optLong("chatsOwed"), root.optLong("chatsKnown"))
         }
 
         private fun readProgress(row: JSONObject): MailProgress {

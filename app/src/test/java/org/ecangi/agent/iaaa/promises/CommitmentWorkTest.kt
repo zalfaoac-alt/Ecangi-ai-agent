@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.row
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -17,7 +16,8 @@ class CommitmentWorkTest {
     @Test fun aRoundAsksOnlySoManyQuestions() = runBlocking {
         val phone = FakeCommitmentPorts(folder.root)
         val work = phone.work()
-        val answered = (1..CommitmentWork.MAX_QUESTIONS + 5).count { work.optional { work.ask("hello") } }
+        val answered = (1..CommitmentWork.MAX_QUESTIONS + 5).count {
+            work.attempt { work.ask("hello") } == CommitmentWork.Outcome.DONE }
         assertEquals(CommitmentWork.MAX_QUESTIONS, answered)
         assertEquals(CommitmentWork.MAX_QUESTIONS, phone.questions.size)
     }
@@ -28,7 +28,7 @@ class CommitmentWorkTest {
         phone.alive = false
         assertThrows(CancellationException::class.java) { work.save { it.copy(lastSearch = 1) } }
         assertThrows(CancellationException::class.java) { work.write { it + row("a1") } }
-        assertThrows(CancellationException::class.java) { runBlocking { work.optional { work.ask("hello") } } }
+        assertThrows(CancellationException::class.java) { runBlocking { work.attempt { work.ask("hello") } } }
         assertTrue(phone.register.load().isEmpty())
         assertEquals(0, phone.states.load().lastSearch)
     }
@@ -42,7 +42,7 @@ class CommitmentWorkTest {
 
     @Test fun aWrongAnswerIsMissedNotFatal() = runBlocking {
         val work = FakeCommitmentPorts(folder.root).work()
-        assertFalse(work.optional { throw IllegalArgumentException("shape") })
-        assertTrue(work.optional { })
+        assertEquals(CommitmentWork.Outcome.SENSELESS, work.attempt { throw IllegalArgumentException("shape") })
+        assertEquals(CommitmentWork.Outcome.DONE, work.attempt { })
     }
 }

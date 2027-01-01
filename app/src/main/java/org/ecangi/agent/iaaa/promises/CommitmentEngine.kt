@@ -98,18 +98,20 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
     }
 
     private suspend fun drafts() {
-        CommitmentDrafts.wanted(work.register.load(), work.states.load().settings, work.ports.now())
+        val own = work.ports.ownWordsOnly
+        val rows = work.register.load().filter { !own || CommitmentOwnWords.of(it) }
+        CommitmentDrafts.wanted(rows, work.states.load().settings, work.ports.now())
             .map { it to it.id + "/" + CommitmentLifecycle.trackOf(it).version }
             .filter { (_, turn) -> patience.used("draft", turn) < CommitmentPatience.MOST }
             .take(CommitmentDrafts.PER_RUN).forEach { (row, turn) ->
-                val outcome = work.attempt { draft(row) }
+                val outcome = work.attempt { draft(row, own) }
                 if (outcome == CommitmentWork.Outcome.UNAVAILABLE) return
                 patience.use("draft", turn)
             }
     }
 
-    private suspend fun draft(row: PromiseRecord) {
-        val text = CommitmentDrafts.clean(work.ask(CommitmentDrafts.prompt(row)))
+    private suspend fun draft(row: PromiseRecord, own: Boolean) {
+        val text = CommitmentDrafts.clean(work.ask(CommitmentDrafts.prompt(row), own))
         work.write { rows ->
             CommitmentMerge.replace(rows, listOf(row)) { same ->
                 same.map { it.copy(track = CommitmentLifecycle.trackOf(it).copy(draft = text)) }

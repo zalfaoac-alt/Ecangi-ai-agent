@@ -16,6 +16,9 @@ import org.json.JSONArray
 internal class BudgetHandover(private val paid: LLMProvider, private val free: PaidFirstRoute?,
                               private val told: ServiceTold, private val freeOnly: () -> Boolean,
                               private val allowed: () -> Unit = {}) : LLMProvider {
+    /** The free service that took the work over, if one did. */
+    val answeredBy: String? get() = free?.selectedName
+
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         allowed()
         val tookOver = free?.selectedName != null

@@ -19,11 +19,13 @@ internal object CommitmentLessons {
         else -> null
     }
 
-    /** His stated rules and this engine's own corrections, newest first, within a small budget. */
-    fun note(entries: List<SovereignMemory.Entry>): String {
+    /** His stated rules and this engine's own corrections, newest first, within a small budget.
+     *  A correction quotes the sentence it is about, whatever source that came from: [ownWords] leaves those out. */
+    fun note(entries: List<SovereignMemory.Entry>, ownWords: Boolean = false): String {
         var used = 0
         return entries.filter { it.key.startsWith(Lessons.PREFIX) }
             .filter { Lessons.basis(it) == Lessons.Basis.STATED || Lessons.rule(it).startsWith(MARK) }
+            .filterNot { ownWords && MARK.trim() in Lessons.rule(it) }
             .sortedByDescending { it.timestamp }.map { "- " + CommitmentReader.safe(Lessons.rule(it)) }
             .takeWhile { used += it.length; used <= BUDGET }.joinToString("\n")
     }

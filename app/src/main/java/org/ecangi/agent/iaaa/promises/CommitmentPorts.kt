@@ -15,10 +15,15 @@ internal interface CommitmentPorts {
     suspend fun files(state: CommitmentState, granted: () -> Boolean): Texts
     /** Null when the calendar cannot be read now. */
     suspend fun calendar(): List<CalendarSlot>?
-    /** One question to the owner's approved model. Throws when it cannot answer. */
-    suspend fun model(prompt: String, source: CommitmentSource?): String
-    /** The owner's own standing preferences, from the one learning store. */
-    suspend fun lessons(): String
+    /** His approved service is at his budget, and a free one may go on with his own words. */
+    val ownWordsOnly: Boolean
+    /**
+     * One question to the owner's approved model. Throws when it cannot answer. Only a question of his [ownWords]
+     * (see [CommitmentOwnWords]) may be answered by a free service.
+     */
+    suspend fun model(prompt: String, ownWords: Boolean): String
+    /** His standing preferences, from the one learning store; with [ownWords] no sentence taken from a source. */
+    suspend fun lessons(ownWords: Boolean): String
     /** True only when Android accepted the notification. */
     fun alert(notices: List<CommitmentNotices.Notice>, conflicts: List<CommitmentConflicts.Conflict>): Boolean
     fun briefing(value: CommitmentBriefing): Boolean

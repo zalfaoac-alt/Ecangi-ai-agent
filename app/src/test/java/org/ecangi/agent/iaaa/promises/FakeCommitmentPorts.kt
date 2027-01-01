@@ -63,11 +63,18 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     }
 
     override suspend fun calendar(): List<CalendarSlot>? = slots.also { checks = 0 }
-    override suspend fun lessons(): String = "- he calls Dana the supplier"
+    override suspend fun lessons(ownWords: Boolean): String =
+        "- he calls Dana the supplier" + if (ownWords) "" else "\n- Commitments: like \"$LESSON\" is none"
+    /** His budget is reached and a free service goes on with his own words. */
+    var free = false
+    override val ownWordsOnly: Boolean get() = free
+    /** What a free service could have seen. */
+    val seenFree = mutableListOf<String>()
     override fun now(): Long = clock
 
-    override suspend fun model(prompt: String, source: CommitmentSource?): String {
+    override suspend fun model(prompt: String, ownWords: Boolean): String {
         if (!online) throw IOException("offline")
+        if (ownWords) seenFree += prompt else if (free) throw IOException("budget")
         questions += prompt
         beforeAnswer()
         val data = prompt.substringAfter("(JSON):\n", "[]").substringBefore("\nOPEN COMMITMENTS")
@@ -98,5 +105,10 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     override fun briefing(value: CommitmentBriefing): Boolean {
         if (accepted) briefings += value
         return accepted
+    }
+
+    companion object {
+        /** A sentence of a mail he once corrected: it lives in the learning store. */
+        const val LESSON = "We will pay the invoice"
     }
 }

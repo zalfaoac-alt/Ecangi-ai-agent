@@ -14,7 +14,9 @@ import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +53,7 @@ class CommitmentBudgetTest {
     private val ports get() = CommitmentAndroidPorts(world.phone, ModuleRegistry(File(folder.root, "modules.json"),
         ModuleAuditLog(File(folder.root, "audit.jsonl"))), told)
     private fun ask(source: CommitmentSource) = runBlocking {
-        try { ports.model("x", source) } catch (_: IOException) { "waits" } }
+        try { ports.model("x", ownWords = source == CommitmentSource.CHATS) } catch (_: IOException) { "waits" } }
 
     @Test fun insideHisBudgetEverySourceIsReadByThePaidService() {
         SpendMeter.Store(world.phone).setBudget(SpendMeter.DEEPSEEK, 5.0)
@@ -71,5 +73,27 @@ class CommitmentBudgetTest {
         said.clear()
         assertTrue("his chats go on free", ask(CommitmentSource.CHATS).endsWith("ok"))
         assertEquals("he is told first", listOf("moving"), said)
+    }
+
+    @Test fun onlyAQuestionInHisOwnWordsMovesAlsoWhenTheBudgetIsTooSmallForIt() = runBlocking {
+        val meter = SpendMeter.Store(world.phone).also { it.setBudget(SpendMeter.DEEPSEEK, 5.0) }
+        val registry = DynamicProviderRegistry(world.phone)
+        registry.qualify(registry.add(ProviderWorld.model("one"), "key-one", paid = false), ModelExam.Result.PASSED,
+            share = true)
+        var small = true
+        ModelProviderFactory.modelOverride = { object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                if (small) throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "too small") else ModelTurn("paid")
+        } }
+        val phone = ports
+        assertFalse("inside his budget", phone.ownWordsOnly)
+        try { phone.model("a mail sentence", ownWords = false); fail("it must wait") } catch (_: IOException) { }
+        assertTrue("nothing left for a question", phone.ownWordsOnly)
+        assertTrue(world.chats.isEmpty())
+        assertTrue(phone.model("his own words", ownWords = true).endsWith("ok"))
+        small = false
+        meter.setBudget(SpendMeter.DEEPSEEK, 9.0)
+        assertFalse("he raised it", phone.ownWordsOnly)
+        assertEquals("paid", phone.model("a mail sentence", ownWords = false))
     }
 }

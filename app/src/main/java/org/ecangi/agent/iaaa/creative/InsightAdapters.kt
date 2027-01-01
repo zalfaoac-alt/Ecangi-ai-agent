@@ -21,10 +21,13 @@ import org.json.JSONObject
 
 /** DeepSeek (the owner's chosen model) as an idea generator. It may see the full brief, like any normal turn. */
 class LlmCandidateProvider(
-    override val id: String,
+    private val name: String,
     private val provider: LLMProvider,
+    /** Another service that answered in its place: the result names who really took part. */
+    private val instead: () -> String? = { null },
     private val ready: () -> Boolean = { true }
 ) : CandidateProvider {
+    override val id: String get() = instead() ?: name
     override fun available() = ready()
     override suspend fun propose(prompt: GenerationPrompt): List<RawCandidate> {
         val messages = JSONArray()

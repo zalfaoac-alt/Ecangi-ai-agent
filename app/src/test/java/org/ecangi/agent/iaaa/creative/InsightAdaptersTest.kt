@@ -32,6 +32,16 @@ class InsightAdaptersTest {
         }) { false }.available())
     }
 
+    @Test fun theServiceThatReallyAnsweredIsNamed() {
+        var free: String? = null
+        val ideas = LlmCandidateProvider("deepseek", object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(null)
+        }, { free })
+        assertEquals("deepseek", ideas.id)
+        free = "Groq"
+        assertEquals("Groq", ideas.id)
+    }
+
     @Test fun aCutOffOrToolCallReplyGivesNoIdeasInsteadOfGuessedOnes() = runBlocking {
         val cut = LlmCandidateProvider("deepseek", object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =

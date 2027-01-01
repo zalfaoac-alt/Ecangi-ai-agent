@@ -9,6 +9,7 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     suspend fun search(): Boolean = listOf(
         work.under(CommitmentSource.GMAIL) { searchMail() },
         work.under(CommitmentSource.CHATS) {
+            if (!work.ports.ownWordsOnly) work.save(CommitmentOwnWords::again)
             take(CommitmentSource.CHATS, work.ports.chats(work.states.load()))
         },
         work.under(CommitmentSource.FILES) {
@@ -56,22 +57,32 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     }
 
     suspend fun understand(thread: SourceThread) {
-        val lessons = if (work.states.load().settings.learn) work.ports.lessons() else ""
-        val answer = work.ask(CommitmentReader.prompt(thread, lessons))
-        val found = CommitmentReader.records(thread, answer, work.ports.now())
+        val state = work.states.load()
+        val chat = thread.channel == CommitmentChannel.CHAT
+        val fresh = if (chat) thread.copy(texts = thread.texts.filter { it.at > state.chatsKnown }) else thread
+        val found = if (fresh.texts.isEmpty()) emptyList() else work.inOwnWords(chat) { own ->
+            val lessons = if (state.settings.learn) work.ports.lessons(own) else ""
+            CommitmentReader.records(fresh, work.ask(CommitmentReader.prompt(fresh, lessons), own), work.ports.now())
+        }
         // Compared before the new ones are added, so a message never closes a commitment it creates.
         if (thread.channel != CommitmentChannel.FILE) compare(thread)
         work.write { rows -> CommitmentMerge.add(rows, found) }
     }
 
-    private suspend fun compare(thread: SourceThread) {
-        val open = CommitmentReconciler.candidates(work.register.load(), thread)
+    private suspend fun compare(thread: SourceThread) =
+        work.inOwnWords(thread.channel == CommitmentChannel.CHAT) { own -> compare(thread, own) }
+
+    private suspend fun compare(thread: SourceThread, own: Boolean) {
+        val rows = work.register.load()
+        val open = CommitmentReconciler.candidates(rows.filter { !own || CommitmentOwnWords.of(it) }, thread)
+        if (own && CommitmentReconciler.candidates(rows.filterNot(CommitmentOwnWords::of), thread).isNotEmpty())
+            work.save { CommitmentOwnWords.later(it, thread) }
         if (open.isEmpty()) return
-        val answer = work.ask(CommitmentReconciler.prompt(open, thread))
+        val answer = work.ask(CommitmentReconciler.prompt(open, thread), own)
         val allowed = work.states.load().settings.autoUpdate
-        work.write { rows ->
-            val automatic = allowed && !CommitmentTrust.careful(rows)
-            CommitmentMerge.replace(rows, open) { same ->
+        work.write { current ->
+            val automatic = allowed && !CommitmentTrust.careful(current)
+            CommitmentMerge.replace(current, open) { same ->
                 CommitmentReconciler.apply(same, thread, answer, automatic, work.ports.now())
             }
         }
@@ -80,14 +91,16 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     /** Asked in groups; a sentence the answer left out is asked alone, and not without end. */
     suspend fun details() {
         repeat(DETAIL_ROUNDS) {
-            val open = work.register.load().filter { it.status == PromiseStatus.OPEN }
+            val own = work.ports.ownWordsOnly
+            val open = work.register.load()
+                .filter { it.status == PromiseStatus.OPEN && (!own || CommitmentOwnWords.of(it)) }
             val missing = open.filter { it.track?.detailed != true }.map { it to patience.used("details", it.id) }
             val asked = missing.filter { it.second == 0 }.take(CommitmentDetails.BATCH)
                 .ifEmpty { missing.filter { it.second < CommitmentPatience.MOST }.take(1) }.map { it.first }
             if (asked.isEmpty()) return
             val others = open.filter { it !in asked }.take(CommitmentReconciler.MAX_OPEN)
             val outcome = work.attempt {
-                val answer = work.ask(CommitmentDetails.prompt(asked, others))
+                val answer = work.ask(CommitmentDetails.prompt(asked, others), own)
                 work.write { current ->
                     CommitmentMerge.replace(current, asked) { same -> CommitmentDetails.apply(same, current, answer) }
                 }

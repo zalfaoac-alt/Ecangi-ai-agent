@@ -12,13 +12,15 @@ internal object ScreenLabel {
     private const val NAMED_BY = 6
     private const val LOOKED_AT = 80
     private const val DEPTH = 12
+    private val button = Regex("\\b(btn|button|cta|fab)\\b", RegexOption.IGNORE_CASE)
 
     /** [own] words, else those [inside], else the [id]; a sensitive word in any of the three is never left out. */
     fun of(own: String, id: String, inside: List<String> = emptyList()): String {
         val names = listOf(own, inside.take(NAMED_BY).joinToString(" "), id)
         val name = names.firstOrNull { it.isNotBlank() }.orEmpty()
         // A name for programmers is all that an icon has: "btn_pay" and "buttonPay" say "pay".
-        val coded = if (name == id) words(id) else id
+        // Beside other words ("Continue") it says so only when it names a button: "post_item" is a row, not "post".
+        val coded = words(id).takeIf { name == id || button.containsMatchIn(it) } ?: id
         val hidden = (inside + inside.joinToString(" ") + coded).distinct()
             .filter { ScreenPolicy.isSensitive(it) && it !in name }
         return (listOf(name) + hidden).joinToString(" ").trim()

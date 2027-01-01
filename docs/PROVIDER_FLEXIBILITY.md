@@ -64,6 +64,9 @@ Image analysis with Gemini is not part of this choice.
   can finish the work. When none can, Eagle stops, says so, and waits for his decision.
 - This holds for the chat, background research, long tasks, night work, memory and the follow-up suggestions. The scans of promises in his
   mail were approved for one named service, so they stop and say so; they never move.
+- The commitments engine at the limit: a free service gets questions that hold his own words only (his chats, and commitments found and
+  changed there alone). No sentence, name or date taken from mail, files or WhatsApp is in them, nor a lesson that quotes one. Those
+  commitments wait, and his chats are compared with them once his approved service works again.
 - An answer from another service names that service and the reason.
 - Not covered: Tavily and Exa searches with his own key (he approved their free plans; they have no money limit here), and one Gemini
   picture request, which is checked against the budget before it leaves but whose highest cost is not reserved.
