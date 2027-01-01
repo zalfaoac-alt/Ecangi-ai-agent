@@ -16,6 +16,7 @@ internal class MeaningIndex(private val file: File) {
     private var met: HashSet<String>? = null
     private var loaded = false
     private var changed = false
+    private var over = false
 
     /** How close each of [docs] is to [query], from -1 to 1; null for one not learnt yet, which is then wanted. */
     @Synchronized fun near(query: FloatArray, docs: List<String>): List<Float?> {
@@ -23,7 +24,7 @@ internal class MeaningIndex(private val file: File) {
         return docs.map { doc ->
             val key = key(doc)
             met?.add(key)
-            kept[key]?.let { dot(query, it) } ?: null.also { if (doc.isNotBlank()) wanted += doc }
+            kept[key]?.let { near(query, it) } ?: null.also { if (doc.isNotBlank()) wanted += doc }
         }
     }
 
@@ -35,7 +36,7 @@ internal class MeaningIndex(private val file: File) {
 
     @Synchronized fun learnt(text: String, meaning: FloatArray?) {
         wanted -= text
-        if (meaning != null) { load(); kept[key(text)] = pack(meaning); changed = true }
+        if (meaning != null && !over) { load(); kept[key(text)] = pack(meaning); changed = true }
     }
 
     /** From now until [swept] every text that is looked at is noted. */
@@ -47,11 +48,14 @@ internal class MeaningIndex(private val file: File) {
     }
 
     @Synchronized fun save() {
-        if (!changed) return
+        if (!changed || over) return
         val out = JSONObject(); kept.forEach { (k, v) -> out.put(k, Base64.getEncoder().encodeToString(v)) }
         SecureJson.write(file, out.toString())
         changed = false
     }
+
+    /** He switched it off: work that is still under way writes nothing any more. */
+    @Synchronized fun end() { over = true; loaded = true; kept.clear(); wanted.clear() }
 
     /** It can always be made again from the memory itself, so a broken file is only an empty one. */
     private fun load() {
@@ -67,6 +71,9 @@ internal class MeaningIndex(private val file: File) {
         private const val KEY = 15
         /** A byte for each number: a quarter of the space, and no order of two texts changed in the trial. */
         internal fun pack(v: FloatArray): ByteArray = ByteArray(v.size) { Math.round(v[it] * STEP).toByte() }
+        /** A long text is kept in parts, one after another: it is as near as its nearest part. */
+        internal fun near(q: FloatArray, d: ByteArray): Float = if (q.isEmpty() || d.size < q.size || d.size % q.size != 0) -1f
+            else (d.indices step q.size).maxOf { dot(q, d.copyOfRange(it, it + q.size)) }
         internal fun dot(q: FloatArray, d: ByteArray): Float {
             if (q.size != d.size) return -1f
             var sum = 0f; var own = 0f

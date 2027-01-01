@@ -23,7 +23,9 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
     data class State(val events: List<Event> = emptyList(), val orders: List<Order> = emptyList(),
                      val said: Said? = null, val closed: Boolean = false,
                      /** The earlier record could not be read: what it held is unknown, which is not the same as nothing. */
-                     val lost: Boolean = false) {
+                     val lost: Boolean = false,
+                     /** The last change could not be written down: it is known only as long as Eagle runs. */
+                     val unkept: Boolean = false) {
         val started: Long get() = events.firstOrNull()?.at ?: 0
     }
 
@@ -47,7 +49,7 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
         val old = state()
         if (old.closed) return@synchronized false
         val next = old.copy(orders = old.orders + Order(now(), wish, words.trim()))
-        runCatching { write(next); known = next }.isSuccess
+        runCatching { write(next); known = next.copy(unkept = false) }.isSuccess
     }
 
     fun said(text: String): Said = synchronized(this) {
@@ -66,7 +68,7 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
         return all.filterIndexed { i, _ -> i !in passing }
     }
 
-    private fun keep(next: State) { known = next; runCatching { write(next) } }
+    private fun keep(next: State) { known = next.copy(unkept = runCatching { write(next) }.isFailure) }
 
     private fun write(state: State) {
         file.parentFile?.mkdirs()

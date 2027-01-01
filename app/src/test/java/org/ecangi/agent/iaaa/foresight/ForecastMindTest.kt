@@ -33,10 +33,22 @@ class ForecastMindTest {
     @Test fun theDayIsDecidedOnlyByWordsThatStandInWhatWasRead() {
         val (mind, seen) = judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 900 dollars","words":"It does."}""")
         assertEquals(ForecastMind.Outcome(true, "An inverter costs 900 dollars", "It does."), seen)
-        assertFalse("the chance must not pull the verdict", "0.37" in mind.asked.single() || "37" in mind.asked.single())
+        assertFalse("the chance must not pull the verdict", mind.asked.any { "37" in it })
+        assertEquals("two readers, asked differently", 2, mind.asked.toSet().size)
         assertNull(judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 300 dollars"}""").second)
         assertNull(judged("""{"decided":false,"yes":true,"evidence":"An inverter costs 900 dollars"}""").second)
         assertNull(judged("""{"decided":true,"evidence":"An inverter costs 900 dollars"}""").second)
         assertNull(judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 900 dollars"}""", AgentAnswer("from memory", emptyList(), 1)).second)
+    }
+
+    /** Dot D6-03. */
+    @Test fun twoReadersWhoDisagreeDecideNothing() {
+        fun says(yes: Boolean, decided: Boolean = true) = """{"decided":$decided,"yes":$yes,"evidence":"An inverter costs 900 dollars"}"""
+        val answer = AgentAnswer("x", listOf(LibraryFixture.read()), 1)
+        fun both(a: String, b: String) = runBlocking { ForecastMind.judge(says(a, b), forecast, answer, "found") }
+        assertNotNull(both(says(true), says(true)))
+        assertNull(both(says(true), says(false)))
+        assertNull(both(says(true), says(true, decided = false)))
+        assertNull(both("not there", says(true)))
     }
 }

@@ -13,6 +13,8 @@ internal interface TalkOut {
     fun closeEars()
     /** False when the chat cannot take a message now; it says why itself. */
     fun send(text: String): Boolean
+    /** Words of his that were not sent: they go into the message bar of the chat, where he can send or change them. */
+    fun keep(text: String)
     /** Stops the answer being worked on. */
     fun stopAnswer()
     fun say(text: String)
@@ -47,6 +49,7 @@ internal class Talk(private val out: TalkOut, private val clock: VoiceClock) {
     fun end() {
         if (!on) return
         moment++
+        heard().let { if (it.isNotEmpty()) out.keep(it) }
         phase = TalkPhase.OFF
         out.closeEars(); out.hush(); clear()
     }
@@ -154,7 +157,7 @@ internal class Talk(private val out: TalkOut, private val clock: VoiceClock) {
         moment++
         out.closeEars(); clear()
         phase = TalkPhase.THINKING
-        if (out.send(text)) think() else { out.words(text); phase = TalkPhase.PAUSED }
+        if (out.send(text)) think() else { out.keep(text); out.words(text); phase = TalkPhase.PAUSED }
     }
 
     private fun think() {

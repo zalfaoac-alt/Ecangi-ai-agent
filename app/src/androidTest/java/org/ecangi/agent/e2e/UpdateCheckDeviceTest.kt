@@ -43,9 +43,14 @@ class UpdateCheckDeviceTest {
         // One byte inside the app's own code, found by its place in the archive, not a guess at an offset.
         val size = ZipFile(file).use { it.getEntry("classes.dex").compressedSize }
         RandomAccessFile(file, "rw").use { f ->
-            val name = "classes.dex".toByteArray(); val head = ByteArray(minOf(f.length(), 64L * 1024 * 1024).toInt())
-            f.readFully(head)
-            val at = (0..head.size - name.size).first { i -> name.indices.all { head[i + it] == name[it] } } + name.size + size / 2
+            // Piece by piece: 64 MB at once is a large part of what an app may hold on this phone.
+            val name = "classes.dex".toByteArray(); val piece = ByteArray(1024 * 1024); var from = 0L; var found = -1L
+            while (found < 0) {
+                f.seek(from); f.readFully(piece, 0, minOf(piece.size.toLong(), f.length() - from).toInt())
+                (0..piece.size - name.size).firstOrNull { i -> name.indices.all { piece[i + it] == name[it] } }?.let { found = from + it }
+                from += piece.size - name.size
+            }
+            val at = found + name.size + size / 2
             f.seek(at); val old = f.read(); f.seek(at); f.write(old xor 1)
         }
         assertEquals(Verdict.UNREADABLE, answer())

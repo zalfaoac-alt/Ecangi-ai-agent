@@ -101,7 +101,7 @@ internal fun talkPanel(chatId: String, turn: TalkTurn, chat: TalkChat) {
 private fun openTalk(turn: TalkTurn, chat: TalkChat) {
     val context = LocalContext.current
     val current by rememberUpdatedState(chat)
-    val phone = remember { TalkPhone(context) { current } }
+    val phone = remember { TalkPhone(context, chat) { current } }
     val phase by phone.phase.collectAsState(Dispatchers.Main.immediate)
     val words by phone.words.collectAsState(Dispatchers.Main.immediate)
     talkEndsWith(phone)

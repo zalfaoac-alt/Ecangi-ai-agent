@@ -59,4 +59,28 @@ class ForecastToolsTest {
         assertTrue(run(ForecastTools.MAKE, """{"id":"$id","facts":"new"}""").toString().contains("INVALID_ARGUMENT"))
         assertEquals(1, run(ForecastTools.LIST, "{}").getJSONObject("accuracy").getInt("decided"))
     }
+
+    /** Dot D6-01. */
+    @Test fun aViewThatDidNotComeBackIsSaid() {
+        var asked = 0
+        val some = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                ModelTurn(if ("outside view" in messages.toString()) "no" else """{"chance":40,"why":"w"}""").also { asked++ }
+        }
+        val made = runBlocking { JSONObject(ForecastTools({ store }, { some }, {}).all.first().execute(JSONObject(good))) }
+        assertTrue(made.getString("views_missing").startsWith("1 of 3"))
+        assertEquals(2, made.getJSONArray("separate_views").length())
+        assertEquals(listOf(0.4, 0.4), store.all().single().estimates)
+        assertFalse(run(ForecastTools.MAKE, good).has("views_missing"))
+    }
+
+    /** Dot D6-02: an earlier chance is never measured against another question. */
+    @Test fun aForecastKeepsItsQuestionAndItsDay() {
+        val id = run(ForecastTools.MAKE, good).getString("id")
+        listOf(""""question":"Will it fail?"""", """"yes_when":"it is discussed"""", """"due":"2999-02-01"""").forEach {
+            assertTrue(it, run(ForecastTools.MAKE, """{"id":"$id",$it,"facts":"new"}""").toString().contains("INVALID_ARGUMENT"))
+        }
+        assertEquals(emptyList<Forecast.Said>(), store.all().single().earlier)
+        assertEquals(70, run(ForecastTools.MAKE, good.replace("{\"question\"", "{\"id\":\"$id\",\"question\"")).getInt("chance_percent"))
+    }
 }

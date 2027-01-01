@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.foresight
 
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.sqrt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,7 +32,10 @@ data class Forecast(
     val decided: Boolean get() = end == End.YES || end == End.NO
 
     /** Squared distance from what happened: 0 is perfect, a constant "fifty-fifty" always gives 0.25. */
-    val miss: Double get() = (chance - if (end == End.YES) 1.0 else 0.0).let { it * it }
+    val miss: Double get() = off(chance)
+    /** The same for what it said first, long before the day: the last word alone would flatter. */
+    val firstMiss: Double get() = off(earlier.firstOrNull()?.chance ?: chance)
+    private fun off(said: Double) = (said - if (end == End.YES) 1.0 else 0.0).let { it * it }
 
     fun revised(to: Double, from: List<Double>, now: Long): Forecast =
         copy(chance = to, said = now, estimates = from, earlier = earlier + Said(said, chance))
@@ -50,7 +54,11 @@ data class Forecast(
 }
 
 /** How good the forecasts really were. Below [ENOUGH] decided ones the number would be luck, so none is claimed. */
-internal data class ForecastScore(val decided: Int, val miss: Double, val bands: List<Band>) {
+internal data class ForecastScore(val decided: Int, val miss: Double, val bands: List<Band>,
+                                  /** Nineteen times in twenty the true error lies this close to [miss]. */ val margin: Double = 0.0,
+                                  /** The error of what was said first. */ val first: Double = 0.0,
+                                  /** What always naming the usual rate of these questions would score: to be better than this is skill. */
+                                  val usual: Double = 0.0) {
     data class Band(val from: Int, val to: Int, val count: Int, val saidPercent: Int, val happenedPercent: Int)
     val known: Boolean get() = decided >= ENOUGH
 
@@ -59,6 +67,7 @@ internal data class ForecastScore(val decided: Int, val miss: Double, val bands:
         /** What always saying "fifty-fifty" would score. */
         const val COIN = 0.25
         private const val WIDTH = 20
+        private const val SURE = 1.96
         private const val PERCENT = 100
 
         fun of(all: List<Forecast>): ForecastScore {
@@ -67,7 +76,11 @@ internal data class ForecastScore(val decided: Int, val miss: Double, val bands:
                 Band(band * WIDTH, (band + 1) * WIDTH, rows.size, percent(rows.map { it.chance }.average()),
                     percent(rows.count { it.end == Forecast.End.YES }.toDouble() / rows.size))
             }
-            return ForecastScore(done.size, if (done.isEmpty()) 0.0 else done.map { it.miss }.average(), bands)
+            if (done.isEmpty()) return ForecastScore(0, 0.0, bands)
+            val miss = done.map { it.miss }.average()
+            val spread = if (done.size < 2) 0.0 else sqrt(done.sumOf { (it.miss - miss) * (it.miss - miss) } / (done.size - 1))
+            val rate = done.count { it.end == Forecast.End.YES }.toDouble() / done.size
+            return ForecastScore(done.size, miss, bands, SURE * spread / sqrt(done.size.toDouble()), done.map { it.firstMiss }.average(), rate * (1 - rate))
         }
 
         fun percent(chance: Double): Int = Math.round(chance * PERCENT).toInt()

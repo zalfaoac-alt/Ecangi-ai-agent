@@ -36,11 +36,14 @@ internal object Briefs {
         val store = ScheduledWorker.store(context)
         missing(listOf(DAY, WEEK).filterTo(HashSet()) { prefs.contains(it) }).forEach { (key, entry) ->
             val (time, days, words) = entry
-            val added = store.add(true, time, words, days)
+            // It may be there without its mark: the phone went off in between, or his list came from a copy.
+            val added = there(store.all(), words) ?: store.add(true, time, words, days)
             check(prefs.edit().putString(key, added.id).commit()) { "brief not marked" }
             ScheduledWorker.plan(context, added)
         }
     }
+
+    internal fun there(all: List<ScheduleStore.Entry>, words: String): ScheduleStore.Entry? = all.firstOrNull { it.daily && it.text == words }
 
     /** The written brief says more than the short morning note, so only one of the two speaks. */
     fun speaks(context: Context): Boolean = runCatching {

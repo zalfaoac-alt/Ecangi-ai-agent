@@ -84,4 +84,16 @@ class WorkLogTest {
         assertTrue("could not be read" in ProgressWords.message("x", log.state().copy(said = WorkLog.Said(1, "s")), 200))
         assertFalse(log("new").state().lost)
     }
+
+    /** Dot D7-10: what could not be written down is not shown as kept. */
+    @Test fun aRecordThatCannotBeWrittenIsSaid() {
+        val blocked = WorkLog(File(folder.newFile("not-a-folder"), "a")) { time }
+        blocked.note(WorkLog.Kind.STARTED, "start", "Shipping prices")
+        assertTrue(blocked.state().unkept)
+        val line = org.ecangi.agent.cleanv2.tr("لم أستطع حفظ سجل هذا العمل على الهاتف، فقد لا يبقى ما وصلتُ إليه إن أُغلق Eagle.")
+        assertTrue(line in ProgressWords.message("t", blocked.state(), time))
+        val good = log("b"); good.note(WorkLog.Kind.STARTED, "start", "x")
+        assertFalse(good.state().unkept)
+        assertFalse(line in ProgressWords.message("t", good.state(), time))
+    }
 }

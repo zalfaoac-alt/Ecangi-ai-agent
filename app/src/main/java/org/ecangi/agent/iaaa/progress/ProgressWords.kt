@@ -30,7 +30,7 @@ internal object ProgressWords {
         val since = state.said?.at ?: 0
         val found = state.events.filter { it.kind == Kind.FOUND && it.text.isNotBlank() }
         val best = found.lastOrNull { it.major } ?: found.lastOrNull()
-        return listOfNotNull(head, unread(state),
+        return listOfNotNull(head, unread(state), if (state.unkept) tr("لم أستطع حفظ سجل هذا العمل على الهاتف، فقد لا يبقى ما وصلتُ إليه إن أُغلق Eagle.") else null,
             if (planned.isEmpty()) null else searched(state, done, planned.size),
             when {
                 best == null -> tr("لم أجد بعد ما يجيب عن سؤالك.")

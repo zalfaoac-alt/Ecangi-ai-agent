@@ -113,4 +113,10 @@ class ResearchLibraryTest {
         ResearchLibrary(dir).forget("c", emptySet())
         assertFalse(File(dir, "write.ahead.json").exists())
     }
+
+    /** Dot M7-30. */
+    @Test fun theNewestStandsFirst() {
+        listOf("a" to 5L, "b" to 9L, "c" to 1L).forEach { (id, at) -> library.keep(LibraryFixture.item(id, at = at), emptyList()) }
+        assertEquals(listOf("b", "a", "c"), library.all().map { it.id })
+    }
 }

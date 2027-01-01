@@ -29,10 +29,13 @@ internal class PersonTools(private val pages: () -> PersonPages, private val now
             val name = a.optString("name").trim()
             val store = pages()
             if (name.isEmpty()) JSONObject().put("names", JSONArray(store.all().map { it.name }))
-            else store.find(name)?.let { row(it).put("found", true) } ?: JSONObject().put("found", false)
+            else store.find(name).let { all -> all.firstOrNull()?.let { first -> row(first).put("found", true).apply {
+                if (all.size > 1) put("others_of_this_name", JSONArray(all.drop(1).map { it.name })).put("note", "Several people go by this name: be sure whom he means.")
+            } } ?: JSONObject().put("found", false) }
         },
         tool(WRITE, "Keep or renew the page of a person, company or office, on this phone only. Write the whole page anew with the dates of what it says; leave out " +
-            "passwords, card numbers and codes. other_names: other spellings or languages of the name, so that one person never gets two pages.",
+            "passwords, card numbers and codes. other_names: other spellings or languages of the name, so that one person never gets two pages. Two people of one name are two pages: put what tells them apart into the name. " +
+            "The page before this one is kept and given back as before: what was true there and is missing now belongs on the new page.",
             """{"type":"object","properties":{"name":{"type":"string"},"other_names":{"type":"array","items":{"type":"string"}},"page":{"type":"string"}},"required":["name","page"]}""") { a ->
             val name = a.optString("name").trim()
             val text = BackupSecretValues.text(a.optString("page").trim())
@@ -42,6 +45,7 @@ internal class PersonTools(private val pages: () -> PersonPages, private val now
         })
 
     private fun row(p: PersonPage) = JSONObject().put("name", p.name).put("other_names", JSONArray(p.other)).put("written", Stamp.full(p.at)).put("page", p.page)
+        .apply { if (p.before.isNotEmpty()) put("before", p.before) }
 
     companion object {
         const val READ = "person_page"

@@ -18,20 +18,25 @@ object FactExtractor {
 
     /** What one question to a small free model holds well; a longer message is read part after part, never cut off. */
     private const val PART = 6000
+    private const val LINK = 400
 
     /** His whole message in parts that end where a line or a sentence ends. */
-    fun parts(message: String): List<String> {
+    fun parts(message: String, most: Int = PART): List<String> {
         val out = ArrayList<String>()
         var rest = message.trim()
-        while (rest.length > PART) {
-            val head = rest.take(PART)
-            val at = (head.lastIndexOfAny(charArrayOf('\n', '.', '!', '?', '؟', '؛')) + 1).takeIf { it > PART / 2 }
-                ?: (head.lastIndexOf(' ') + 1).takeIf { it > PART / 2 } ?: PART
+        while (rest.length > most) {
+            val head = rest.take(most)
+            val at = (head.lastIndexOfAny(charArrayOf('\n', '.', '!', '?', '؟', '؛')) + 1).takeIf { it > most / 2 }
+                ?: (head.lastIndexOf(' ') + 1).takeIf { it > most / 2 } ?: most
             out += rest.take(at).trim()
             rest = rest.drop(at).trim()
         }
         return if (rest.isEmpty()) out else out + rest
     }
+
+    /** Each part with the end of the one before it, so that "it" and "there" still have something to stand for. */
+    fun linked(message: String): List<String> = parts(message).let { all ->
+        all.mapIndexed { i, part -> if (i == 0) part else "… " + all[i - 1].takeLast(LINK).substringAfter(' ') + "\n" + part } }
 
     /** Only the owner's own words are read: a web page quoted in a reply can never plant a memory. */
     fun messages(question: String, related: List<FactStore.Fact>, today: String): JSONArray {

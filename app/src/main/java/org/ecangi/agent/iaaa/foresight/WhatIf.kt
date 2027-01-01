@@ -46,7 +46,7 @@ internal object WhatIf {
         return JSONObject().put("outcome", outcome)
             .put("ranked", JSONArray(compared.ranked.map { JSONObject().put("scenario", it.name).put(outcome, round(it.outcome)).put("values", json(it.values)) }))
             .put("turning_points", JSONArray(compared.tippingPoints.take(SHOWN).map { JSONObject().put("assumption", "${it.cause} -> ${it.effect}")
-                .put("now", round(it.now)).put("choice_turns_at", round(it.flipsAt)) })).apply {
+                .put("now", round(it.now)).put("choice_turns_at", round(it.flipsAt)) })).put("turning_points_in_all", compared.tippingPoints.size).apply {
                 a.optJSONObject("actual")?.let { real ->
                     val was = numbers(real)
                     put("would_have_been", JSONObject().also { o -> sets.forEach { (name, set) -> o.put(name, json(model.wouldHaveBeen(was, set))) } })

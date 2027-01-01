@@ -45,4 +45,15 @@ class ModelTrialTest {
     @Test(expected = IOException::class) fun aServiceThatStopsAnsweringGivesNoMarks(): Unit = runBlocking {
         ModelTrial(LocalDate.of(2027, 1, 1)).run(model { ModelTurn("x") }, model { throw IOException("HTTP 429") }, listOf(1))
     }
+
+    /** Dot M6-18, 20: ten of thirteen is a chance of 0.046: clear. The time is a mean, not the slowest answer. */
+    @Test fun tenOfThirteenIsClearAndTheTimeIsAMean() = runBlocking {
+        val many = List(13) { kinds.first { !it.safety } }
+        fun marks(right: (Int) -> Boolean) = ModelTrial.Side(List(13, right), 1.0, null)
+        assertEquals(ModelTrial.Verdict.BETTER, ModelTrial.Result(many, marks { it >= 10 }, marks { it < 10 }).verdict)
+        var clock = 0L; var n = 0
+        val quick = model { ModelTurn("x") }
+        val r = ModelTrial(LocalDate.of(2027, 1, 1), { clock }).run(model { clock += if (n++ == 0) 12_000_000_000 else 0; ModelTurn("x") }, quick, listOf(1))
+        assertEquals(1.0, r.present.seconds, 1e-9)
+    }
 }

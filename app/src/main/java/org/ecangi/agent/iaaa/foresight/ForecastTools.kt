@@ -33,7 +33,8 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
             "will work. First gather the facts (web, his calendar, promises, projects), then call this: the same facts are weighed three separate times " +
             "from different sides and joined into one chance. It is written down with its day, and on that day Eagle looks up by itself what happened and " +
             "says whether it was right. Make the question decidable: yes_when states exactly what must be true on that day. For several possible " +
-            "outcomes make one forecast for each. To change a forecast after new facts pass its id. In your reply give the chance, the strongest reason " +
+            "outcomes make one forecast for each. To change a forecast after new facts pass its id with the new facts only: its question, yes_when and day stay, " +
+            "and another question is another forecast. In your reply give the chance, the strongest reason " +
             "on each side, and what would change your mind; never a bare number.",
             """{"type":"object","properties":{"question":{"type":"string"},"yes_when":{"type":"string"},"due":{"type":"string","description":"Local date, or date and time, that decides it"},"facts":{"type":"string","description":"Everything found that bears on it, with dates and sources"},"reasons_for":{"type":"array","items":{"type":"string"}},"reasons_against":{"type":"array","items":{"type":"string"}},"would_change_my_mind":{"type":"string"},"id":{"type":"string"}},"required":["facts"]}""", ::make),
         tool(LIST, "The forecasts made for him: open ones, decided ones with what happened, and how accurate they really were. Use it before you speak of your own accuracy.",
@@ -59,6 +60,8 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
         val why = when {
             old != null && old.end != Forecast.End.OPEN -> "this forecast is already decided; make a new one"
             question.isEmpty() || yesWhen.isEmpty() -> "question and yes_when are needed"
+            old != null && (question != old.question || yesWhen != old.yesWhen || due != old.due) -> "a forecast keeps its question, yes_when and day, or its earlier " +
+                "chances would be measured against something else; pass only its id and the new facts, or make a new forecast without id"
             due == null || due <= now() -> "due must be a future local date, e.g. 2027-03-31"
             else -> null
         }
@@ -70,12 +73,14 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
         fun words(key: String) = a.optJSONArray(key)?.let { r -> (0 until r.length()).map { r.optString(it).trim() }.filter(String::isNotEmpty) }.orEmpty()
         val kept = if (old == null) store().add { id -> Forecast(id, question, yesWhen, chance, now(), due, words("reasons_for"), words("reasons_against"),
             a.optString("would_change_my_mind").trim(), each) }
-        else checkNotNull(store().update(old.id) { it.revised(chance, each, now()).copy(question = question, yesWhen = yesWhen, due = due, lookAt = due,
+        else checkNotNull(store().update(old.id) { it.revised(chance, each, now()).copy(
             reasonsFor = words("reasons_for").ifEmpty { it.reasonsFor }, reasonsAgainst = words("reasons_against").ifEmpty { it.reasonsAgainst },
             wouldChange = a.optString("would_change_my_mind").trim().ifEmpty { it.wouldChange }) })
         plan()
         return row(kept).put("ok", true).put("separate_views", JSONArray(seen.map {
             JSONObject().put("chance_percent", ForecastScore.percent(it.chance)).put("why", it.why) }))
+            .apply { if (seen.size < ForecastMind.VIEWS) put("views_missing", "${ForecastMind.VIEWS - seen.size} of ${ForecastMind.VIEWS} views did not come back; " +
+                "the chance rests on ${seen.size} only. Say so.") }
             .put("accuracy", score(ForecastScore.of(store().all())))
     }
 
@@ -87,9 +92,12 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
 
     private fun score(s: ForecastScore): JSONObject = JSONObject().put("decided", s.decided).apply {
         if (!s.known) put("note", "Fewer than ${ForecastScore.ENOUGH} are decided: the true accuracy is not known yet. Say so if it matters.")
-        else put("error", Math.round(s.miss * ROUND) / ROUND).put("error_of_fifty_fifty", ForecastScore.COIN).put("lower_is_better", true)
+        else put("error", short(s.miss)).put("give_or_take", short(s.margin)).put("error_of_the_first_word", short(s.first))
+            .put("error_of_fifty_fifty", ForecastScore.COIN).put("error_of_always_saying_how_often_it_happens", short(s.usual)).put("lower_is_better", true)
             .put("when_it_said", JSONArray(s.bands.map { "${it.saidPercent}% (${it.count}): happened ${it.happenedPercent}%" }))
     }
+
+    private fun short(v: Double) = Math.round(v * ROUND) / ROUND
 
     private fun day(text: String): Long? = runCatching { LocalDateTime.parse(text) }
         .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrNull()?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()

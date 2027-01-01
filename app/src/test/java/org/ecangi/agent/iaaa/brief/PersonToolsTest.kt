@@ -28,4 +28,19 @@ class PersonToolsTest {
         run(PersonTools.WRITE, JSONObject().put("name", "A").put("page", "his password is Zx9!kkQ2"))
         assertFalse("Zx9!kkQ2" in pages.all().single().page)
     }
+
+    /** Dot D6-07. */
+    @Test fun twoPeopleOfOneNameKeepTheirOwnPagesAndTheEarlierPageIsNotLost() {
+        fun write(name: String, page: String) = run(PersonTools.WRITE,
+            JSONObject().put("name", name).put("other_names", JSONArray(listOf("Ahmad"))).put("page", page))
+        write("Ahmad the plumber", "owes me a visit"); write("Ahmad the lawyer", "has my file")
+        assertEquals(listOf("owes me a visit", "has my file"), pages.all().map { it.page })
+        val read = run(PersonTools.READ, JSONObject().put("name", "ahmad"))
+        assertEquals("""["Ahmad the lawyer"]""", read.getJSONArray("others_of_this_name").toString())
+        assertTrue("whom he means" in read.getString("note"))
+        assertEquals("has my file", write("Ahmad the lawyer", "gave it back").getString("before"))
+        assertEquals("the same page again loses nothing", "has my file", write("Ahmad the lawyer", "gave it back").getString("before"))
+        assertEquals(pages.all(), PersonPages.decode(JSONArray(PersonPages.encode(pages.all()).toString())))
+        assertFalse(run(PersonTools.READ, JSONObject().put("name", "Ahmad the plumber")).has("others_of_this_name"))
+    }
 }

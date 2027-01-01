@@ -49,4 +49,24 @@ class ForecastTest {
             assertThrows(to, Exception::class.java) { ForecastCodec.decode(JSONArray(bad)) }
         }
     }
+
+    /** Dot D6-04: a number alone says too little: how sure it is, what the first word was worth, and what no skill at all would score. */
+    @Test fun theErrorComesWithItsMarginAndWithWhatNoSkillWouldScore() {
+        val rows = List(15) { f(0.9, Forecast.End.YES, "y$it").copy(earlier = listOf(Forecast.Said(1, 0.5))) } + List(5) { f(0.9, Forecast.End.NO, "n$it") }
+        val s = ForecastScore.of(rows)
+        assertEquals(0.21, s.miss, 1e-9)
+        assertEquals(0.75 * 0.25, s.usual, 1e-9)
+        assertEquals((15 * 0.25 + 5 * 0.81) / 20, s.first, 1e-9)
+        assertEquals(1.96 * 0.8 * Math.sqrt(0.1875 * 20 / 19) / Math.sqrt(20.0), s.margin, 1e-9)
+        assertEquals(0.0, ForecastScore.of(emptyList()).margin, 0.0)
+    }
+
+    /** Dot M6-03, 04, 05, 07. */
+    @Test fun theBandsTheRoundingAndTheEndsAreExact() {
+        val s = ForecastScore.of(listOf(f(0.19, Forecast.End.NO, "a"), f(0.2, Forecast.End.NO, "b"), f(0.39, Forecast.End.YES, "c"), f(0.4, Forecast.End.YES, "d")))
+        assertEquals(listOf(0 to 1, 20 to 2, 40 to 1), s.bands.map { it.from to it.count })
+        assertEquals("a mean, not the worst one", (0.19 * 0.19 + 0.2 * 0.2 + 0.61 * 0.61 + 0.6 * 0.6) / 4, s.miss, 1e-9)
+        assertEquals(listOf(50, 49), listOf(0.495, 0.494).map(ForecastScore::percent))
+        assertEquals("nothing is ever wholly sure", 0.01, Estimates.joined(listOf(0.0)), 1e-9)
+    }
 }

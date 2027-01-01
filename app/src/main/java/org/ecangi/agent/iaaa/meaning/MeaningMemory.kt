@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.meaning
 import android.content.Context
 import java.io.File
 import java.util.concurrent.Executors
+import org.ecangi.agent.iaaa.deepmemory.FactExtractor
 import org.ecangi.agent.iaaa.deepmemory.HybridRetriever
 
 /**
@@ -16,11 +17,12 @@ internal class MeaningMemory(val index: MeaningIndex, private val open: () -> Me
     private var failedAt = 0L
     private var used = 0L
     private var learning = false
+    @Volatile private var over = false
     private var asked: kotlin.Pair<String, FloatArray>? = null
 
     /** Null: no help from meaning this time. */
     override fun scores(query: String, docs: List<String>): List<Float?>? {
-        if (onMain() || query.isBlank() || docs.isEmpty()) return null
+        if (over || onMain() || query.isBlank() || docs.isEmpty()) return null
         val q = question(query) ?: return null
         return index.near(q, docs).also { if (index.waiting() > 0) learnLater() }
     }
@@ -50,15 +52,21 @@ internal class MeaningMemory(val index: MeaningIndex, private val open: () -> Me
     /** Learns what is still wanted; [go] is asked before each text. Returns how many were learnt. */
     fun learn(go: () -> Boolean = { true }): Int {
         var done = 0
-        while (go()) {
+        while (!over && go()) {
             val text = index.next() ?: break
-            val meaning = think(text, false) ?: break
-            index.learnt(text, meaning)
+            // The model reads only so much at once: of a longer text every part is learnt, to its end.
+            val parts = FactExtractor.parts(text, PART).ifEmpty { listOf(text) }.map { think(it, false) ?: return done.also { keep(it) } }
+            index.learnt(text, parts.reduce(FloatArray::plus))
             if (++done % SAVE_EACH == 0) index.save()
         }
-        if (done > 0) runCatching { index.save() }
+        keep(done)
         return done
     }
+
+    private fun keep(done: Int) { if (done > 0) runCatching { index.save() } }
+
+    /** He switched it off: it answers, learns and writes nothing more, also where it is in the middle of it. */
+    fun end() { over = true; index.end(); rest(now = true) }
 
     /** The model takes about 200 MB of memory: it leaves when it was not asked for a while, or when the phone needs the room. */
     fun rest(now: Boolean = false) = synchronized(this) { if (now || clock() - used > IDLE) drop() }
@@ -69,6 +77,8 @@ internal class MeaningMemory(val index: MeaningIndex, private val open: () -> Me
         private const val REST = 10 * 60_000L
         private const val IDLE = 5 * 60_000L
         private const val SAVE_EACH = 50
+        /** Well inside the 512 pieces the model reads at once, in Arabic too. */
+        private const val PART = 1_000
         private const val PREFS = "eagle_meaning"
         private const val ON = "on"
         private const val ANY_NETWORK = "any_network"
@@ -89,7 +99,7 @@ internal class MeaningMemory(val index: MeaningIndex, private val open: () -> Me
             check(prefs(context).edit().putBoolean(ON, on).putBoolean(ANY_NETWORK, anyNetwork).commit()) { "choice not saved" }
             if (on) MeaningWorker.plan(context, now = true) else {
                 MeaningWorker.cancel(context)
-                HybridRetriever.near = null; current?.rest(now = true); current = null
+                HybridRetriever.near = null; current?.end(); current = null
                 files(context).remove(); listOf("", ".prev").forEach { File(learnt(context).path + it).delete() }
             }
         }

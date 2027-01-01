@@ -25,6 +25,8 @@ class MeaningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!MeaningMemory.isOn(app)) return Result.success()
         val files = MeaningMemory.files(app)
         try { if (!files.ready) files.fetch() } catch (_: IOException) { return Result.retry() }
+        // Switched off while it was still coming: it does not stay.
+        if (!MeaningMemory.isOn(app)) { files.remove(); return Result.success() }
         MeaningMemory.install(app)
         val memory = MeaningMemory.current ?: return Result.retry()
         sweep(app)

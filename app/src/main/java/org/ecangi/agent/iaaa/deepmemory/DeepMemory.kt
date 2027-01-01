@@ -228,7 +228,7 @@ object DeepMemory {
                 if (memoryPermit.holds()) rememberWords(app, question)
                 val cloud = memoryPermit.holds() && cloudExtraction(app) && question.any(Char::isLetterOrDigit)
                 // All of a long message, and a short one too: "no, Tuesday" can be the correction that matters.
-                if (cloud) FactExtractor.parts(question).forEach { part -> runCatching { extract(app, part, reply, previous) } }
+                if (cloud) FactExtractor.linked(question).forEach { part -> runCatching { extract(app, part, reply, previous) } }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 if (memoryPermit.holds()) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
                     ConversationIdentity.match(ChatProject.reminded(ChatHistoryManager.loadSessions(app), project), previous, RECENT)

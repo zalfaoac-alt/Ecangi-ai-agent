@@ -74,4 +74,16 @@ class FactExtractorTest {
         assertEquals(emptyList<String>(), FactExtractor.parts("  "))
         assertEquals(15_000, FactExtractor.parts("x".repeat(15_000)).sumOf { it.length })
     }
+
+    /** Dot D7-09: what stands in two parts of a long message is still one thing. */
+    @Test fun eachPartKnowsWhereTheOneBeforeItEnded() {
+        val long = "We spoke about many things. ".repeat(210) + "My sister Rana moves to Paris in May. " + "She wants me to visit her there. ".repeat(20)
+        val parts = FactExtractor.parts(long)
+        val linked = FactExtractor.linked(long)
+        assertEquals(parts.size, linked.size)
+        assertEquals(parts.first(), linked.first())
+        assertTrue("My sister Rana" in parts.first() && "My sister Rana" !in parts.last())
+        assertTrue("My sister Rana" in linked.last() && linked.last().endsWith(parts.last()))
+        assertEquals(listOf("no, Tuesday"), FactExtractor.linked("no, Tuesday"))
+    }
 }

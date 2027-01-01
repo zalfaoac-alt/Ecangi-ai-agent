@@ -75,4 +75,26 @@ class MeaningMemoryTest {
         m.index.want(ResearchLibrary.texts(listOf(row))); m.learn()
         assertEquals(listOf(0), HybridRetriever.meant("راتبي", ResearchLibrary.texts(listOf(row))))
     }
+
+    /** Dot D6-12: what stands at the end of a long text is found too. */
+    @Test fun aLongTextIsLearntToItsEnd() {
+        val long = "كلبنا يحب المشي في الحديقة كل صباح. ".repeat(80) + "راتبي 1400 دولار."
+        val m = memory(); HybridRetriever.near = m
+        m.index.want(listOf(long)); m.learn()
+        assertEquals(1f, m.scores("كم دخلي؟", listOf(long))!!.single()!!, 0.01f)
+        val again = MeaningIndex(File(folder.root, "l.json"))
+        assertEquals("also after a restart", 1f, again.near(floatArrayOf(1f, 0f), listOf(long)).single()!!, 0.01f)
+    }
+
+    /** Dot D6-13: switched off in the middle of its learning it writes nothing more and helps with nothing. */
+    @Test fun switchedOffItLeavesNothingBehind() {
+        val m = memory(); m.index.want(List(60) { "t$it" })
+        var left = 55
+        m.learn { if (left-- == 0) m.end(); true }
+        val file = File(folder.root, "l.json"); file.delete(); File(file.path + ".prev").delete()
+        m.index.learnt("late", floatArrayOf(1f, 0f)); m.index.save()
+        assertFalse(file.exists())
+        assertNull(m.scores("راتبي", docs))
+        assertEquals(0, m.index.waiting()); assertEquals(1, closed)
+    }
 }

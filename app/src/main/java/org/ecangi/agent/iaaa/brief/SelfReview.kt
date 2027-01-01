@@ -39,10 +39,13 @@ internal class SelfReview(private val read: (days: Int) -> Records) : NativeTool
             .put("went_wrong", JSONArray(wrong.map { (what, all) -> JSONObject().put("what", what).put("times", all.size).put("example", all.last().example) }))
             .put("forecasts_decided", JSONArray(due.map { JSONObject().put("question", it.question).put("said_percent", ForecastScore.percent(it.chance))
                 .put("happened", it.end == Forecast.End.YES) }))
+            .put("accuracy_over", "every forecast ever decided, not only these days")
             .put("accuracy", if (score.known) JSONObject().put("error", Math.round(score.miss * ROUND) / ROUND).put("error_of_fifty_fifty", ForecastScore.COIN)
                 else JSONObject().put("note", "not known yet: ${score.decided} of ${ForecastScore.ENOUGH} decided"))
             .put("model_requests", r.usage?.calls ?: JSONObject.NULL).put("words_read_and_written_tokens", r.usage?.let { it.input + it.output } ?: JSONObject.NULL)
+            .apply { if (r.usage?.partial == true) put("use_note", "some requests gave no count: the real use is higher") }
             .put("spent_this_month", JSONObject().also { o -> r.spentMicros.forEach { (who, micros) -> o.put(who, SpendMeter.usd(micros)) } })
+            .put("spent_note", "since the first of the month; a service that is not named has no counted cost")
             .put("researches_kept", r.researches).toString()
     }
 

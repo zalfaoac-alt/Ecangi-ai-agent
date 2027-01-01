@@ -214,7 +214,9 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 else projectBar(project())
                 editingBar(editing != null) { editing = null; input = ""; letGo(attached); attached = emptyList() }
                 talkPanel(currentSessionId, TalkTurn(busy, { messages.lastOrNull()?.takeIf { it.role == "assistant" }?.let { VisualBlock.inWords(it.content) } }, failedSend != null, error, pending != null),
-                    TalkChat({ words -> sendMessage(spoken = words); busy }) { stopController.stopAll() })
+                    TalkChat({ words -> sendMessage(spoken = words); busy }, { stopController.stopAll() }, currentSessionId.let { its -> { words ->
+                        if (its == currentSessionId) input = "$input $words".trim()
+                        else if (TemporaryChat.saved(its, temporaryId)) drafts.keep(its, (drafts.of(its) + " " + words).trim()) } }))
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },

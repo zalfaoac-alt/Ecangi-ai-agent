@@ -31,4 +31,11 @@ class DecisionToolTest {
         assertTrue(run(offer) { "no" }.toString().contains("UNAVAILABLE"))
         assertTrue(run("""{"decision":"d","options":["a","a"],"facts":""}""") { "no" }.toString().contains("INVALID_ARGUMENT"))
     }
+
+    /** Dot D6-06. */
+    @Test fun aCaseThatDidNotComeBackIsCounted() {
+        val out = run(offer) { if ("You argue for" in it) """{"argument":"pro"}""" else "no" }
+        assertTrue(out.getString("missing").startsWith("2 of 4"))
+        assertFalse(run(offer) { """{"argument":"x"}""" }.has("missing"))
+    }
 }

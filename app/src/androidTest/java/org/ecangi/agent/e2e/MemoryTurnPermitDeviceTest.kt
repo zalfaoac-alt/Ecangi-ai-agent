@@ -52,6 +52,7 @@ class MemoryTurnPermitDeviceTest {
         val priorOff = MemorySwitch.off(app)
         val priorLocal = StrictLocal.on()
         val tag = "Fixture" + UUID.randomUUID().toString().replace("-", "").take(16)
+            .map { if (it.isDigit()) 'g' + (it - '0') else it }.joinToString("")   // a run of digits would rightly be taken for a card number and not remembered
         val project = "memory-permit-$tag"
         val prompt = "I love $tag"
         val expected = LocalExtractor.extract(prompt, rememberOrders = false).single().text

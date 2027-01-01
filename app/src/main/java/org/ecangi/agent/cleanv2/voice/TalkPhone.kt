@@ -22,10 +22,10 @@ internal object TalkSwitch {
 }
 
 /** What the conversation asks of the chat it is in. */
-internal class TalkChat(val send: (String) -> Boolean, val stopAnswer: () -> Unit)
+internal class TalkChat(val send: (String) -> Boolean, val stopAnswer: () -> Unit, val keep: (String) -> Unit)
 
 /** [Talk] on the real phone: the same microphone and the same reading voice as the two buttons, never a second one. */
-internal class TalkPhone(private val context: Context, private val chat: () -> TalkChat) : TalkOut {
+internal class TalkPhone(private val context: Context, private val begun: TalkChat, private val chat: () -> TalkChat) : TalkOut {
     private val main = Handler(Looper.getMainLooper())
     private val ears = VoiceInput(context)
     private val shown = MutableStateFlow(TalkPhase.OFF)
@@ -49,6 +49,8 @@ internal class TalkPhone(private val context: Context, private val chat: () -> T
 
     override fun closeEars() { opening++; ears.cancel() }
     override fun send(text: String) = chat().send(text)
+    /** Always the chat he said them in, also when another one is already open. */
+    override fun keep(text: String) = begun.keep(text)
     override fun stopAnswer() = chat().stopAnswer()
 
     override fun say(text: String) {

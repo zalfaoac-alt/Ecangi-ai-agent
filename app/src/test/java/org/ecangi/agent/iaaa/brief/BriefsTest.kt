@@ -24,4 +24,12 @@ class BriefsTest {
         assertFalse(Briefs.speaks(entry.copy(lastStatus = "failed")))
         assertFalse(Briefs.speaks(entry.copy(lastStatus = "skipped_module_off")))
     }
+
+    /** Dot D6-08: the phone went off after the entry was written and before it was marked, or his list came from a copy. */
+    @Test fun anEntryThatIsAlreadyThereIsNotPutTwice() {
+        val mine = ScheduleStore.Entry("7", true, "06:30", Briefs.day(), enabled = false)
+        assertEquals("also one he moved or stopped", mine, Briefs.there(listOf(ScheduleStore.Entry("1", true, "08:00", "x"), mine), Briefs.day()))
+        assertNull(Briefs.there(listOf(mine), Briefs.week()))
+        assertNull("a reminder is not the brief", Briefs.there(listOf(mine.copy(daily = false)), Briefs.day()))
+    }
 }

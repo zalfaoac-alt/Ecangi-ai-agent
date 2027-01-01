@@ -131,4 +131,19 @@ class ThreadLedgerTest {
         assertEquals(3, after.lines.size)
         assertTrue(after.updated > card.updated)
     }
+
+    /** Dot D7-08: a line that came back from a copy still goes with its chat. */
+    @Test fun whatCameBackFromACopyStillBelongsToItsChat() {
+        val card = ledger.keep(Note(null, "سفر", listOf(Kind.GOAL to "رحلة إلى روما")), "", "c1", 1)!!
+        val before = ThreadLedger.decode(ThreadLedger.encode(ledger.all()))
+        ledger.keep(Note(card.id, "", listOf(Kind.OPEN to "الفندق")), "", "c2", 2)
+        val copy = ThreadLedger.decode(ThreadLedger.encode(ledger.all()))
+        val phone = ThreadLedger(File(tmp.root, "phone.json"))
+        phone.mergeFrom(before)
+        assertEquals(1, phone.mergeFrom(copy))
+        phone.follow("c2", "سكن")
+        assertEquals(listOf("الفندق"), phone.visible("سكن").single().lines.map { it.text })
+        phone.forget("c1")
+        assertTrue(phone.visible("").isEmpty())
+    }
 }

@@ -52,4 +52,11 @@ class PieceTokenizerTest {
     @Test fun aBrokenFileIsRefused() {
         assertThrows(IllegalArgumentException::class.java) { PieceTokenizer(byteArrayOf(0x0A, 2, 0x10, 1)) }
     }
+
+    /** Dot M6-21, 23. */
+    @Test fun theModelsWholeRoomIsUsedAndOfTwoEqualPiecesTheFirstIsJoined() {
+        assertEquals(512, cut.encode("بيت ".repeat(900)).size)
+        val equal = PieceTokenizer(file(listOf("a" to -3f, "aa" to -1f)))
+        assertArrayEquals(longArrayOf(2, FIRST + 1, FIRST, 1), equal.encode("aaa"))
+    }
 }

@@ -26,6 +26,7 @@ import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.foresight.Forecast
+import org.ecangi.agent.iaaa.foresight.ForecastMind
 import org.ecangi.agent.iaaa.foresight.ForecastScore
 import org.ecangi.agent.iaaa.foresight.ForecastStore
 import org.ecangi.agent.iaaa.foresight.ForecastWorker
@@ -34,6 +35,7 @@ import org.ecangi.agent.iaaa.foresight.ForecastWorker
 internal object ForecastWords {
     fun lines(f: Forecast): List<String> = listOfNotNull(
         tr("الاحتمال: %s%، قيل في %s", ForecastScore.percent(f.chance), Stamp.full(f.said)),
+        if (f.estimates.size in 1 until ForecastMind.VIEWS) tr("بُني على %s من %s آراء فقط؛ الباقي لم يصل.", f.estimates.size, ForecastMind.VIEWS) else null,
         f.earlier.lastOrNull()?.let { tr("كان قبلها: %s%", ForecastScore.percent(it.chance)) },
         tr("يُحسم في: %s", Stamp.full(f.due)),
         f.reasonsFor.firstOrNull()?.let { tr("معه: %s", it) }, f.reasonsAgainst.firstOrNull()?.let { tr("ضده: %s", it) },

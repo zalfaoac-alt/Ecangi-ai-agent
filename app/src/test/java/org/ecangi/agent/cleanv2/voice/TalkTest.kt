@@ -18,6 +18,7 @@ class TalkTest {
         override fun listen(whileReading: Boolean) { did += if (whileReading) "ears over voice" else "ears" }
         override fun closeEars() { did += "closed" }
         override fun send(text: String): Boolean { did += "send $text"; return accepts }
+        override fun keep(text: String) { did += "keep $text" }
         override fun stopAnswer() { did += "stop answer" }
         override fun say(text: String) { did += "say $text" }
         override fun hush() { did += "hush" }
@@ -144,6 +145,16 @@ class TalkTest {
         thinking("سؤال")
         assertEquals(TalkPhase.PAUSED, talk.phase)
         assertEquals("سؤال", shown)
+        assertEquals("and goes into the message bar, where he can change it", 1, said("keep سؤال"))
+    }
+
+    /** Dot D7-04. */
+    @Test fun wordsNotYetSentWhenItEndsAreNotLost() {
+        listening(); talk.sentence("أريد أن"); talk.hears("أسافر")
+        talk.end()
+        assertEquals(1, said("keep أريد أن أسافر"))
+        talk.start(); pass(Talk.ROOM_MS); talk.end()
+        assertEquals(1, did.count { it.startsWith("keep") })
     }
 
     @Test fun anApprovalCardHasTheVoiceUntilItIsAnswered() {

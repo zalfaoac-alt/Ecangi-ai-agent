@@ -35,7 +35,8 @@ internal class DecisionTool(private val mind: () -> LLMProvider) : NativeTool {
         }
         if (argued.all { (_, sides) -> sides.all { it == null } })
             return ScreenPolicy.error("UNAVAILABLE", "The model service did not answer. Advise on your own and say that no second view was taken.")
-        return JSONObject().put("options", JSONArray(argued.map { (option, sides) -> JSONObject().put("option", option)
+        val missing = argued.sumOf { (_, sides) -> sides.count { it == null } }
+        return JSONObject().apply { if (missing > 0) put("missing", "$missing of ${argued.size * 2} cases did not come back. Say which, and weigh those options with care.") }.put("options", JSONArray(argued.map { (option, sides) -> JSONObject().put("option", option)
             .put("strongest_case_for", sides[0] ?: "no answer").put("strongest_case_against", sides[1] ?: "no answer") })).toString()
     }
 

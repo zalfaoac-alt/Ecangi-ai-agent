@@ -156,7 +156,8 @@ class ThreadLedger(private val file: File) {
             val seen = c.lines.mapTo(HashSet()) { it.id }.apply { addAll(c.dropped) }
             val more = if (c.gone) emptyList() else other.filter { it.id == c.id }.flatMap { it.lines }.filter { seen.add(it.id) }
             added += more.size
-            if (more.isEmpty()) c else c.copy(lines = c.lines + more)
+            if (more.isEmpty()) c else c.copy(lines = c.lines + more, chats = other.filter { it.id == c.id }.fold(c.chats) { all, it ->
+                it.chats.filterKeys { chat -> chat !in all && more.any { line -> line.chat == chat } } + all })
         } + other.filter { it.id !in byId }.onEach { added += it.lines.size }
         if (added > 0) write(merged)
         added
