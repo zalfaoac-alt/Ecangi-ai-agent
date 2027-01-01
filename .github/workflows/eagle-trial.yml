@@ -1,26 +1,14 @@
 name: Eagle Trial APK
 on:
   push:
-    branches: ["phase8/work"]
-    paths:
-      - ".github/workflows/eagle-trial.yml"
-      - ".github/scripts/eagle-trial-emulator.sh"
-      - "app/build.gradle.kts"
-      - "app/src/main/AndroidManifest.xml"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ApprovedAvatarPortrait.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/EagleVisualTheme.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/EagleVisualHomeAcceptanceTest.kt"
-      - "app/src/main/res/**/eagle_visual_strings.xml"
-  workflow_dispatch:
+    branches: ["trial/**"]
 permissions:
   contents: read
 jobs:
-  trial-android:
-    if: github.ref == 'refs/heads/phase8/work'
-    name: Separate trial install and Android 15 acceptance
+  build:
+    name: Build the trial file
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,21 +23,61 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Install the standard Android SDK tools
-        run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+      - name: CI only - prefer Google's Maven Central mirror (owner-approved; build files unchanged)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
       - name: Record build lineage
         run: |
           mkdir -p app/src/main/assets
           { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
+      - name: Build
+        run: |
+          set -euo pipefail
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          mkdir -p apks
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk apks/Eagle-standard.apk
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest -PeagleTrial=true
+          cp app/build/outputs/apk/debug/app-debug.apk apks/Eagle-New.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/Eagle-New-androidTest.apk
+          sha256sum apks/*.apk | tee apks/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eagle-new-apks
+          path: apks/
+          if-no-files-found: error
+          retention-days: 14
+  check:
+    needs: build
+    name: Installed beside the other Eagle, API ${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: eagle-new-apks
+          path: apks
       - name: Grant KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run the complete trial instrumentation suite and verify coexistence
+      - name: Emulator
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -57,18 +85,3 @@ jobs:
           emulator-boot-timeout: 900
           disk-size: 4096M
           script: bash .github/scripts/eagle-trial-emulator.sh
-      - name: Upload exact tested trial APK and evidence
-        uses: actions/upload-artifact@v4
-        with:
-          name: Eagle-Trial-Android15
-          path: trial-output/
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload trial JUnit XML
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: eagle-trial-junit-xml
-          path: app/build/outputs/androidTest-results/connected/
-          if-no-files-found: warn
-          retention-days: 14
