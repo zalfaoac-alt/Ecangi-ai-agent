@@ -80,7 +80,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         writesFail(true)
         compose.setContent { DeepMemoryScreen(onDismiss = {}) }
         compose.waitForIdle()
-        compose.onAllNodesWithText(tr("تعديل")).onFirst().performClick()
+        compose.onAllNodesWithText(tr("تعديل")).onFirst().performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         saveButton().performClick()
         compose.waitForIdle()
@@ -109,7 +109,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         // Keep the same draft across failure and a successful explicit retry.
         compose.setContent { DeepMemoryScreen(onDismiss = {}) }
         compose.waitForIdle()
-        compose.onAllNodesWithText(tr("تعديل")).onFirst().performClick()
+        compose.onAllNodesWithText(tr("تعديل")).onFirst().performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         writesFail(true)
         saveButton().performClick()
