@@ -109,9 +109,9 @@ internal class OrchestraModule(ports: ScoutPorts, private val experience: ToolEx
         private const val REF_CHARS = 5
         private const val FIND_TEXT = "Find the right tools when none of your own tools clearly does the job, or a " +
             "task needs several tools. Searches Eagle's own tools, his connected apps, known tool servers and, if " +
-            "needed, the public registry. Give ALL steps of the task in one call, in order: need = a short English " +
-            "description that starts with the verb, topic = one English word for the app or subject, after = " +
-            "numbers of earlier steps whose result it needs. Never put his private details in it. on_phone_only " +
+            "needed, the public registry. Give the steps of the task in order, five to a call, and call again for the " +
+            "rest: need = a short English description that starts with the verb, topic = one English word for the app or " +
+            "subject, after = numbers of earlier steps whose result it needs. Never put his private details in it. on_phone_only " +
             "sends nothing out. Then call the proposed tools. If one fails, use the next_option in its result, if any."
 
         @Volatile private var active: ToolExperience? = null

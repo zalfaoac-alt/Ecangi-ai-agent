@@ -132,8 +132,8 @@ object TurnBrief {
         appendLine("TURN BRIEF (worked out on the phone from the owner's own words; follow it):")
         // Owner's rule (Dec 12 2026): no word lists decide how Eagle understands him. The model reads his whole message
         // and judges the language, register, shape and references itself; the brief only states the rule.
-        appendLine("- Answer in the language and register of his LATEST message, judged by you from his own words: Modern " +
-            "Standard Arabic → Modern Standard Arabic, Lebanese → Lebanese, Arabizi → Arabizi, English → English, French → French, " +
+        appendLine("- Answer in the language, dialect and script of his LATEST message, whatever they are, judged by you from " +
+            "his own words (Lebanese gets Lebanese, Arabic in Latin letters gets the same, and so for every other), " +
             "unless he asks for another language. An older habit in memory does not override the register he uses now.")
         appendLine("- If he asked for a shape (table, list, steps, a length), follow it exactly; if his message points back to " +
             "earlier turns, resolve them from the conversation.")
