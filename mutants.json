@@ -1,0 +1,242 @@
+[
+ {
+  "id": "M4-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "raw.replace(\"\\r\\n\", \"\\n\").trim().split",
+  "new": "raw.replace(\"\\r\\n\", \"\\n\\n\").trim().split",
+  "risk": "extra blank lines in ordinary Markdown",
+  "expected_test": "ADD CRLF markdown equivalence"
+ },
+ {
+  "id": "M4-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "return raw.trim() to Notes()",
+  "new": "return raw.trim().replace(\"\\n\", \" \") to Notes()",
+  "risk": "ordinary paragraph layout lost",
+  "expected_test": "FreeAnswerTest.whatHeSaysInBracketsOrUnderAHeadingStaysHis"
+ },
+ {
+  "id": "M4-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "lines.take(at).joinToString(\"\\n\").trim()",
+  "new": "lines.take(at).joinToString(\" \").trim()",
+  "risk": "paragraph breaks lost before app notes",
+  "expected_test": "ADD multi paragraph notes preserve layout"
+ },
+ {
+  "id": "M4-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "names(\"apps\").orEmpty(), field(\"current\")",
+  "new": "names(\"apps\").orEmpty().distinct(), field(\"current\")",
+  "risk": "repeated app label presentation differs",
+  "expected_test": "ADD repeated app labels documented semantics"
+ },
+ {
+  "id": "M4-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "(.+)$\")",
+  "new": "(.{2,})$\")",
+  "risk": "one-character note no longer parsed",
+  "expected_test": "ADD one character note"
+ },
+ {
+  "id": "M4-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "private const val MOST = 99",
+  "new": "private const val MOST = 98",
+  "risk": "one fewer numbered references",
+  "expected_test": "ADD exact 98/99 reference boundary"
+ },
+ {
+  "id": "M4-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "own.forEach { id -> put(id, \"[${all.indexOf(id) + 1}]\") }",
+  "new": "own.asReversed().forEach { id -> put(id, \"[${all.indexOf(id) + 1}]\") }",
+  "risk": "ordering of page labels changes",
+  "expected_test": "ADD multi-page receipt insertion order"
+ },
+ {
+  "id": "M4-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val SHORTEST = 20",
+  "new": "private const val SHORTEST = 21",
+  "risk": "short legitimate passages missed",
+  "expected_test": "ADD 20 character candidate boundary"
+ },
+ {
+  "id": "M4-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val LONGEST = 1_200",
+  "new": "private const val LONGEST = 1_199",
+  "risk": "long legitimate passage missed",
+  "expected_test": "ADD 1200 character passage"
+ },
+ {
+  "id": "M4-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val REACH = 100_000",
+  "new": "private const val REACH = 99_999",
+  "risk": "late table cell may be missed",
+  "expected_test": "ADD table cell beyond cutoff"
+ },
+ {
+  "id": "M4-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "whole.maxBy(::shared)",
+  "new": "whole.minBy(::shared)",
+  "risk": "ranking declines for normal evidence candidates",
+  "expected_test": "PagePassagesTest.figuresLeadAndWordsDecideBetweenEquals"
+ },
+ {
+  "id": "M4-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "all.maxByOrNull(::shared)",
+  "new": "all.minByOrNull(::shared)",
+  "risk": "lexical ranking declines",
+  "expected_test": "ADD nonnumeric candidate ranking"
+ },
+ {
+  "id": "M4-13",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "shared(best) * 2 > words.size",
+  "new": "shared(best) * 2 > words.size + 2",
+  "risk": "short paraphrase candidate delayed",
+  "expected_test": "ADD precise lexical tie threshold"
+ },
+ {
+  "id": "M4-14",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "return out.ifEmpty { own }",
+  "new": "return out.asReversed().ifEmpty { own }",
+  "risk": "candidate quote order reversed",
+  "expected_test": "PagePassagesTest.aSentenceWithTwoFiguresMayNeedTwoPassages"
+ },
+ {
+  "id": "M4-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "i + 16",
+  "new": "i + 15",
+  "risk": "one fewer table fragment",
+  "expected_test": "ADD 16 cell candidate boundary"
+ },
+ {
+  "id": "M4-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "parts[j].end - first.start > 700",
+  "new": "parts[j].end - first.start > 699",
+  "risk": "table candidate length changes",
+  "expected_test": "ADD 700 character range"
+ },
+ {
+  "id": "M4-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "maxOf(0, i - 3)..i",
+  "new": "maxOf(0, i - 2)..i",
+  "risk": "one prior label lost from table candidate",
+  "expected_test": "ADD three preceding labels"
+ },
+ {
+  "id": "M4-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "sentences[i]] = passage",
+  "new": "sentences[i]] = passage.trimEnd('.')",
+  "risk": "candidate punctuation changes; later literal check remains",
+  "expected_test": "EvidenceReaderTest.aSentenceInOtherWordsIsLookedForOnceInItsPage"
+ },
+ {
+  "id": "M4-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "joinToString(\"\\n\")))",
+  "new": "joinToString(\"\\n\\n\")))",
+  "risk": "prompt presentation spacing",
+  "expected_test": "ADD multi sentence prompt formatting"
+ },
+ {
+  "id": "M4-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "?.takeIf { it.isNotEmpty() }?.let { i to it }",
+  "new": "?.takeIf { it.length > 1 }?.let { i to it }",
+  "risk": "one-character candidate rejected",
+  "expected_test": "ADD single character literal passage"
+ },
+ {
+  "id": "M4-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val LONG_ANSWER = 1200",
+  "new": "private const val LONG_ANSWER = 1199",
+  "risk": "shorter response reviewed sooner",
+  "expected_test": "ADD exact 1200 character boundary"
+ },
+ {
+  "id": "M4-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val RESULT_SHOWN = 1500",
+  "new": "private const val RESULT_SHOWN = 1499",
+  "risk": "one fewer character in benign tool review excerpt",
+  "expected_test": "ADD synthetic excerpt boundary"
+ },
+ {
+  "id": "M4-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val WORDS_SHOWN = 6",
+  "new": "private const val WORDS_SHOWN = 5",
+  "risk": "one fewer synthetic context message",
+  "expected_test": "ADD synthetic conversation context boundary"
+ },
+ {
+  "id": "M4-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "f.missing.forEach { appendLine(\"- Still missing: $it\") }",
+  "new": "f.missing.asReversed().forEach { appendLine(\"- Still missing: $it\") }",
+  "risk": "missing sections reported in reverse order",
+  "expected_test": "ADD ordered missing sections"
+ },
+ {
+  "id": "M4-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "set.joinToString(\" / \")",
+  "new": "set.joinToString(\" | \")",
+  "risk": "contradiction display punctuation",
+  "expected_test": "CompletionJudgeTest.whatIsMissingUntrueOrImpossibleGoesBack"
+ },
+ {
+  "id": "M4-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "const val PROOFS = 2",
+  "new": "const val PROOFS = 3",
+  "risk": "skill proof threshold stricter",
+  "expected_test": "SkillStoreTest.itIsOnTrialUntilItWorksAgain"
+ },
+ {
+  "id": "M4-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "used = now)\n            ?: new.copy",
+  "new": "used = new.used)\n            ?: new.copy",
+  "risk": "updated workflow usage timestamp lost",
+  "expected_test": "ADD revised skill recency"
+ },
+ {
+  "id": "M4-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "made = now, used = now, worked = 1",
+  "new": "made = now, used = now + 1, worked = 1",
+  "risk": "new workflow timestamps disagree",
+  "expected_test": "ADD created/used timestamp equality"
+ },
+ {
+  "id": "M4-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/scam/LinkTool.kt",
+  "old": "ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0)",
+  "new": "ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0) + 1",
+  "risk": "site age off by one day",
+  "expected_test": "LinkToolTest.aSiteTwelveDaysOldSaysSoAndOnlyItsNameLeaves"
+ },
+ {
+  "id": "M4-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/scam/LinkTool.kt",
+  "old": "since?.toString() ?: \"not known\"",
+  "new": "since?.toString() ?: \"unknown\"",
+  "risk": "unknown registration label changes",
+  "expected_test": "LinkToolTest.whatIsNotKnownIsSaidAndAMessageWithoutALinkIsStillJudged"
+ }
+]
