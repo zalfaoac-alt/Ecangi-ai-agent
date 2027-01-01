@@ -56,7 +56,6 @@ internal fun stopFeedback(wasStopped: Boolean): String? =
     if (wasStopped) tr("تم إيقاف المهمة") else null
 internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let { org.ecangi.agent.iaaa.diag.Stamp.full(it) }
 
-/** UI ownership stays here so CleanChatScreen remains under 300 lines. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BackgroundTaskInputs(
@@ -269,8 +268,7 @@ fun BackgroundTasksPanel(
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } },
-        dismissButton = { TextButton(onClick = onRefresh) { Text(tr("تحديث")) } }
-    )
+        dismissButton = { TextButton(onClick = onRefresh) { Text(tr("تحديث")) } })
     deleteTarget?.let { id ->
         AlertDialog(onDismissRequest = { deleteTarget = null },
             title = { Text(tr("تأكيد حذف المهمة")) },

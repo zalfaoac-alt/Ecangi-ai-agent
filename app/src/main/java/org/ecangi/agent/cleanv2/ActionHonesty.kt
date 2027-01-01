@@ -45,7 +45,7 @@ object ActionHonesty {
         DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"),
             Regex("photos_trash|cancel_schedule")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
-            Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
+            Regex("remind_at|schedule_daily|watch_start|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
 
     fun claimedKinds(answer: String): Set<Kind> = Kind.values().filter { k -> k.words.findAll(answer).any { !negated(answer, it.range.first) } }.toSet()

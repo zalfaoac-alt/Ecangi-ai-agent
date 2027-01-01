@@ -29,6 +29,9 @@ import org.ecangi.agent.iaaa.progress.WorkOrders
 
 private const val LOOK_MS = 2000L
 
+/** Pure: "stopped" is said only when it was really written down. */
+internal fun stopAnswer(stopped: Boolean): String = if (stopped) tr("أوقفتُ العمل.") else tr("تعذّر الإيقاف. أعد المحاولة.")
+
 /** Under the message that says where the work has got to: go on, another direction, what you have, stop. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,8 +58,7 @@ internal fun WorkButtons(taskId: String) {
             TextButton(onClick = { asked = true }) { Text(tr("غيّر الاتجاه")) }
             TextButton(onClick = { order(WorkLog.Wish.FINISH) }) { Text(tr("أعطني ما لديك")) }
             TextButton(onClick = { scope.launch {
-                answer = if (offMain { attempted { BackgroundTaskController(app).stop(taskId) } }) tr("أوقفتُ العمل.")
-                    else tr("تعذّر الإيقاف. أعد المحاولة.")
+                answer = stopAnswer(offMain { attempted { BackgroundTaskController(app).stop(taskId) } })
             } }) { Text(tr("أوقف")) }
         }
     }
@@ -70,6 +72,7 @@ private fun DirectionDialog(onClose: () -> Unit, onWords: (String) -> Unit) {
         title = { Text(tr("غيّر الاتجاه")) },
         text = { OutlinedTextField(words, { words = it }, label = { Text(tr("ماذا تريد بدلاً من ذلك؟")) },
             modifier = Modifier.testTag("eagle-work-direction")) },
-        confirmButton = { TextButton(onClick = { onWords(words) }, enabled = words.isNotBlank()) { Text(tr("أرسل")) } },
+        confirmButton = { TextButton(onClick = { onWords(words) }, enabled = words.isNotBlank(),
+            modifier = Modifier.why(WhyNot.first(words.isBlank() to tr("اكتب ما تريد أولاً")))) { Text(tr("أرسل")) } },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("إلغاء")) } })
 }

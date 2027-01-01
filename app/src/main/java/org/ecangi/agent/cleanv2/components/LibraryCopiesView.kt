@@ -88,26 +88,26 @@ internal fun libraryCopies(library: ResearchLibrary, rows: List<LibraryRow>, cha
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
         if (tree != null) typed().let { word -> work { LibraryCopyWords.restored(LibraryCopies.restore(context, tree, word)) } }
     }
-    val busy = Modifier.why(WhyNot.working(working))
-    val noWord = Modifier.why(WhyNot.first(working to WhyNot.WORKING, secret.isBlank() to tr("اكتب كلمة السر أولاً")))
+    val busy = WhyNot.working(working)
+    val noWord = WhyNot.first(working to WhyNot.WORKING, secret.isBlank() to tr("اكتب كلمة السر أولاً"))
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         state?.let { Text(LibraryCopyWords.state(it)); Text(LibraryCopyWords.proven(it.provenAt), style = MaterialTheme.typography.bodySmall) }
         said?.let { Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.primary) }
-        TextButton(enabled = !working, modifier = busy.testTag("library-copy-now"),
+        TextButton(enabled = !working, modifier = Modifier.why(busy).testTag("library-copy-now"),
             onClick = { work { if (LibraryCopies.run(context)) tr("تم الحفظ") else null } }) { Text(tr("انسخ الآن")) }
         OutlinedTextField(secret, { secret = it }, Modifier.fillMaxWidth(), label = { Text(tr("كلمة سر النسخة أو رمز الاستعادة")) },
             visualTransformation = PasswordVisualTransformation(), singleLine = true)
-        TextButton(enabled = !working && secret.isNotBlank(), modifier = noWord.testTag("library-try"), onClick = {
+        TextButton(enabled = !working && secret.isNotBlank(), modifier = Modifier.why(noWord).testTag("library-try"), onClick = {
             typed().let { word -> work { LibraryCopies.trial(context, word).let { (ok, all) -> LibraryCopyWords.trial(ok, all) } } }
         }) { Text(tr("جرّب الاستعادة دون تغيير شيء")) }
-        TextButton(enabled = !working && secret.isNotBlank(), modifier = noWord, onClick = { pick.launch(null) }) { Text(tr("استعد المكتبة من مجلد")) }
-        TextButton(enabled = !working && secret.isNotBlank(), modifier = noWord, onClick = {
+        TextButton(enabled = !working && secret.isNotBlank(), modifier = Modifier.why(noWord), onClick = { pick.launch(null) }) { Text(tr("استعد المكتبة من مجلد")) }
+        TextButton(enabled = !working && secret.isNotBlank(), modifier = Modifier.why(noWord), onClick = {
             typed().let { word -> work { LibraryCopyWords.restored(LibraryCopies.restore(context, null, word)) } }
         }) { Text(tr("استعد المكتبة من النسخة داخل Eagle")) }
         Text(tr("المساحة"), Modifier.asHeading(), style = MaterialTheme.typography.titleSmall)
         Text(tr("تأخذ المكتبة %s من الهاتف. لا حدّ أعلى لها، ولا يُحذف منها شيء دون موافقتك.", LibraryRoom.size(bytes)))
         LibraryRoom.offers(rows, System.currentTimeMillis()).forEach { offer ->
-            TextButton(enabled = !working, modifier = busy, onClick = { agreeing = offer }) { Text(LibraryCopyWords.offer(offer)) }
+            TextButton(enabled = !working, modifier = Modifier.why(busy), onClick = { agreeing = offer }) { Text(LibraryCopyWords.offer(offer)) }
         }
     }
     agreeing?.let { offer ->

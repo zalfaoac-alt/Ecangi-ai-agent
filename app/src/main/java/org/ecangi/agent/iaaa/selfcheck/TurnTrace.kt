@@ -137,7 +137,7 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             "open_document", "edit_document", "remember", "recall", "forget", "research_library",
             "connect_dots", "think_deeply", "gmail_list", "gmail_open", "composio_search", "composio_connect", "composio_execute",
             "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily",
-            "cancel_schedule", "undo_last_action", "list_schedules", "read_calendar", "find_contact", "read_notifications", "compose_message", "dial",
+            "cancel_schedule", "watch_start", "watch_stop", "watch_list", "undo_last_action", "list_schedules", "read_calendar", "find_contact", "read_notifications", "compose_message", "dial",
             "screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app",
             "creative_insight", "insight_feedback", "project_list", "project_brief", "project_update", "task_start", "goal_plan", "task_status", "youtube_video",
             "photos_find", "photos_albums", "photos_duplicates", "photos_move", "photos_copy", "photos_edit", "photos_trash",

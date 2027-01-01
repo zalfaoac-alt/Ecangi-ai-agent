@@ -68,6 +68,12 @@ object StepVerifier {
                 json?.opt("status") == "error" -> Verdict(false, "memory not saved: " + json.optString("reason").take(80))
                 else -> Verdict(Status.EXECUTED, "ran without an error; no stored entry id")
             }
+            "watch_start", "watch_stop" -> when {
+                json?.opt("ok") == false -> Verdict(false, "nothing was changed in the list of watches")
+                json?.opt("ok") != true || json.opt("operation") != tool || json.opt("on") != (tool == "watch_start") ->
+                    Verdict(Status.UNCONFIRMED, "the watch was not confirmed on the phone")
+                else -> ok("read back from the phone's list; no look has been made yet")
+            }
             "photos_move" -> photoMove(json, arguments)
             "photos_copy", "photos_trash", "photos_restore" -> photoBatch(tool, json, arguments)
             "photos_edit" -> photoEdit(json, arguments)

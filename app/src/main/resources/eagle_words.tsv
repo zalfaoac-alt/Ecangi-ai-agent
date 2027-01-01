@@ -1681,3 +1681,24 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 تأخذ المكتبة %s من الهاتف. لا حدّ أعلى لها، ولا يُحذف منها شيء دون موافقتك.	The library takes %s of the phone. It has no upper limit, and nothing is deleted from it without your consent.	La bibliothèque occupe %s du téléphone. Elle n'a pas de limite et rien n'y est supprimé sans votre accord.
 هل توافق؟	Do you agree?	Êtes-vous d'accord ?
 أوافق	I agree	J'accepte
+يرتّب ما يراقبه لك…	Arranging what it watches for you…	Organise ce qu'il surveille pour vous…
+تغيّر ما أراقبه لك	Changes in what I watch for you	Changements de ce que je surveille pour vous
+بدأتُ المراقبة. الحال الآن: %s	I have started watching. Now: %s	La surveillance a commencé. Maintenant : %s
+حاولتُ %s مرات ولم أستطع رؤية الحال الآن. سأواصل المحاولة.	I tried %s times and could not see how it stands now. I will keep trying.	J'ai essayé %s fois sans pouvoir voir l'état actuel. Je continue d'essayer.
+آخر ما رأيته: %s	Last seen: %s	Dernier état vu : %s
+انتهت مدة المراقبة.	The watching period has ended.	La période de surveillance est terminée.
+كل %s دقيقة	Every %s minutes	Toutes les %s minutes
+الحال: %s	Now: %s	État : %s
+لم أره بعد.	Not looked at yet.	Pas encore regardé.
+أخبرك عند أي تغيّر.	I tell you about any change.	Je vous préviens de tout changement.
+أخبرك عندما: %s	I tell you when: %s	Je vous préviens quand : %s
+آخر نظرة: %s	Last look: %s	Dernier regard : %s
+حتى: %s	Until: %s	Jusqu'au : %s
+لم أستطع رؤيته في آخر %s من النظرات.	I could not see it in the last %s looks.	Je n'ai pas pu le voir lors des %s derniers regards.
+متوقف	Stopped	Arrêté
+ما يراقبه Eagle لك	What Eagle watches for you	Ce qu'Eagle surveille pour vous
+لا شيء الآن. قل له مثلاً: راقب سعر الذهب وأخبرني إذا تغيّر.	Nothing now. Tell it for example: watch the price of gold and tell me if it changes.	Rien pour l'instant. Dites-lui par exemple : surveille le prix de l'or et préviens-moi s'il change.
+انظر الآن	Look now	Regarder maintenant
+تابع المراقبة	Go on watching	Reprendre la surveillance
+كل التغيّرات (%s)	All changes (%s)	Tous les changements (%s)
+اكتب ما تريد أولاً	Write what you want first	Écrivez d'abord ce que vous voulez

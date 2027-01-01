@@ -48,6 +48,7 @@ object ActionGate {
         "advanced_reason" to Category.OWNER_CONNECTOR, "controlled_improvement" to Category.DEVICE_REVERSIBLE,
         "discovery_trial" to Category.PRIVATE_READ,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
+        "watch_list" to Category.READ, "watch_start" to Category.DEVICE_REVERSIBLE, "watch_stop" to Category.DEVICE_REVERSIBLE,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
         "find_nearby" to Category.DEVICE_REVERSIBLE, "add_calendar_event" to Category.DEVICE_REVERSIBLE,

@@ -32,6 +32,8 @@ internal enum class NoticeKind(
     TASKS("eagle_long_tasks", NoticeLevel.INFO),
     /** Where running work has got to, every few minutes; an hour later it is old news. */
     WORK_NEWS("eagle_work_news", NoticeLevel.INFO, again = 0, life = HOUR),
+    /** Something he asked Eagle to watch changed. */
+    WATCH("eagle_watch", NoticeLevel.ALERT, again = 0),
     PROMISES_BRIEF("eagle_commitments_brief", NoticeLevel.INFO, again = HOUR, life = DAY),
     MORNING("eagle_morning", NoticeLevel.INFO, life = 16 * HOUR),
     OVERNIGHT("eagle_overnight", NoticeLevel.INFO, life = DAY),
@@ -51,6 +53,7 @@ internal enum class NoticeKind(
         BACKUP -> tr("تعطّل النسخ الاحتياطي")
         TASKS -> tr("نتائج المهام الطويلة")
         WORK_NEWS -> tr("أين وصل العمل الطويل")
+        WATCH -> tr("تغيّر ما أراقبه لك")
         PROMISES_BRIEF -> tr("ملخص الوعود")
         MORNING -> tr("ملاحظة الصباح")
         OVERNIGHT -> tr("نتائج عمل الليل")

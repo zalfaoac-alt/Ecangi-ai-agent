@@ -27,7 +27,7 @@ internal class WorkReporter(private val context: Context, private val taskId: St
     /** [raise] asks Android for the foreground. Refused, the work runs as ordinary background work and may be cut. */
     suspend fun <T> during(raise: suspend (ForegroundInfo) -> Unit, work: suspend () -> T): T = coroutineScope {
         log.reopen()
-        if (!log.note(WorkLog.Kind.STARTED, "start", title) && resumed()) log.note(WorkLog.Kind.CUT, "cut")
+        if (!log.note(WorkLog.Kind.STARTED, "start", title) && cutOff(log.state().events)) log.note(WorkLog.Kind.CUT, "cut")
         val front = front(raise)
         if (!front) BackgroundTaskNotifier(context).show(taskId, ProgressWords.line(log.state()))
         val clock = launch {
@@ -44,10 +44,6 @@ internal class WorkReporter(private val context: Context, private val taskId: St
         }
         try { work() } finally { clock.cancel() }
     }
-
-    /** The last thing known was a step under way, so the earlier run did not end by itself. */
-    private fun resumed(): Boolean = log.state().events.last().kind in
-        setOf(WorkLog.Kind.LOOKING, WorkLog.Kind.READING, WorkLog.Kind.WRITING)
 
     private fun tell() {
         val now = System.currentTimeMillis()
@@ -72,6 +68,11 @@ internal class WorkReporter(private val context: Context, private val taskId: St
 
     companion object {
         private const val LOOK = 5_000L
+
+        /** Pure: the last thing known was a step under way, so the earlier run did not end by itself. */
+        internal fun cutOff(events: List<WorkLog.Event>): Boolean = events.lastOrNull()?.kind in
+            setOf(WorkLog.Kind.LOOKING, WorkLog.Kind.READING, WorkLog.Kind.WRITING)
+
         fun answer(taskId: String, words: String) = Notice(NoticeKind.WORK_NEWS, newsKey(taskId), tr("أين وصل العمل"),
             words, NoticePlace.CHAT, taskId, occasion = System.currentTimeMillis().toString())
 

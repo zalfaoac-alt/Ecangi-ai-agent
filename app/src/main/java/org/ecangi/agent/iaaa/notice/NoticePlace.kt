@@ -9,7 +9,7 @@ import org.ecangi.agent.iaaa.predictive.PredictiveNotification
 
 /** Where a tap leads: the very thing the notice speaks of, not just Eagle (NTF-07). */
 internal enum class NoticePlace {
-    CHAT, REMINDER, TASK, BACKGROUND, PROMISES, PREDICTIVE, RADAR, MORNING, OVERNIGHT, BACKUP, LIBRARY
+    CHAT, REMINDER, TASK, BACKGROUND, PROMISES, PREDICTIVE, RADAR, MORNING, OVERNIGHT, BACKUP, LIBRARY, WATCH
 }
 
 /**

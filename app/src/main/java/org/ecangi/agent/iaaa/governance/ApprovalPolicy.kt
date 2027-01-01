@@ -20,7 +20,7 @@ object ApprovalPolicy {
 
     /** FREE actions that ask first only after outside content was read in the same request. */
     private val FREE_GUARDED = setOf(
-        "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule", "add_calendar_event",
+        "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule", "add_calendar_event", "watch_start", "watch_stop",
         "compose_message", "save_to_file", "remember", "learn_lesson", "project_update",
         "task_start", "goal_plan", "insight_feedback", "photos_move", "photos_copy", "photos_edit", "photos_restore",
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
@@ -74,7 +74,7 @@ object ApprovalPolicy {
      */
     private val OTHERS_WORDS_TOOLS = setOf("read_calendar", "photos_describe", "task_status")
     private const val SCREEN = "screen_read"
-    private val LASTING = setOf("remember", "learn_lesson", "schedule_daily", "overnight_add", "overnight_cancel",
+    private val LASTING = setOf("remember", "learn_lesson", "schedule_daily", "watch_start", "watch_stop", "overnight_add", "overnight_cancel",
         "task_start", "goal_plan", "project_update", "commitment_decide")
     private val HANDS = setOf("screen_tap", "screen_type")
 

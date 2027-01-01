@@ -10,7 +10,7 @@ object ResultPrivacy {
         // public data and pure computation
         "get_time", "arithmetic", "web_search", "read_web_page", "youtube_video", "think_deeply",
         // receipts of an action the owner just asked for
-        "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily",
+        "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily", "watch_start", "watch_stop",
         "cancel_schedule", "undo_last_action", "compose_message", "dial", "save_to_file", "create_document", "edit_document",
         "remember", "learn_lesson",
         "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",

@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.library
 
 import android.content.Context
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.cleanv2.TemporaryChat
 import org.ecangi.agent.iaaa.AgentAnswer
@@ -22,13 +24,19 @@ import org.json.JSONObject
 
 /** Puts every research into the library by itself, whichever way it was done. Never in the way of the answer. */
 internal object LibraryKeeper {
+    /** Work that looks at one subject again and again keeps it under one [id], with the subject as its question. */
+    class Under(val id: String, val question: String) : AbstractCoroutineContextElement(Under) {
+        companion object Key : CoroutineContext.Key<Under>
+    }
+
     /** An answer in the chat that read the web. */
     suspend fun fromChat(context: Context, question: String, answer: AgentAnswer, from: ChatProject?) {
         if (coroutineContext[TemporaryChat.Key] != null || MemorySwitch.off(context)) return
-        val id = answer.turn.ifEmpty { return }
+        val under = coroutineContext[Under]
+        val id = under?.id ?: answer.turn.ifEmpty { return }
         runCatching {
             val written = written(answer.text)
-            entry(id, question, written?.answer ?: answer.text, written?.citations.orEmpty(), answer, from?.name)
+            entry(id, under?.question ?: question, written?.answer ?: answer.text, written?.citations.orEmpty(), answer, from?.name)
                 ?.let { (item, pages) -> ResearchLibrary.of(context).keep(item.copy(chat = from?.chat.orEmpty()), pages) }
         }
     }

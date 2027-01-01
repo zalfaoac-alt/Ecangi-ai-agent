@@ -68,6 +68,7 @@ internal object TurnActivity {
         "find_contact" to "يبحث في جهات الاتصال…",
         "read_notifications" to "يقرأ الإشعارات…",
         "remind_at" to "يضبط التذكير…",
+        "watch_" to "يرتّب ما يراقبه لك…",
         "schedule_daily" to "يضبط التذكير…",
         "set_alarm" to "يضبط المنبّه…",
         "set_timer" to "يضبط المنبّه…"
