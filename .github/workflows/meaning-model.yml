@@ -22,4 +22,6 @@ jobs:
           B=https://huggingface.co/onnx-community/embeddinggemma-300m-ONNX/resolve/5090578d9565bb06545b4552f76e6bc2c93e4a66
           for f in tokenizer.model tokenizer.json onnx/model_q4.onnx onnx/model_q4.onnx_data; do curl -sSfL -O $B/$f; done; sha256sum *
           cd $GITHUB_WORKSPACE; python3 meaning.py $EAGLE_MEANING_DIR
-      - run: gradle --no-daemon :app:testDebugUnitTest --tests '*MeaningModelTest*' -i > out.txt 2>&1; c=$?; grep -E "MEANING|FAILED|Error|PASSED|SKIPPED|^e:|BUILD" out.txt | head -60; exit $c
+      - run: |
+          c=0; gradle --no-daemon :app:testDebugUnitTest --tests '*MeaningModelTest*' -i > out.txt 2>&1 || c=$?
+          grep -E "MEANING|FAILED|Error|PASSED|SKIPPED|^e:|BUILD|wrong:|Exception" out.txt | head -60; [ $c = 0 ] || tail -60 out.txt | cut -c1-400; exit $c
