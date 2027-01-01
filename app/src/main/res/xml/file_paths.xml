@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only authored outputs can be shared. Files imported by the owner stay outside these roots. -->
+<paths>
+    <files-path name="outputs" path="agent_outputs/" />
+    <files-path name="created_documents" path="documents/created/" />
+    <!-- One photo at a time, handed to the camera app for a single capture, then moved out of here. -->
+    <cache-path name="camera" path="camera/" />
+</paths>

@@ -1,0 +1,50 @@
+package org.ecangi.agent.iaaa.skills
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class SkillStoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val store get() = SkillStore(File(tmp.root, SkillStore.FILE_NAME))
+    private val way = Skill("", "تقرير أسعار", "عندما يطلب مقارنة أسعار", listOf("web_search in the local language", "table"), listOf("one source only"))
+
+    @Test fun itIsOnTrialUntilItWorksAgain() {
+        val s = store.keep(null, way, 10)!!
+        assertEquals(Skill.State.TRIAL, s.state)
+        store.outcome(setOf(s.id), true, 20)
+        assertEquals(Skill.State.PROVEN to 2, store.all().single().let { it.state to it.worked })
+    }
+
+    @Test fun whatFailsAsOftenAsItWorksIsPutAsideAndNotOffered() {
+        val s = store.keep(null, way, 10)!!
+        store.outcome(setOf(s.id), false); assertEquals(Skill.State.TRIAL, store.all().single().state)
+        store.outcome(setOf(s.id), false); assertEquals(Skill.State.ASIDE, store.all().single().state)
+        assertNull(SkillTool.hint(store.all()))
+    }
+
+    @Test fun betterStepsKeepTheCountAndAnUnknownIdIsANewWay() {
+        val s = store.keep(null, way, 10)!!
+        store.outcome(setOf(s.id), true)
+        assertEquals(2, store.keep(s.id, way.copy(steps = listOf("better")))!!.worked)
+        store.keep("invented", way.copy(title = "أخرى"))
+        assertEquals(2, store.all().size)
+        assertTrue(store.delete(s.id)); assertFalse(store.delete(s.id))
+    }
+
+    @Test fun aSecretIsNeverWrittenAndAnEmptyWayNeither() {
+        assertNull(store.keep(null, way.copy(steps = listOf(" "))))
+        store.keep(null, way.copy(steps = listOf("log in with password: Hunter2secret99")))
+        assertFalse(store.all().single().steps.single().contains("Hunter2secret99"))
+    }
+
+    @Test fun aRestoreAddsOnlyWhatIsMissingAndADamagedListIsNotHalfRead() {
+        val mine = store.keep(null, way, 10)!!
+        assertEquals(1, store.mergeFrom(listOf(mine.copy(title = "changed"), way.copy(id = "b"))))
+        assertEquals("تقرير أسعار", store.all().first { it.id == mine.id }.title)
+        assertEquals(store.all(), SkillStore.decode(SkillStore.encode(store.all())))
+        assertThrows(Exception::class.java) { SkillStore.decode(SkillStore.encode(listOf(mine, mine))) }
+    }
+}

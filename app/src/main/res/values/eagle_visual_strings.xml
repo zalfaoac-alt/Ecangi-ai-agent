@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_visual_title">Your workspace</string>
+    <string name="eagle_visual_idle">Write to Eagle or pick a suggestion</string>
+    <string name="eagle_action_photos">Photos</string>
+    <string name="eagle_action_search">Search</string>
+    <string name="eagle_action_jobs">Jobs</string>
+    <string name="eagle_action_quiz">Make a quiz</string>
+    <string name="eagle_draft_search">Search for\u0020</string>
+    <string name="eagle_draft_jobs">Find job openings in\u0020</string>
+    <string name="eagle_draft_quiz">Create a quiz about\u0020</string>
+    <string name="eagle_home_task_progress">Verified steps: %1$s of %2$s</string>
+    <string name="eagle_home_task_unverified">Finished · verification incomplete</string>
+    <string name="eagle_home_task_verified">Finished · verified</string>
+    <string name="eagle_screen_activity_read">Eagle is reading the open app</string>
+    <string name="eagle_screen_activity_tap">Eagle is tapping in the open app</string>
+    <string name="eagle_screen_activity_type">Eagle is typing in the open app</string>
+    <string name="eagle_screen_activity_recent">Recent Eagle activity, not a success confirmation</string>
+</resources>

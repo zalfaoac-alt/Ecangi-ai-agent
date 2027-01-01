@@ -1,0 +1,42 @@
+package org.ecangi.agent.iaaa.foresight
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.library.LibraryFixture
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class ForecastMindTest {
+    private fun says(vararg replies: String) = object : LLMProvider {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            asked += messages.toString(); return ModelTurn(replies[(asked.size - 1) % replies.size])
+        }
+    }
+    private val forecast = Forecast("a", "Will an inverter cost 900 dollars?", "the shop asks 900", 0.37, 1, 100)
+
+    @Test fun theSameFactsAreWeighedFromThreeSidesThatDoNotSeeEachOther() = runBlocking {
+        val mind = says("""{"chance":20,"why":"a"}""", """{"chance":80,"why":"b"}""", "broken")
+        val found = ForecastMind.estimates(mind, "q", "yes", 100, "THE FACTS", 1)
+        assertEquals(listOf(0.2, 0.8), found.map { it.chance }.sorted())
+        assertEquals(3, mind.asked.toSet().size)
+        assertTrue(mind.asked.all { "THE FACTS" in it && "\\\"a\\\"" !in it })
+        assertEquals(emptyList<Any>(), ForecastMind.estimates(says("""{"chance":120}"""), "q", "yes", 100, "", 1))
+    }
+
+    private fun judged(reply: String, answer: AgentAnswer = AgentAnswer("x", listOf(LibraryFixture.read()), 1)) =
+        runBlocking { says(reply).let { it to ForecastMind.judge(it, forecast, answer, "found") } }
+
+    @Test fun theDayIsDecidedOnlyByWordsThatStandInWhatWasRead() {
+        val (mind, seen) = judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 900 dollars","words":"It does."}""")
+        assertEquals(ForecastMind.Outcome(true, "An inverter costs 900 dollars", "It does."), seen)
+        assertFalse("the chance must not pull the verdict", "0.37" in mind.asked.single() || "37" in mind.asked.single())
+        assertNull(judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 300 dollars"}""").second)
+        assertNull(judged("""{"decided":false,"yes":true,"evidence":"An inverter costs 900 dollars"}""").second)
+        assertNull(judged("""{"decided":true,"evidence":"An inverter costs 900 dollars"}""").second)
+        assertNull(judged("""{"decided":true,"yes":true,"evidence":"An inverter costs 900 dollars"}""", AgentAnswer("from memory", emptyList(), 1)).second)
+    }
+}

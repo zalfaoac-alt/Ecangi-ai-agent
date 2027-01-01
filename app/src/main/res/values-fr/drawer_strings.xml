@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_chats">Conversations</string>
+    <string name="drawer_temporary">Conversation temporaire (non enregistrée)</string>
+    <string name="drawer_memory">Mémoire</string>
+    <string name="drawer_files">Fichiers</string>
+    <string name="drawer_background_tasks">Tâches en arrière-plan</string>
+    <string name="drawer_long_tasks">Tâches longues</string>
+    <string name="drawer_settings">Paramètres</string>
+    <string name="drawer_files_and_photos">Fichiers et photos</string>
+    <string name="drawer_service_enable">Activer le service</string>
+    <string name="drawer_service_stop">Arrêter le service</string>
+    <string name="drawer_floating_buttons">Boutons flottants</string>
+    <string name="drawer_language">Langue</string>
+    <string name="chat_input_hint">Écrire à Eagle…</string>
+    <string name="chat_thinking">Réflexion…</string>
+    <string name="chat_disclaimer">Eagle peut se tromper. Vérifiez les informations importantes.</string>
+    <string name="drawer_stop_storage_failed">Service arrêté, mais la sauvegarde de l’arrêt a échoué. Ne redémarrez pas Eagle avant de pouvoir enregistrer l’arrêt.</string>
+    <string name="drawer_stop_retry">Réessayer d’enregistrer l’arrêt</string>
+    <string name="drawer_stop_finishing">Eagle est arrêté, mais le stockage n’a pas fini d’enregistrer un élément d’apprentissage commencé juste avant. Cette ligne disparaît quand c’est terminé.</string>
+</resources>

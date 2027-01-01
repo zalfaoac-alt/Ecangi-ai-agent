@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="independence_title">Indépendance d\'Eagle</string>
+    <string name="independence_backup">Cerveau de secours</string>
+    <string name="independence_backup_help">Tout service au format de discussion OpenAI. Il prend le relais si DeepSeek s\'arrête.</string>
+    <string name="independence_name">Nom</string>
+    <string name="independence_url">Adresse du service (https://…/v1)</string>
+    <string name="independence_model">Nom du modèle</string>
+    <string name="independence_input">Prix d\'entrée, USD par million de jetons (gratuit = 0)</string>
+    <string name="independence_output">Prix de sortie, USD par million de jetons (gratuit = 0)</string>
+    <string name="independence_key">Clé API (vide = garder l\'actuelle)</string>
+    <string name="independence_save_test">Enregistrer et tester</string>
+    <string name="independence_testing">Test en cours…</string>
+    <string name="independence_passed">Réussi : outils, format de réponse et arabe fonctionnent. Prêt.</string>
+    <string name="independence_not_tested">Enregistré mais non utilisé : test non réussi.</string>
+    <string name="independence_invalid">Vérifiez l\'adresse (https), le modèle et les deux prix. Un nouveau service exige sa clé.</string>
+    <string name="independence_unreachable">Service injoignable. Réessayez.</string>
+    <string name="independence_bad_key">Le service a refusé la clé.</string>
+    <string name="independence_budget">L’esprit de secours n’a pas de budget, ou il est épuisé : aucun test. Fixez-le dans Paramètres → Clés API → Dépenses, puis recommencez.</string>
+    <string name="independence_no_tools">Ce modèle n\'exécute pas correctement les outils d\'Eagle. Choisissez-en un autre.</string>
+    <string name="independence_wrong_answer">Le modèle a utilisé l\'outil mais n\'a pas bien répondu en arabe. Choisissez-en un autre.</string>
+    <string name="independence_share">L\'autoriser à voir ma mémoire et les résultats des outils. Sinon, il ne voit que votre question actuelle et répond par du texte.</string>
+    <string name="independence_first">En faire le cerveau principal partout dans Eagle, avec DeepSeek en secours. Les tâches de nuit déjà en attente et le Radar redemanderont votre accord.</string>
+    <string name="independence_remove">Supprimer</string>
+    <string name="independence_mail">Gmail direct</string>
+    <string name="independence_mail_help">Utilisé si Composio s\'arrête. Il faut un mot de passe d\'application Google, qui ouvre toute votre boîte ; il reste chiffré sur ce téléphone. Google ne le propose qu\'avec la validation en deux étapes.</string>
+    <string name="independence_mail_address">Adresse Gmail</string>
+    <string name="independence_mail_password">Mot de passe d\'application (16 lettres)</string>
+    <string name="independence_mail_get">Créer un mot de passe d\'application Google</string>
+    <string name="independence_mail_ready">Prêt : %1$s</string>
+    <string name="independence_mail_invalid">Vérifiez l\'adresse et le mot de passe d\'application (16 lettres). Votre mot de passe Google habituel ne fonctionne pas ici.</string>
+    <string name="independence_mail_refused">Google a refusé cette connexion. Rien n\'a été enregistré.</string>
+    <string name="independence_mail_failed">Gmail injoignable. Rien n\'a été enregistré.</string>
+    <string name="independence_sees">Il lit aussi les images : vos images jointes lui parviennent telles quelles, avec votre question.</string>
+    <string name="independence_refused">Le fournisseur du modèle a refusé cette demande. Ce refus ne provient pas d’Eagle.</string>
+    <string name="independence_unknown_spend">Le coût est inconnu alors qu’un budget est défini. Aucun autre appel payant ne sera envoyé.</string>
+    <string name="independence_active">Fournisseur actif : %1$s · modèle : %2$s</string>
+    <string name="independence_remote_notice">Inférence réseau, pas sur le téléphone. Un intermédiaire peut transmettre à d’autres sociétés. Vérifiez les conditions, la conservation des données, les règles du modèle et la facturation avant d’autoriser le contexte privé. Tarifs confirmés par le propriétaire, pas un devis ; aucune location ni souscription automatique.</string>
+    <string name="independence_presets">Choisir une adresse fournisseur</string>
+    <string name="independence_private">Serveur privé ou auto-hébergé HTTPS</string>
+    <string name="independence_stream">Flux serveur (SSE ; réponse complète uniquement)</string>
+    <string name="independence_context">Fenêtre de contexte du modèle (facultatif)</string>
+    <string name="independence_context_help">Vérification conservatrice de la taille du texte ; rien n’est supprimé silencieusement. Le serveur détermine les jetons réellement utilisés.</string>
+    <string name="independence_discover">Découvrir les modèles (connexion en lecture seule)</string>
+    <string name="independence_catalog_ready">Liste reçue ; inférence et capacités non encore vérifiées.</string>
+    <string name="independence_catalog_failed">Catalogue indisponible. Saisissez manuellement un identifiant connu.</string>
+    <string name="independence_choose">Choisir le modèle (%1$s sur %2$s ; saisir pour filtrer)</string>
+    <string name="independence_model_metadata">Contexte déclaré : %1$s · outils : %2$s · entrée/sortie USD par million : %3$s / %4$s (? = inconnu)</string>
+    <string name="independence_saved_model">Configuration enregistrée : %1$s · %2$s · %3$s</string>
+    <string name="independence_primary_dynamic">choisi par tâche</string>
+    <string name="independence_router_notice">Intermédiaire : traitement et tarifs selon la route. OpenRouter désactive les replis et refuse la collecte de données. Hugging Face accepte un suffixe de fournisseur.</string>
+    <string name="independence_managed_notice">Inférence gérée : tarifs par jeton ; paramètres de conservation du compte et tarifs du matériel dédié peuvent différer.</string>
+    <string name="independence_host_notice">HTTPS personnalisé : opérateur, déploiement, licence du modèle et coût du matériel déterminent confidentialité et limites. Pas d’inférence sur le téléphone.</string>
+    <string name="independence_no_route">Aucun fournisseur de ce modèle n\'accepte les conditions d\'Eagle pour l\'instant (gratuit, outils, rien de conservé). Choisissez-en un autre.</string>
+    <string name="independence_limit">Le service indique que la limite ou le solde est épuisé. Réessayez plus tard.</string>
+    <string name="free_first_find">Trouver un modèle gratuit qui fonctionne</string>
+    <string name="free_first_trying">Test en cours : %1$s</string>
+    <string name="free_first_keeps_nothing">✓ ne conserve rien</string>
+    <string name="free_first_may_store">peut conserver votre texte : refusé</string>
+    <string name="free_first_none_passed">Aucun modèle gratuit n\'a réussi le test. La liste gratuite change ; réessayez plus tard. Vos réglages sont inchangés.</string>
+</resources>

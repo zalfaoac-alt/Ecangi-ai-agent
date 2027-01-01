@@ -1,0 +1,103 @@
+package org.ecangi.agent.iaaa.foresight
+
+import android.content.Context
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.diag.Stamp
+import org.ecangi.agent.iaaa.screen.EnableService
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Making, listing and settling forecasts. Nothing here leaves the phone except the question to the mind itself. */
+internal class ForecastTools(private val store: () -> ForecastStore, private val mind: () -> LLMProvider, private val plan: () -> Unit,
+                             private val now: () -> Long = System::currentTimeMillis) {
+    constructor(context: Context) : this({ ForecastStore.of(context) }, { ModelProviderFactory.create(context, freeFirstChat = true) },
+        { ForecastWorker.plan(context) })
+
+    private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> JSONObject) = object : NativeTool {
+        override val definition = ToolDefinition(name, description, JSONObject(schema))
+        override suspend fun execute(arguments: JSONObject): String =
+            if (ScreenPolicy.stopped.get()) ScreenPolicy.error("STOPPED_BY_OWNER", EnableService.STOPPED_NOTE) else run(arguments).toString()
+    }
+
+    private fun wrong(why: String) = JSONObject(ScreenPolicy.error("INVALID_ARGUMENT", why))
+
+    val all: List<NativeTool> = listOf(
+        tool(MAKE, "Say how likely something in the future is, for any subject and any span of time: a price, a law, a deadline, a deal, whether a plan of his " +
+            "will work. First gather the facts (web, his calendar, promises, projects), then call this: the same facts are weighed three separate times " +
+            "from different sides and joined into one chance. It is written down with its day, and on that day Eagle looks up by itself what happened and " +
+            "says whether it was right. Make the question decidable: yes_when states exactly what must be true on that day. For several possible " +
+            "outcomes make one forecast for each. To change a forecast after new facts pass its id. In your reply give the chance, the strongest reason " +
+            "on each side, and what would change your mind; never a bare number.",
+            """{"type":"object","properties":{"question":{"type":"string"},"yes_when":{"type":"string"},"due":{"type":"string","description":"Local date, or date and time, that decides it"},"facts":{"type":"string","description":"Everything found that bears on it, with dates and sources"},"reasons_for":{"type":"array","items":{"type":"string"}},"reasons_against":{"type":"array","items":{"type":"string"}},"would_change_my_mind":{"type":"string"},"id":{"type":"string"}},"required":["facts"]}""", ::make),
+        tool(LIST, "The forecasts made for him: open ones, decided ones with what happened, and how accurate they really were. Use it before you speak of your own accuracy.",
+            """{"type":"object","properties":{}}""") { _ ->
+            val all = store().all()
+            JSONObject().put("forecasts", JSONArray(all.sortedByDescending { it.said }.map(::row))).put("accuracy", score(ForecastScore.of(all)))
+        },
+        tool(SETTLE, "He said how a forecast ended, or a source you read now shows it: write it down. Never settle one on a guess.",
+            """{"type":"object","properties":{"id":{"type":"string"},"happened":{"type":"boolean"},"proof":{"type":"string","description":"His words, or what the source says and where"}},"required":["id","happened","proof"]}""") { a ->
+            val proof = a.optString("proof").trim()
+            val yes = a.opt("happened") as? Boolean
+            if (yes == null || proof.isEmpty()) return@tool wrong("happened and proof are needed")
+            val done = store().update(a.optString("id")) { it.settled(yes, proof, now()) } ?: return@tool wrong("unknown id")
+            plan()
+            row(done).put("ok", true).put("accuracy", score(ForecastScore.of(store().all())))
+        })
+
+    private suspend fun make(a: JSONObject): JSONObject {
+        val old = a.optString("id").trim().let { id -> if (id.isEmpty()) null else store().get(id) ?: return wrong("unknown id") }
+        val question = a.optString("question").trim().ifEmpty { old?.question.orEmpty() }
+        val yesWhen = a.optString("yes_when").trim().ifEmpty { old?.yesWhen.orEmpty() }
+        val due = if (a.has("due")) day(a.optString("due").trim()) else old?.due
+        val why = when {
+            old != null && old.end != Forecast.End.OPEN -> "this forecast is already decided; make a new one"
+            question.isEmpty() || yesWhen.isEmpty() -> "question and yes_when are needed"
+            due == null || due <= now() -> "due must be a future local date, e.g. 2027-03-31"
+            else -> null
+        }
+        if (why != null) return wrong(why)
+        val seen = ForecastMind.estimates(mind(), question, yesWhen, checkNotNull(due), a.optString("facts"), now())
+        if (seen.isEmpty()) return JSONObject(ScreenPolicy.error("UNAVAILABLE", "No estimate came back from the model service. Say so; do not invent a chance."))
+        val each = seen.map { it.chance }
+        val chance = Estimates.joined(each)
+        fun words(key: String) = a.optJSONArray(key)?.let { r -> (0 until r.length()).map { r.optString(it).trim() }.filter(String::isNotEmpty) }.orEmpty()
+        val kept = if (old == null) store().add { id -> Forecast(id, question, yesWhen, chance, now(), due, words("reasons_for"), words("reasons_against"),
+            a.optString("would_change_my_mind").trim(), each) }
+        else checkNotNull(store().update(old.id) { it.revised(chance, each, now()).copy(question = question, yesWhen = yesWhen, due = due, lookAt = due,
+            reasonsFor = words("reasons_for").ifEmpty { it.reasonsFor }, reasonsAgainst = words("reasons_against").ifEmpty { it.reasonsAgainst },
+            wouldChange = a.optString("would_change_my_mind").trim().ifEmpty { it.wouldChange }) })
+        plan()
+        return row(kept).put("ok", true).put("separate_views", JSONArray(seen.map {
+            JSONObject().put("chance_percent", ForecastScore.percent(it.chance)).put("why", it.why) }))
+            .put("accuracy", score(ForecastScore.of(store().all())))
+    }
+
+    private fun row(f: Forecast) = JSONObject().put("id", f.id).put("question", f.question).put("yes_when", f.yesWhen)
+        .put("chance_percent", ForecastScore.percent(f.chance)).put("said", Stamp.full(f.said)).put("due", Stamp.full(f.due))
+        .put("reasons_for", JSONArray(f.reasonsFor)).put("reasons_against", JSONArray(f.reasonsAgainst)).put("would_change_my_mind", f.wouldChange)
+        .put("earlier", JSONArray(f.earlier.map { Stamp.full(it.at) + ": " + ForecastScore.percent(it.chance) + "%" }))
+        .put("outcome", f.end.name.lowercase(java.util.Locale.ROOT)).put("proof", f.proof)
+
+    private fun score(s: ForecastScore): JSONObject = JSONObject().put("decided", s.decided).apply {
+        if (!s.known) put("note", "Fewer than ${ForecastScore.ENOUGH} are decided: the true accuracy is not known yet. Say so if it matters.")
+        else put("error", Math.round(s.miss * ROUND) / ROUND).put("error_of_fifty_fifty", ForecastScore.COIN).put("lower_is_better", true)
+            .put("when_it_said", JSONArray(s.bands.map { "${it.saidPercent}% (${it.count}): happened ${it.happenedPercent}%" }))
+    }
+
+    private fun day(text: String): Long? = runCatching { LocalDateTime.parse(text) }
+        .recoverCatching { LocalDate.parse(text).plusDays(1).atStartOfDay() }.getOrNull()?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+
+    companion object {
+        const val MAKE = "forecast_make"
+        const val LIST = "forecast_list"
+        const val SETTLE = "forecast_settle"
+        private const val ROUND = 1000.0
+    }
+}
