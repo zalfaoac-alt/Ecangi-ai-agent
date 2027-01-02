@@ -125,7 +125,7 @@ class GptTasksTest {
     private suspend fun topicAfter(t: Trial, provider: LLMProvider, topics: ThreadLedger, prompt: String, reply: String) {
         if (t.id != "G3-T15" && t.id != "G3-T31") return
         val before = topics.all()
-        val raw = provider.ask(TurnNotes.messages(prompt, emptyList(), today.toString(), reply, emptyList(), before, "c")).content
+        val raw = provider.ask(TurnNotes.messages(TurnNotes.Exchange(prompt, reply, emptyList()), emptyList(), today.toString(), before, "c")).content
         TurnNotes.topic(raw, prompt, before)?.let { topics.keep(it, "", "c", 2) }?.let { t.log("topic_updated", JSONObject().put("card", TopicContext.text(it))) }
         val other = { l: List<ThreadLedger.Card> -> l.filter { "c2" in it.chats }.map { it.lines } }
         t.state.put("unrelated_unchanged", other(before) == other(topics.all())).put("cards", JSONArray(topics.all().map { TopicContext.text(it) }))
