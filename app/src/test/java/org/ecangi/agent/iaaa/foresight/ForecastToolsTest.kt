@@ -131,6 +131,18 @@ class ForecastToolsTest {
         assertEquals(1, run(ForecastTools.LIST, "{}").getJSONObject("accuracy").getInt("decided"))
     }
 
+    /** The witness of +16, back under its name (gate P05): since G6-02 "his word" must really be his. */
+    @Test fun hisWordSettlesItAndADecidedOneIsNotRewritten() {
+        val id = run(ForecastTools.MAKE, good).getString("id")
+        assertTrue(run(ForecastTools.SETTLE, """{"id":"$id","happened":true}""").toString().contains("INVALID_ARGUMENT"))
+        verdicts = listOf(verdict(true, "the law was published"))
+        val his = OwnerRequest(listOf("Yes, the law was published yesterday."))
+        assertEquals("yes", settle(id, true, "the law was published", his).getString("outcome"))
+        assertEquals(Forecast.OWNER, store.get(id)!!.shownBy)
+        assertTrue(run(ForecastTools.MAKE, """{"id":"$id","facts":"new"}""").toString().contains("INVALID_ARGUMENT"))
+        assertEquals(1, run(ForecastTools.LIST, "{}").getJSONObject("accuracy").getInt("decided"))
+    }
+
     /** Dot D6-01. */
     @Test fun aViewThatDidNotComeBackIsSaid() {
         var asked = 0
