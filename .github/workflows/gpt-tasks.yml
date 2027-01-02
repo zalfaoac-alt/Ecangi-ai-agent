@@ -2,7 +2,7 @@ name: Tasks of an audit on an open model (no key, no cost)
 # Nothing here reads a secret. Only on a trial branch that is never merged.
 on:
   push:
-    branches: ["trial/gpt-tasks-phase3-plus22"]
+    branches: ["trial/gpt-tasks-phase3-plus25"]
 permissions:
   contents: read
 concurrency:
@@ -71,7 +71,7 @@ jobs:
           EAGLE_FREE_EXAM_URL: http://127.0.0.1:8081
           EAGLE_FREE_EXAM_MODEL: ${{ env.MODEL }}
           EAGLE_EXAM_SHARD: ${{ matrix.shard }}/10
-          EAGLE_SHA: f25d2b2
+          EAGLE_SHA: f7feb6e (app); tasks of 9f684898
         run: |
           gradle --no-daemon :app:testDebugUnitTest --rerun --tests 'org.ecangi.agent.tasks.GptTasksTest' -i 2>&1 | grep -E "GPT TASK|FAILED|BUILD|Exception" | cut -c1-600
           test -s app/build/eagle-exam/gpt-${{ matrix.shard }}.json
