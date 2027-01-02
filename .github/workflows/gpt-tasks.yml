@@ -2,7 +2,7 @@ name: Tasks of an audit on an open model (no key, no cost)
 # Nothing here reads a secret. Only on a trial branch that is never merged.
 on:
   push:
-    branches: ["trial/gpt-tasks-phase3"]
+    branches: ["trial/gpt-tasks-phase3-plus22"]
 permissions:
   contents: read
 concurrency:
