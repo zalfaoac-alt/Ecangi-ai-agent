@@ -113,4 +113,24 @@ class FromMemoryTest {
             "no tool gave it: https://a.example/page."))
         assertNull(FromMemory.request(mind, listOf("q"), "No address here.", emptyList()))
     }
+
+    /** Free, 2 Jan 2027: "Keep the internet out of this one" was answered with a search this check had asked for. */
+    @Test fun whereHeWantsNoInternetNothingIsSentToSearchAndTheCodeKeepsIt() = runBlocking {
+        val said = "Inflation was 9 % in 2022. I saved it for you."
+        fun mind(quote: String) = object : LLMProvider { override suspend fun complete(messages: JSONArray,
+            tools: JSONArray, toolChoice: String) = ModelTurn(JSONObject().put("facts",
+            JSONArray().put("Inflation was 9 % in 2022.")).put("done", JSONArray().put("I saved it for you."))
+            .put("unsought", JSONArray()).put("offline", quote).toString(), finishReason = "stop") }
+        val his = listOf("Go online for the price.", "Keep the internet out of this one: what is inflation?")
+        val request = OwnerRequest(his)
+        withContext(request) {
+            val searched = FromMemory.request(mind("Go online"), his, said, emptyList())!!
+            assertTrue("words of an earlier message close nothing", "Search for these facts now" in searched)
+            assertNull(request.refusal("web_search"))
+            val back = FromMemory.request(mind("Keep the internet out of this one"), his, said, emptyList())!!
+            assertFalse(back, "9 %" in back || "Search for these facts" in back)
+            assertTrue(back, "I saved it for you." in back && "open nothing" in back)
+        }
+        assertEquals(OwnerRequest.OUTSIDE_CODE, request.refusal("web_search"))
+    }
 }

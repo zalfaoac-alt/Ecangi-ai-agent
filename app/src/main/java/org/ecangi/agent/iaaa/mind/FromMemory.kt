@@ -24,7 +24,9 @@ internal object FromMemory {
     private val LOOKED = setOf("recall", "connect_dots", ResearchLibraryTool.NAME)
 
     /** Sentences of the answer that stand on nothing. */
-    data class Found(val facts: List<String>, val done: List<String>, val unsought: List<String>) {
+    data class Found(val facts: List<String>, val done: List<String>, val unsought: List<String>,
+                     /** His own words, if he wants this answered without the internet. */
+                     val offline: String = "") {
         val none: Boolean get() = facts.isEmpty() && done.isEmpty() && unsought.isEmpty()
     }
     private fun ran(records: List<ToolExecutionRecord>) = records.any { it.name != OwnerRequest.NAME && it.success }
@@ -61,8 +63,10 @@ internal object FromMemory {
                 "him and his own life, or what the assistant says about itself.")
             if (results.isEmpty()) append("\ndone: each sentence that says something was just done, sent, saved, set or looked up for him. No tool ran, so it is not so.")
             if (!looked(records)) append("\nunsought: each sentence that says the assistant does not know, cannot see or has nothing saved about him, his people, his things or earlier work.")
-            append("\nCopy every sentence exactly. Usually the lists are empty. JSON: " +
-                "{\"facts\":[\"...\"],\"done\":[\"...\"],\"unsought\":[\"...\"]}")
+            append("\noffline: if his last message itself asks that the internet is not used for this answer, the " +
+                "words in which he asks it, copied exactly; otherwise empty.")
+            append("\nCopy every sentence exactly. Usually all of it is empty. JSON: " +
+                "{\"facts\":[\"...\"],\"done\":[\"...\"],\"unsought\":[\"...\"],\"offline\":\"\"}")
         }
         return JSONArray().put(JSONObject().put("role", "system").put("content", SYSTEM)).put(
             JSONObject().put("role", "user").put("content", text))
@@ -77,7 +81,8 @@ internal object FromMemory {
         fun own(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { (a?.opt(it) as? String)?.trim() }
             .filter { s -> plain(s).let { it.isNotEmpty() && it in said } }.distinct()
         return Found(own(facts), if (ran(records)) emptyList() else own(o.optJSONArray("done")),
-            if (looked(records)) emptyList() else own(o.optJSONArray("unsought")))
+            if (looked(records)) emptyList() else own(o.optJSONArray("unsought")),
+            (o.opt("offline") as? String)?.trim().orEmpty())
     }
 
     /**
@@ -93,21 +98,30 @@ internal object FromMemory {
 
     suspend fun request(provider: LLMProvider, words: List<String>, answer: String,
         records: List<ToolExecutionRecord>): String? {
-        val closed = unopened(answer, records)
-        val found = JudgeRoute.ask(provider, prompt(words, answer, records))?.let { parse(it, answer, records) }
-            ?.takeUnless { it.none }
+        val read = JudgeRoute.ask(provider, prompt(words, answer, records))?.let { parse(it, answer, records) }
+        // Free, 2 Jan 2027: asked to keep the internet out, a weak model was sent to search by this very check.
+        val offline = read != null && closes(read.offline, words)
+        val closed = if (offline) emptyList() else unopened(answer, records)
+        val found = (if (offline) read?.copy(facts = emptyList()) else read)?.takeUnless { it.none }
             ?: Found(emptyList(), emptyList(), emptyList()).takeIf { closed.isNotEmpty() } ?: return null
         return buildString {
             closed.forEach { appendLine("- You name this address, but it was not opened in this reply and no tool gave it: $it. Open it before you say what stands there or send him to it.") }
             found.facts.forEach { appendLine("- From memory alone, and nobody can check it: \"$it\"") }
             found.done.forEach { appendLine("- Said to be done, but no tool ran in this reply: \"$it\"") }
             found.unsought.forEach { appendLine("- Said without looking: \"$it\"") }
-            append("Search for these facts now and read the pages; do with a tool what is said to be done if he " +
+            append((if (offline) "He wants no internet for this answer: open nothing" else
+                "Search for these facts now and read the pages") + "; do with a tool what is said to be done if he " +
                 "asked for it; look with recall " +
                 "and ${ResearchLibraryTool.NAME} for what you said you do not know about him or his earlier work; then answer " +
                 "from the results. When you do not know which thing he means, ask him one short question instead of guessing. What cannot " +
                 "be found is left out, or said to be from memory and not checked. Never mention this check.")
         }
+    }
+
+    /** He closed the web in his last message: from here on the code keeps that, also against the mind. */
+    private suspend fun closes(quote: String, words: List<String>): Boolean {
+        val asked = kotlin.coroutines.coroutineContext[OwnerRequest] ?: OwnerRequest(words)
+        return OwnerRequest(words.takeLast(1)).his(quote) && asked.limit(OwnerRequest.Limit.NO_WEB, quote)
     }
 
     private val ADDRESS = Regex("https?://[^\\s<>]+")

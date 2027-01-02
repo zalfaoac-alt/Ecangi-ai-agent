@@ -67,7 +67,7 @@ unread: yes, when the answer states a fact of the world that came from your memo
     /** Ends every request to revise: the same way of answering, whether free text or the research report's own form. */
     const val SAME_FORM = "He has seen neither your last reply nor this message. Write only the answer itself, to " +
         "him and " +
-        "in his language: no apology, no word about a check, a correction or an earlier version. Answer in the same form as your last reply, whole."
+        "in the language of his last message: no apology, no word about a check, a correction or an earlier version. Answer in the same form as your last reply, whole."
 
     fun formatRetry(reason: String): String =
         "Your last reply could not be read (reason: $reason). Write the same answer again as plain Markdown text, in " +
