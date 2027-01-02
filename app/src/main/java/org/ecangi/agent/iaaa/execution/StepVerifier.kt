@@ -153,7 +153,7 @@ object StepVerifier {
 
     private fun confirmedFileReceipt(receipt: JSONObject?): Boolean = receipt != null &&
         !contradictsSuccess(receipt) && receipt.opt("saved") == true && receipt.opt("readBack") == true &&
-        wholeNumber(receipt.opt("bytes"))?.let { it > 0 } == true
+        wholeNumber(receipt.opt("bytes")) != null && org.ecangi.agent.iaaa.FileWriteProof.sized(receipt)
 
     private fun requestedFile(receipt: JSONObject, arguments: JSONObject, name: String?): Verdict? {
         val expected = arguments.opt("filename") as? String

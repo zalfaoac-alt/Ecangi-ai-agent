@@ -74,7 +74,8 @@ internal object LiveToolReceipts {
 
     private fun saved(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
         if (receipt.opt("saved") == false) return failed()
-        val bytes = receipt.count("bytes", 256_000L * 32)?.takeIf { it > 0 } ?: return missing()
+        val bytes = receipt.count("bytes", 256_000L * 32)
+            ?.takeIf { org.ecangi.agent.iaaa.FileWriteProof.sized(receipt) } ?: return missing()
         if (receipt.opt("saved") != true || receipt.opt("readBack") != true) return missing()
         val rawName = receipt.string("filename") ?: return missing()
         val name = leaf(rawName) ?: return missing()

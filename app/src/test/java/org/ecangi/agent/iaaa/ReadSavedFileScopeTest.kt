@@ -10,9 +10,11 @@ import org.ecangi.agent.iaaa.deepmemory.ChatProject
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.deepmemory.InMemoryVault
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,5 +91,19 @@ class ReadSavedFileScopeTest {
         runCatching { SaveToFileNativeTool(phone).execute(JSONObject().put("filename", "report.txt").put("content",
             "synthetic write")) }
         assertFalse("protected fixture folder must not be written", File(privateDir, "report.txt").exists())
+    }
+
+    /** GPT G30-01: an empty file he asked for is written, read back and proven; an unproven one is not. */
+    @Test fun anEmptyFileHeAskedForIsProvenAndNotCalledAFailure() = runBlocking {
+        val phone = FakePhone(folder.root)
+        phone.start()
+        val asked = JSONObject().put("filename", "a.txt").put("content", "")
+        val out = SaveToFileNativeTool(phone).execute(asked)
+        assertEquals(0L, File(phone.filesDir, "agent_outputs/a.txt").length())
+        val record = { o: String -> ToolExecutionRecord("1", "save_to_file", true, o) }
+        assertEquals(out, StepVerifier.Status.VERIFIED, ExecutionOutcomeGuard.verdict(record(out), asked).status)
+        assertEquals(listOf("agent_outputs/a.txt"), ExecutionOutcomeGuard.savedFiles(listOf(record(out))))
+        val bare = JSONObject(out).apply { remove("content_sha256") }.toString()
+        assertFalse(ExecutionOutcomeGuard.verdict(record(bare), asked).ok)
     }
 }

@@ -39,8 +39,7 @@ internal object ExecutionOutcomeGuard {
         if (record.name == "mcp_act") return remoteVerdict(record)
         val original = StepVerifier.verify(record.name, record.success, record.output, arguments)
         val j = file(record)
-        val saved = j?.opt("saved") == true && j.opt("filename") is String &&
-            ((j.opt("bytes") as? Number)?.toLong() ?: 0L) > 0L
+        val saved = j?.opt("saved") == true && j.opt("filename") is String && FileWriteProof.sized(j)
         if (saved && j?.opt("readBack") == false && original.status == Status.FAILED)
             return StepVerifier.Verdict(Status.PARTIAL, "file saved; read-back not established")
         // Both the workspace and the chat must agree before a tracked write is marked VERIFIED.
@@ -75,8 +74,7 @@ internal object ExecutionOutcomeGuard {
                     it == '[' || it == ']' ||
                     Character.getType(it) == Character.FORMAT.toInt() }
             }
-            val saved = name != null && j?.opt("saved") == true &&
-                ((j.opt("bytes") as? Number)?.toLong() ?: 0) > 0
+            val saved = name != null && j?.opt("saved") == true && FileWriteProof.sized(j)
             val readBack = saved && j?.opt("readBack") == true
             Outcome(r, v.status, v.reason, name, saved, readBack,
                 proof?.contentVerified == true || (r.name == "save_to_file" && v.verified))

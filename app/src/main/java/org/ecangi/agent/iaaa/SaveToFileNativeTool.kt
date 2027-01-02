@@ -37,7 +37,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         }
         val bytes = target.length()
         val pdf = filename.endsWith(".pdf")
-        val textReadBack = if (!pdf && target.isFile && bytes in 1..256_000) target.readBytes() else null
+        val textReadBack = if (!pdf && target.isFile && bytes in 0..256_000) target.readBytes() else null
         val exact = textReadBack?.contentEquals(content.toByteArray(Charsets.UTF_8)) == true
         val readBack = if (pdf) target.isFile && bytes > 0 && pdfPages(target) > 0 else exact
         JSONObject().put("saved", true).put("filename", filename)
