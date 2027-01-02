@@ -49,6 +49,15 @@ class TurnCorrectionsTest {
         assertNull(TurnCorrections.next(envelope(claimed = "\"dial\""), "q", emptyList(), tools, mutableSetOf()))
     }
 
+    /** Free exam WR7 and CG16: an explanation was withheld because "done" held a word that is no tool. */
+    @Test fun aNameThatIsNoToolIsSentBackOnce() {
+        val sent = mutableSetOf<String>()
+        val text = envelope(claimed = "\"explained_clause\"")
+        assertEquals(TurnCorrections.NO_SUCH_ACTION, TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        assertNull(TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        assertNull(TurnCorrections.next(text, "q", listOf(rec("explained_clause")), tools, mutableSetOf()))
+    }
+
     @Test fun researchWithoutReadingIsStillCorrected() {
         assertEquals(RESEARCH_WITHOUT_READING, TurnCorrections.next(envelope(mode = "research"), "q", emptyList(),
             tools, mutableSetOf()))

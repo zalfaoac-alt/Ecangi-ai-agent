@@ -67,4 +67,19 @@ class ChatResearchReviewTest {
         assertNull("the earlier one said what was not so", earlier(work, lied, lacks("b")))
         assertNull("nobody could check the new one", earlier(work, lacks("a"), "no verdict"))
     }
+
+    /** Dot D4-01: what the last check still missed reaches him; what was sent back and corrected does not. */
+    @Test fun whatIsStillMissingAfterTheLastCheckIsToldToHim() = kotlinx.coroutines.runBlocking {
+        val work = listOf(ToolExecutionRecord("1", "set_alarm", true, """{"success":true}"""))
+        suspend fun told(vararg checks: String): List<List<String>> {
+            val seen = mutableListOf<List<String>>()
+            kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.mind.CompletionJudge.Best()) {
+                val review = ChatResearchReview.reviewerFor(reviewed(*checks), "do a and b", { seen += it })
+                review("one", work); review("two", work)
+            }
+            return seen
+        }
+        assertEquals(listOf(emptyList<String>(), emptyList()), told(lacks("a"), lacks()))
+        assertEquals("the earlier answer is the one he gets", listOf(emptyList(), listOf("a")), told(lacks("a"), lacks("the answer itself")))
+    }
 }

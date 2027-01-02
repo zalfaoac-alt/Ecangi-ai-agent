@@ -68,7 +68,7 @@ internal object CompletionJudge {
             }
             appendLine("THE ANSWER: " + data(answer))
             appendLine()
-            appendLine("missing: each part of his last message that is neither done nor answered, one short line each, in English. " +
+            appendLine("missing: each part of his last message that is neither done nor answered, one short line each, in the language of that message. " +
                 "A part the answer gives up is missing too, unless the record shows that it was tried and really could not be " +
                 "done, or it waits for his own yes. The language and the form he asked for count as parts. Nothing that he did " +
                 "not ask for; a question back to him is complete when the work truly depends on it. An answer that speaks about its " +

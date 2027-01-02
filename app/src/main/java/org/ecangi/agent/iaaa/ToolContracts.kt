@@ -9,7 +9,7 @@ data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> =
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int,
     val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null,
-    val lastCallUsed: Boolean = false) // turn: C5 B3 verdict scope
+    val lastCallUsed: Boolean = false, val left: List<String> = emptyList()) // left: what the last check still missed; turn: C5 B3 verdict scope
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }

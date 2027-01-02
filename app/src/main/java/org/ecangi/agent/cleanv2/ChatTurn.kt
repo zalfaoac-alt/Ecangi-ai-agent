@@ -153,7 +153,7 @@ object ChatTurn {
                 omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
             .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
-        var found: org.ecangi.agent.iaaa.mind.CompletionJudge.Finding? = null
+        var found: org.ecangi.agent.iaaa.mind.CompletionJudge.Finding? = null; var left = emptyList<String>()
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         val answer = try { kotlinx.coroutines.withContext(
             org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData(reasoningContext) + org.ecangi.agent.iaaa.mind.LimitsReading(provider)) { NativeToolOrchestrator(
@@ -173,7 +173,7 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = ChatResearchReview.reviewerFor(provider, question) { found = it },
+            reviewer = ChatResearchReview.reviewerFor(provider, question, { left = it }) { found = it },
             preferOriginal = ::preferOriginal,
             researchHandoff = org.ecangi.agent.iaaa.research.ResearchBackgroundHandoff.forTurn(context, prompt, temporary),
             allowModules = !temporary, cognitionCurrent = { cognitionGeneration != null &&
@@ -191,7 +191,7 @@ object ChatTurn {
         SkillKeeper.learn(context, provider, question, answer.toolResults, found)
         SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
-        return org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer, permit = learning)
+        return org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer, permit = learning).copy(left = left)
     }
     internal fun savedProvenance(question: String, previous: List<ChatMessage>): AgentAnswer? =
         ReplyFollowUp.provenanceAnswer(question, previous.lastOrNull { it.role == "assistant" }?.verification)
@@ -239,7 +239,7 @@ object ChatTurn {
             response.toolResults, question)
         val labelled = SourceNotice.attach(MemoryAnswerLabel.attach(guarded, response.toolResults, question), response.toolResults, question)
         val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel,
-            research = ResearchReports.started(response.toolResults)))
+            research = ResearchReports.started(response.toolResults))).let { org.ecangi.agent.iaaa.mind.WhatIsLeft.attach(it, response.left) }
         val notice = CouncilReceipt.notice(response)
         if (notice.isBlank()) return rendered
         fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()

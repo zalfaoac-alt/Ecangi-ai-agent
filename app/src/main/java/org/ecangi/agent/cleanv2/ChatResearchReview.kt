@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.mind.CompletionJudge
 import org.ecangi.agent.iaaa.mind.FromMemory
 import org.ecangi.agent.iaaa.mind.OwnerRequest
+import org.ecangi.agent.iaaa.mind.WhatIsLeft
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
@@ -54,7 +55,7 @@ internal object ChatResearchReview {
     }
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String,
-                    judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? {
+                    left: (List<String>) -> Unit = {}, judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? {
         var before: CompletionJudge.Finding? = null
         var worked = -1
         var memoryAsked = false
@@ -78,13 +79,16 @@ internal object ChatResearchReview {
         val again = before.let { it == null || records.size > worked || (work?.points ?: 0) < it.points }
         // Nothing was gained without new work: he gets the earlier answer, unless it said something that was not so.
         val first = before
-        kotlin.coroutines.coroutineContext[CompletionJudge.Best]?.earlier = previous?.takeIf { work != null && first != null && records.size == worked &&
+        val earlier = previous?.takeIf { work != null && first != null && records.size == worked &&
             first.untrue.isEmpty() && first.contradictions.isEmpty() && work.points >= first.points }
+        kotlin.coroutines.coroutineContext[CompletionJudge.Best]?.earlier = earlier
         before = work; worked = records.size
         // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
         val evidence = unread?.let { it + " " + SAME_FORM } ?: review(text, records)
         val unfinished = CompletionJudge.request(work).takeIf { again }
         previous = text.takeIf { unfinished != null && evidence == null }
+        // What goes back may still be corrected; only what stays when nothing goes back is told to him.
+        left(if (unfinished != null || evidence != null) emptyList() else WhatIsLeft.of(if (earlier != null) first else work))
         unfinished?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
     }
     }

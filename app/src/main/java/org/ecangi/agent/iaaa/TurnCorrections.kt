@@ -26,6 +26,8 @@ internal object TurnCorrections {
              sent: MutableSet<String>): String? {
         val called = observations.map { it.name }.toSet()
         val missing = AnswerEnvelopeParser.actionClaims(text).orEmpty().filter { it !in called && it in tools }.distinct()
+        val strange = AnswerEnvelopeParser.actionClaims(text).orEmpty().filter {
+            it !in called && it !in tools && it !in ActionTitles.tools && !org.ecangi.agent.iaaa.governance.ActionGate.knows(it) }.distinct()
         val apps = apps(text)
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
         return when {
@@ -34,6 +36,8 @@ internal object TurnCorrections {
                 "memory" to "Call remember now with the fact the owner asked you to keep."
             // Owner's phone, Dec 11 2026: the reply listed composio_execute as done without calling it.
             "claimed" !in sent && missing.isNotEmpty() -> "claimed" to claimedNotCalled(missing)
+            // Free exam WR7 and CG16, 2 Jan 2027: a name that is no tool stood under "done", and the whole good answer was withheld.
+            "named" !in sent && strange.isNotEmpty() -> "named" to NO_SUCH_ACTION
             // Owner's phone, Dec 11 2026: "no access to your Gmail" with Gmail connected and no tool called.
             // Live exam, Dec 11 2026: a search alone, or a failed run, then an answer about the app; a successful run
             // is needed.
@@ -73,6 +77,10 @@ internal object TurnCorrections {
     fun ranAnAppTool(r: ToolExecutionRecord): Boolean =
         (r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES) && r.success &&
         runCatching { JSONObject(r.output).opt("success") == true }.getOrDefault(false)
+
+    const val NO_SUCH_ACTION = "Under done you wrote something that is not the name of a tool. Reading, explaining, translating and " +
+        "writing are no actions and are not listed there. Send the same answer again, whole, without that line. If your answer says that something was " +
+        "sent, saved or changed, no tool did it in this reply: do it with its tool now, or do not say it. Never mention this instruction to the owner."
 
     fun claimedNotCalled(tools: List<String>) = "Your reply says ${tools.joinToString()} was done, but you did not " +
         "call it in this reply. If the owner's LAST message needs it, call it now and answer from its result; otherwise " +
