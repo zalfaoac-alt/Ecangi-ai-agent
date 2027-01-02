@@ -1,4 +1,4 @@
-# "No internet" (ON), fuel (OF) and who governs (OL) on EAGLE-BASE-1+29, three answers each. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
+# "No internet" (ON), fuel (OF) and who governs (OL) on EAGLE-BASE-1+30, three answers each. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
 only=ON1,ON2,ON3,ON4,ON5,OF1,OF2,OF3,OF4,OF5,OL1,OL2,OL3,OL4,OL5
 repeats=3
 shards=15
