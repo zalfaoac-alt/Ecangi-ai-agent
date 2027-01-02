@@ -9,7 +9,9 @@ import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -21,17 +23,20 @@ class ProviderAuthorityDifferentialTest {
     @get:Rule val tmp = TemporaryFolder()
     private val day = LocalDate.now()
     private val prior = UsageLedger.Day(2, 30, 4, 6)
-    private val message = JSONArray().put(JSONObject().put("role", "system").put("content", IAAAPrompts.OPENING + "rules"))
+    private val message = JSONArray().put(JSONObject().put("role", "system").put("content", IAAAPrompts.OPENING +
+        "rules"))
         .put(JSONObject().put("role", "user").put("content", "synthetic question"))
     private class Route(primary: LLMProvider, enabled: () -> Boolean) {
         var free = 0
         var gemini = 0
         val rest = PrimaryRest { 0L }
-        val wrapper = GeminiFallbackProvider(primary, { gemini++; error("legacy fallback forbidden for this mode") }, { true })
+        val wrapper = GeminiFallbackProvider(primary, { gemini++; error("legacy fallback forbidden for this mode") },
+            { true })
         init {
             wrapper.paidFirst = PaidFirstRoute(enabled, {
                 listOf(FreeFirstRoute.Candidate("owner-approved-free", { true }, object : LLMProvider {
-                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray,
+                        toolChoice: String): ModelTurn {
                         free++
                         return ModelTurn("synthetic free answer")
                     }
@@ -54,7 +59,8 @@ class ProviderAuthorityDifferentialTest {
         val route = Route(DeepSeekNativeProvider({ "synthetic-not-real" }, client = client)) { true }
         assertTrue(dir.renameTo(held))
         dir.writeText("synthetic obstacle")
-        val e = try { runCatching { ModelTransportRetry.complete(route.wrapper, message, JSONArray(), "none") }.exceptionOrNull() }
+        val e = try { runCatching { ModelTransportRetry.complete(route.wrapper, message, JSONArray(), "none") }
+            .exceptionOrNull() }
             finally { if (dir.isFile) assertTrue(dir.delete()); assertTrue(held.renameTo(dir)) }
         assertTrue(e is ProviderFailure.Unavailable)
         assertEquals(0, primaryWire)
@@ -70,7 +76,8 @@ class ProviderAuthorityDifferentialTest {
             ledger.add(day, prior)
             var primaryWire = 0
             var charge = 0
-            val spend = SpendInterceptor({ SpendMeter.Status(0, 0, false, 0) }, { _, _ -> charge++ }, { "synthetic budget" })
+            val spend = SpendInterceptor({ SpendMeter.Status(0, 0, false, 0) }, { _, _ -> charge++ },
+                { "synthetic budget" })
             val client = OkHttpClient.Builder().addInterceptor(ledger).addInterceptor(spend).addInterceptor {
                 primaryWire++
                 error("budget refused before wire")

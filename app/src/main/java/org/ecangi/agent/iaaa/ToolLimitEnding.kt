@@ -4,11 +4,15 @@ import org.json.JSONObject
 import java.util.Locale
 
 object ToolLimitEnding {
-    private val french = setOf("le", "la", "les", "un", "une", "des", "du", "de", "et", "est", "sont", "dans", "pour", "avec", "sur", "quel", "quelle", "quels", "quelles", "qui", "que", "quoi", "comment", "combien", "pourquoi", "vous", "nous", "je", "ce", "cette", "ces", "au", "aux", "en", "il", "elle", "pas", "d", "l")
-    private val english = setOf("the", "a", "an", "of", "and", "is", "are", "in", "for", "with", "on", "what", "which", "who", "how", "why", "you", "we", "i", "this", "that", "these", "to", "it", "not", "was", "were", "do", "does")
+    private val french = setOf("le", "la", "les", "un", "une", "des", "du", "de", "et", "est", "sont", "dans", "pour",
+        "avec", "sur", "quel", "quelle", "quels", "quelles", "qui", "que", "quoi", "comment", "combien", "pourquoi",
+        "vous", "nous", "je", "ce", "cette", "ces", "au", "aux", "en", "il", "elle", "pas", "d", "l")
+    private val english = setOf("the", "a", "an", "of", "and", "is", "are", "in", "for", "with", "on", "what", "which",
+        "who", "how", "why", "you", "we", "i", "this", "that", "these", "to", "it", "not", "was", "were", "do", "does")
 
     fun languageOf(question: String): String {
-        if (question.any { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }) return "ar"
+        if (question.any { it.isLetter() && Character.UnicodeScript.of(
+            it.code) == Character.UnicodeScript.ARABIC }) return "ar"
         val words = Regex("[\\p{L}]+").findAll(question.lowercase(Locale.ROOT)).map { it.value }.toList()
         return if (words.count { it in french } > words.count { it in english }) "fr" else "en"
     }
@@ -17,7 +21,8 @@ object ToolLimitEnding {
 
     fun fallbackHeader(lang: String): String = when (lang) {
         "ar" -> "بحث جزئي فقط (%s). ما يلي مقتطفات غير متحقق منها من المصادر، وليس جوابًا نهائيًا."
-        "fr" -> "Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et ne constituent pas une réponse finale."
+        "fr" -> "Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et ne " +
+            "constituent pas une réponse finale."
         else -> "Partial research only (%s). The following are unverified source extracts, not a final answer."
     }
 
@@ -29,7 +34,8 @@ object ToolLimitEnding {
     }
     /** How the two reasons begin that Eagle itself gives for an ending like this one. */
     private const val LIMIT = "Research reached its"
-    private val LIMIT_WORDS = Triple("بلغ البحث حده", "la recherche a atteint sa limite", "the research reached its limit")
+    private val LIMIT_WORDS = Triple("بلغ البحث حده", "la recherche a atteint sa limite",
+        "the research reached its limit")
     private val PAGE = Triple("الصفحة", "Page", "Page")
     private val SOURCE = Triple("المصدر", "Source", "Source")
     private val EXTRACT = Triple("مقتطف (غير متحقق منه)", "Extrait (non vérifié)", "Extract (unverified)")

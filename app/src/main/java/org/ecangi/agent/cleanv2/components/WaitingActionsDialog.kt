@@ -39,7 +39,8 @@ internal fun waitingActionsDialog(context: Context, memory: SovereignMemory, app
     var hidden by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
-    suspend fun reload() { items = offMain { runCatching { store.all() } }.getOrElse { said = tr("تعذّرت قراءة ما ينتظر موافقتك."); emptyList() } }
+    suspend fun reload() { items = offMain { runCatching { store.all() } }.getOrElse {
+        said = tr("تعذّرت قراءة ما ينتظر موافقتك."); emptyList() } }
     LaunchedEffect(store) { reload() }
     // While a tool shows a card of its own (an account, a message), that card is the only one in front of him.
     if (hidden || running || items.isEmpty() && said == null) return
@@ -53,8 +54,10 @@ internal fun waitingActionsDialog(context: Context, memory: SovereignMemory, app
                     waitingItem(item, context, yes = {
                         running = true
                         scope.launch {
-                            said = runCatching { waitingOutcome(offMain { WaitingRun.forApp(context, memory, approvals).run(item.id) }) }
-                                .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else tr("لم ينجح") }
+                            said = runCatching { waitingOutcome(
+                                offMain { WaitingRun.forApp(context, memory, approvals).run(item.id) }) }
+                                .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else
+                                    tr("لم ينجح") }
                             running = false; reload()
                         }
                     }, no = { scope.launch { offMain { runCatching { store.take(item.id) } }; reload() } })
@@ -69,11 +72,14 @@ internal fun waitingActionsDialog(context: Context, memory: SovereignMemory, app
 private fun waitingItem(item: WaitingActions.Item, context: Context, yes: () -> Unit, no: () -> Unit) {
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val arguments = remember(item.id) { runCatching { JSONObject(item.arguments) }.getOrDefault(JSONObject()) }
-    val request = remember(item.id) { SessionToolApproval.describe(NativeToolCall(item.id, item.tool, item.arguments), arguments,
+    val request = remember(item.id) { SessionToolApproval.describe(NativeToolCall(item.id, item.tool, item.arguments),
+        arguments,
         preview = AppPreviews.of(item.tool, context)) }
     Text(approvalTitleIn(item.tool, arabic), style = MaterialTheme.typography.titleSmall)
-    Text(org.ecangi.agent.iaaa.diag.Stamp.full(item.at) + " · «${item.said.take(MOST_WORDS)}»", style = MaterialTheme.typography.bodySmall)
-    ActionLogWords.after(item.after)?.let { Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    Text(org.ecangi.agent.iaaa.diag.Stamp.full(item.at) + " · «${item.said.take(MOST_WORDS)}»", style =
+        MaterialTheme.typography.bodySmall)
+    ActionLogWords.after(item.after)?.let { Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall) }
     approvalPreviewText(request, arabic)
     Row {
         TextButton(onClick = yes) { Text(tr("نفّذ")) }

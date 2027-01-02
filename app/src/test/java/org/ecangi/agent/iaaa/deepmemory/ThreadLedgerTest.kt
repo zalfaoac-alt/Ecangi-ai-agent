@@ -2,7 +2,12 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.iaaa.deepmemory.ThreadLedger.Kind
 import org.ecangi.agent.iaaa.deepmemory.ThreadLedger.Note
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -13,7 +18,8 @@ class ThreadLedgerTest {
     private val file get() = File(tmp.root, "topics.json")
     private val ledger get() = ThreadLedger(file)
 
-    private fun start() = ledger.keep(Note(null, "شقة طرابلس", listOf(Kind.GOAL to "شراء شقة", Kind.OPEN to "كم سعر المتر؟")), "", "c1", 100, 200)!!
+    private fun start() = ledger.keep(Note(null, "شقة طرابلس", listOf(Kind.GOAL to "شراء شقة",
+        Kind.OPEN to "كم سعر المتر؟")), "", "c1", 100, 200)!!
 
     @Test fun aCardGrowsAndEveryLineSaysWhereItCameFrom() {
         val card = start()
@@ -41,7 +47,8 @@ class ThreadLedgerTest {
 
     @Test fun projectsDoNotMixAndASecretIsNeverWritten() {
         val card = start()
-        assertNull("a card of another project is not continued", ledger.keep(Note(card.id, "", listOf(Kind.OPEN to "x y")), "عمل", "c9", 1))
+        assertNull("a card of another project is not continued",
+            ledger.keep(Note(card.id, "", listOf(Kind.OPEN to "x y")), "عمل", "c9", 1))
         ledger.keep(Note(null, "دخول", listOf(Kind.SETTLED to "كلمة السر: Abc12345")), "عمل", "c9", 1)
         assertEquals(listOf("شقة طرابلس"), ledger.visible("").map { it.title })
         assertFalse(ThreadLedger.encode(ledger.all()).toString().contains("Abc12345"))
@@ -59,7 +66,8 @@ class ThreadLedgerTest {
 
     @Test fun heClosesDropsRenamesAndDeletes() {
         val card = start(); val open = card.lines.first { it.kind == Kind.OPEN }
-        assertTrue(ledger.settle(card.id, open.id, true)); assertTrue(ledger.all().single().lines.first { it.id == open.id }.done)
+        assertTrue(ledger.settle(card.id, open.id, true)); assertTrue(ledger.all().single().lines.first {
+            it.id == open.id }.done)
         assertTrue(ledger.drop(card.id, open.id)); assertEquals(1, ledger.all().single().lines.size)
         assertTrue(ledger.rename(card.id, "بيت")); assertFalse(ledger.rename(card.id, " "))
         assertFalse(ledger.write(card.id, null, Kind.OPEN, "  "))
@@ -118,7 +126,8 @@ class ThreadLedgerTest {
         ledger.write(card.id, null, Kind.DECISION, "قراري")
         ledger.follow("c2", "سكن", 500)
         assertEquals(listOf("الميزانية 90 ألف"), ledger.visible("سكن").single().lines.map { it.text })
-        assertEquals(setOf("شراء شقة", "كم سعر المتر؟", "قراري"), ledger.visible("").single().lines.map { it.text }.toSet())
+        assertEquals(setOf("شراء شقة", "كم سعر المتر؟", "قراري"), ledger.visible("").single().lines.map { it.text }
+            .toSet())
         ledger.follow("c2", "سكن", 600)
         assertEquals("once", 2, ledger.all().size)
     }
@@ -127,7 +136,8 @@ class ThreadLedgerTest {
     @Test fun anAddedLineMovesTheDateAndTheSameWordsAreWrittenOnce() {
         val card = start()
         Thread.sleep(3)
-        val after = ledger.keep(Note(card.id, "", listOf(Kind.GOAL to "  شراء   شقة ", Kind.DECISION to "الميزانية 90 ألف")), "", "c1", 300, 400)!!
+        val after = ledger.keep(Note(card.id, "", listOf(Kind.GOAL to "  شراء   شقة ",
+            Kind.DECISION to "الميزانية 90 ألف")), "", "c1", 300, 400)!!
         assertEquals(3, after.lines.size)
         assertTrue(after.updated > card.updated)
     }

@@ -119,7 +119,8 @@ class ReturnedToolResultTest {
     /** His complaint: a long page was cut and the rest never read. The model now asks for the next part by position. */
     @Test fun aLongPageReachesTheModelWholePartByPartAndTheReceiptKeepsItAll() {
         val text = (1..9_000).joinToString("\n") { "line \"$it\" of the report" }
-        fun receipt(from: Int) = org.json.JSONObject().put("success", true).put("url", "https://a.example/").put("text", text)
+        fun receipt(from: Int) = org.json.JSONObject().put("success", true).put("url", "https://a.example/").put(
+            "text", text)
             .apply { if (from > 0) put("from", from) }.toString()
         val read = StringBuilder()
         var from = 0
@@ -144,6 +145,7 @@ class ReturnedToolResultTest {
             val told = ReturnedToolResult.modelOutput(ToolExecutionRecord("c", "web_search", false, code))
             assertTrue(told, told.startsWith("$code: he ") && "No tool is broken" in told)
         }
-        assertEquals("UNAVAILABLE", ReturnedToolResult.modelOutput(ToolExecutionRecord("c", "web_search", false, "UNAVAILABLE")))
+        assertEquals("UNAVAILABLE", ReturnedToolResult.modelOutput(ToolExecutionRecord("c", "web_search", false,
+            "UNAVAILABLE")))
     }
 }

@@ -105,7 +105,8 @@ class DeepResearchPipelineTest {
                 }).toString()
                 p.contains("For each numbered item") -> """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}"""
                 else -> JSONObject().put("mode", "research")
-                    .put("answer", "Restaurants in France apply a 10% VAT rate to on-site dining [1]. One travel blog reports 5.5 percent instead [2].")
+                    .put("answer", "Restaurants in France apply a 10% VAT rate to on-site dining [1]. One travel " +
+                        "blog reports 5.5 percent instead [2].")
                     .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", official).put("quote",
                         frQuote))
                         .put(JSONObject().put("n", 2).put("sourceId", blog).put("quote", blogQuote))).toString()
@@ -120,7 +121,8 @@ class DeepResearchPipelineTest {
             .run("What VAT rate applies to restaurants in France in 2025?", JSONArray())!!
         // The planner is told to choose languages by where the evidence is; its (scripted) French query reaches search
         // as is.
-        assertTrue(prompts.any { "Write the web searches" in it && it.contains("Choose each query's language by where the evidence is") })
+        assertTrue(prompts.any { "Write the web searches" in it && it.contains(
+            "Choose each query's language by where the evidence is") })
         assertTrue(searches.contains("taux TVA restauration France 2025"))
         val report = prompts.first { it.startsWith("Owner's request") }
         assertTrue("original-language quote", report.contains(frQuote))

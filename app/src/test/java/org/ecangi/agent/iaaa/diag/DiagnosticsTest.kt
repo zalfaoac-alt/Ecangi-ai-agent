@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.diag
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -71,7 +74,8 @@ class DiagnosticsTest {
                 override suspend fun execute(arguments: JSONObject) = reply
             }
             NativeToolOrchestrator(object : LLMProvider {
-                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = replies.removeFirst()
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                    replies.removeFirst()
             }, listOf(tool("read_saved_file", """{"success":false,"error":{"code":"NOT_FOUND"}}"""), tool("list_saved_files", "{}")),
                 mapOf("read_saved_file" to ToolPermission.READ_ONLY, "list_saved_files" to ToolPermission.READ_ONLY),
                 allowModules = false).run("read it")

@@ -14,11 +14,14 @@ class FreeAnswerTest {
     private val a = "11111111-1111-4111-8111-111111111111"
     private val b = "22222222-2222-4222-8222-222222222222"
     private fun page(id: String, text: String) = ToolExecutionRecord(id, "read_web_page", true,
-        JSONObject().put("success", true).put("sourceId", id).put("url", "https://x.example/$id").put("text", text).toString())
+        JSONObject().put("success", true).put("sourceId", id).put("url", "https://x.example/$id").put("text", text)
+            .toString())
     private val rent = page(a, "Beirut report. The average rent in Beirut reached 850 dollars in 2026. Demand for small flats grew strongly during the summer.")
-    private val jobs = page(b, "The agency counted 1,240 open jobs in software. Employers asked mostly for cloud skills.")
+    private val jobs = page(b,
+        "The agency counted 1,240 open jobs in software. Employers asked mostly for cloud skills.")
     private fun checked(text: String, records: List<ToolExecutionRecord>) =
-        (AnswerVerification.assemble(FreeAnswer.form(text, records), records, AnswerSourceFlow().sessionSources(records))
+        (AnswerVerification.assemble(FreeAnswer.form(text, records), records, AnswerSourceFlow().sessionSources(
+            records))
             as ChatAnswerAssembler.Outcome.Verified).result
 
     @Test fun talkIsTalkAndNothingIsAddedToIt() {
@@ -29,13 +32,15 @@ class FreeAnswerTest {
     }
 
     @Test fun whatHeSaysInBracketsOrUnderAHeadingStaysHis() {
-        listOf("[x] done, [ ] open", "Title\n===\nText below", "```json\n{\"a\":1}\n```\nThat is the file.", "{curly} start").forEach {
+        listOf("[x] done, [ ] open", "Title\n===\nText below", "```json\n{\"a\":1}\n```\nThat is the file.",
+            "{curly} start").forEach {
             assertEquals(it, JSONObject(FreeAnswer.form(it, emptyList())).getString("answer"))
         }
     }
 
     @Test fun aPageNumberIsEnoughAndEagleFindsTheSentence() {
-        val r = checked("Rent in Beirut averaged 850 dollars in 2026 [1].\nThere are 1,240 open software jobs [2].", listOf(rent, jobs))
+        val r = checked("Rent in Beirut averaged 850 dollars in 2026 [1].\nThere are 1,240 open software jobs [2].",
+            listOf(rent, jobs))
         assertEquals(listOf(a, b), r.validCitations.values.map { it.sourceId })
         assertTrue(r.validCitations.getValue(1).quote!!.contains("reached 850 dollars"))
         assertTrue(r.validCitations.getValue(2).quote!!.contains("counted 1,240 open jobs"))
@@ -44,13 +49,15 @@ class FreeAnswerTest {
     }
 
     @Test fun twoSentencesOfOnePageGetTheirOwnEvidence() {
-        val r = checked("The average rent in Beirut reached 850 dollars in 2026 [1]. Demand for small flats grew strongly during the summer [1].", listOf(rent))
+        val r = checked("The average rent in Beirut reached 850 dollars in 2026 [1]. Demand for small flats grew " +
+            "strongly during the summer [1].", listOf(rent))
         assertEquals(listOf(listOf(1), listOf(2)), r.segments.map { it.markers })
         assertEquals(listOf(CitedAnswerVerifier.Status.SUPPORTED), r.segments.map { it.status }.distinct())
     }
 
     @Test fun aPageNeverReadLeavesNoNumberBehind() {
-        val r = checked("The average rent in Beirut reached 850 dollars in 2026 [1]. Taxes will rise [7].", listOf(rent))
+        val r = checked("The average rent in Beirut reached 850 dollars in 2026 [1]. Taxes will rise [7].",
+            listOf(rent))
         assertEquals("Taxes will rise.", r.segments[1].text.replace(" .", "."))
         assertTrue(r.segments[1].markers.isEmpty())
     }
@@ -96,8 +103,10 @@ class FreeAnswerTest {
     @Test fun aReportWithMoreThanNinetyNineReferencesKeepsThemAll() {
         fun word(n: Int) = "w" + n.toString().map { 'a' + (it - '0') }.joinToString("")
         for (count in listOf(98, 99, 100, 130)) {
-            val records = (1..count).map { page("%08d-1111-4111-8111-111111111111".format(it), "The harbour ${word(it)} was reopened in spring after long works.") }
-            val result = checked((1..count).joinToString("\n\n") { "The harbour ${word(it)} was reopened in spring after long works [$it]." }, records)
+            val records = (1..count).map { page("%08d-1111-4111-8111-111111111111".format(it),
+                "The harbour ${word(it)} was reopened in spring after long works.") }
+            val result = checked((1..count).joinToString("\n\n") {
+                "The harbour ${word(it)} was reopened in spring after long works [$it]." }, records)
             assertEquals(count, result.validCitations.size)
             assertEquals(count, result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED })
         }

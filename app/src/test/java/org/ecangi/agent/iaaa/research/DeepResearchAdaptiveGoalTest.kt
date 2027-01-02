@@ -64,7 +64,8 @@ class DeepResearchAdaptiveGoalTest {
                         trace.reviews++
                         val found = p.contains(salaryA) && p.contains(salaryB)
                         val goals = JSONArray().put(JSONObject().put("requestQuote", "list current research jobs")
-                            .put("status", "covered").put("answerQuote", "$initial [1]").put("citations", JSONArray(listOf(1))))
+                            .put("status", "covered").put("answerQuote", "$initial [1]").put(
+                                "citations", JSONArray(listOf(1))))
                         goals.put(JSONObject().put("requestQuote", "compare their salaries")
                             .put("status", if (found) "covered" else "missing")
                             .put("answerQuote", if (found) "$salaryA [3]\n$salaryB [4]" else "")
@@ -85,9 +86,11 @@ class DeepResearchAdaptiveGoalTest {
                         val keys = if (p.contains(salaryA) && p.contains(salaryB))
                             listOf("a", "b", "c", "d") else listOf("a", "b")
                         JSONObject().put("mode", "research")
-                            .put("answer", keys.mapIndexed { i, key -> "${pages.getValue(key)} [${i + 1}]" }.joinToString("\n"))
+                            .put("answer", keys.mapIndexed { i, key -> "${pages.getValue(key)} [${i + 1}]" }
+                                .joinToString("\n"))
                             .put("citations", JSONArray(keys.mapIndexed { i, key ->
-                                JSONObject().put("n", i + 1).put("sourceId", ids.getValue(key)).put("quote", pages.getValue(key))
+                                JSONObject().put("n", i + 1).put("sourceId", ids.getValue(key)).put(
+                                    "quote", pages.getValue(key))
                             })).toString()
                     }
                     "Split the request" in p || "Judge the state" in p || "Which of these pages" in p -> "{}"

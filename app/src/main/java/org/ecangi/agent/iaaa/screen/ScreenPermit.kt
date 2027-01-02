@@ -5,7 +5,8 @@ package org.ecangi.agent.iaaa.screen
  * then ends it for good, so switching back on allows new work but never revives an old tap, typing or reading.
  * It also carries his yes: to work in one money app during [run], and to one element, for this operation alone.
  */
-internal class ScreenPermit private constructor(private val stops: Long, private val switchOffs: Long, private val run: ScreenRun?) {
+internal class ScreenPermit private constructor(private val stops: Long, private val switchOffs: Long,
+    private val run: ScreenRun?) {
     @Volatile private var approved: ScreenElement? = null
 
     fun valid(): Boolean = !ScreenPolicy.stopped.get() && !ScreenPolicy.moduleOff.get() &&

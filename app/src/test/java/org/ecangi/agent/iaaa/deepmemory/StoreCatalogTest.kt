@@ -13,7 +13,8 @@ class StoreCatalogTest {
     private val prefsConstant = Regex("getSharedPreferences\\(([A-Z_][A-Z0-9_]*)\\s*[,)]")
     private fun constant(text: String, id: String) =
         Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
-    // Generic suffixes, the trash companion and the files inside the library's and the meaning folder are not store names.
+    // Generic suffixes, the trash companion and the files inside the library's and the meaning folder are not store
+    // names.
     private val ignored = setOf(".json", "_trash.json", ".pages.json", "index.json", "learnt.json", "write.ahead.json")
 
     private fun sourceNames(): Set<String> {
@@ -77,7 +78,8 @@ class StoreCatalogTest {
 
     @Test fun integratedRadarOvernightAndStopStateNeverReplayAcrossBackup() {
         val entries = StoreCatalog.entries.associateBy { it.name }
-        listOf("radar_state.json", "overnight_plan.json", "eagle_stop_guard.created", "background-research").forEach { name ->
+        listOf("radar_state.json", "overnight_plan.json", "eagle_stop_guard.created", "background-research").forEach {
+            name ->
             assertEquals(StoreCatalog.Class.EXCLUDED, entries[name]?.cls)
             assertTrue(name !in StoreCatalog.CORE + BackupExtras.covered)
         }

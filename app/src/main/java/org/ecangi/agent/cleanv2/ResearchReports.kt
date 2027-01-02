@@ -30,7 +30,8 @@ internal object ResearchReports {
         if (news.isEmpty()) return sessions
         var changed = false
         val next = sessions.map { session ->
-            val fresh = session.messages.mapNotNull { it.research }.groupingBy { it }.eachCount().filterValues { it == 1 }.keys
+            val fresh = session.messages.mapNotNull { it.research }.groupingBy { it }.eachCount().filterValues {
+                it == 1 }.keys
                 .mapNotNull { id -> news[id]?.let { id to it } }
                 .filter { (id, said) -> session.messages.none { it.progress == id && it.timestamp >= said.at } }
             if (fresh.isEmpty()) session else {
@@ -55,7 +56,8 @@ internal object ResearchReports {
             if (waiting.isEmpty()) session else {
                 changed = true
                 val ended = waiting.map { it.id }.toSet()
-                session.copy(messages = session.messages.filterNot { it.progress in ended } + waiting.mapIndexed { i, task -> message(task, now + i) },
+                session.copy(messages = session.messages.filterNot { it.progress in ended } +
+                    waiting.mapIndexed { i, task -> message(task, now + i) },
                     updatedAt = now)
             }
         }

@@ -135,7 +135,8 @@ class OwnerProtocolTest {
         assertEquals("DENIED_BY_OWNER", pending.await())
     }
 
-    // His rule of 1 Jan 2027: what stays inside the phone runs in his absence; what leaves it, costs or deletes waits for him.
+    // His rule of 1 Jan 2027: what stays inside the phone runs in his absence; what leaves it, costs or deletes waits
+    // for him.
     @Test fun aScheduledRunDoesWhatStaysInsideAndAsksForTheRest() = runBlocking {
         val auth = Recording()
         kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {

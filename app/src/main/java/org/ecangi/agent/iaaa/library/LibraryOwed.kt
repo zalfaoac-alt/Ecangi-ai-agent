@@ -25,7 +25,11 @@ internal class LibraryOwed(private val names: Names, private val tell: (question
         retry(library)
         val id = kept.first.id
         val failure = runCatching { check(library.keep(kept.first, kept.second)) }.exceptionOrNull()
-        if (failure == null) { waiting -= id; if (id in names.read()) names.save(names.read() - id); return true }
+        if (failure == null) {
+            waiting -= id
+            if (id in names.read()) names.save(names.read() - id)
+            return true
+        }
         val told = id in names.read()
         waiting[id] = kept
         names.save(names.read() + (id to kept.first.question))
@@ -35,8 +39,10 @@ internal class LibraryOwed(private val names: Names, private val tell: (question
 
     /** What still could not be kept, by its question. */
     @Synchronized fun retry(library: ResearchLibrary): Collection<String> {
-        waiting.values.toList().filter { (item, pages) -> runCatching { library.keep(item, pages) }.getOrDefault(false) }
-            .map { it.first.id }.let { done -> if (done.isNotEmpty()) { waiting -= done.toSet(); names.save(names.read() - done.toSet()) } }
+        waiting.values.toList().filter { (item, pages) -> runCatching { library.keep(item, pages) }.getOrDefault(
+            false) }
+            .map { it.first.id }.let { done -> if (done.isNotEmpty()) { waiting -= done.toSet()
+                names.save(names.read() - done.toSet()) } }
         return names.read().values
     }
 
@@ -50,8 +56,10 @@ internal class LibraryOwed(private val names: Names, private val tell: (question
 
         fun of(context: Context): LibraryOwed = one ?: synchronized(this) {
             one ?: LibraryOwed(Saved(context.applicationContext)) { question, full ->
-                Notices.post(context.applicationContext, Notice(NoticeKind.BACKUP, "library-owed", tr("بحث لم يُحفظ في المكتبة"),
-                    (if (full) tr("الهاتف ممتلئ، فلم أحفظ: %s", question.take(SHOWN)) else tr("تعذّر حفظ: %s", question.take(SHOWN))) + " " +
+                Notices.post(context.applicationContext, Notice(NoticeKind.BACKUP, "library-owed",
+                    tr("بحث لم يُحفظ في المكتبة"),
+                    (if (full) tr("الهاتف ممتلئ، فلم أحفظ: %s", question.take(SHOWN)) else
+                        tr("تعذّر حفظ: %s", question.take(SHOWN))) + " " +
                         tr("جوابه باقٍ في المحادثة، وسأحاول حفظه من جديد."), NoticePlace.LIBRARY))
             }.also { one = it }
         }
@@ -65,8 +73,10 @@ internal class LibraryOwed(private val names: Names, private val tell: (question
     private class Saved(private val context: Context) : Names {
         private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         override fun read(): Map<String, String> = runCatching {
-            org.json.JSONObject(prefs().getString(KEY, null) ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
+            org.json.JSONObject(prefs().getString(KEY, null) ?: "{}").let {
+                o -> o.keys().asSequence().associateWith { o.getString(it) } }
         }.getOrDefault(emptyMap())
-        override fun save(all: Map<String, String>) { prefs().edit().putString(KEY, org.json.JSONObject(all).toString()).apply() }
+        override fun save(all: Map<String, String>) { prefs().edit().putString(KEY, org.json.JSONObject(all).toString())
+            .apply() }
     }
 }

@@ -142,19 +142,6 @@ internal object DocumentPdfWriter {
             restoreToCount(marker)
         }
 
-        private fun layout(text: String, size: Float, bold: Boolean, width: Int): StaticLayout {
-            val words = if (OoxmlDocuments.containsArabic(text)) NumberDirection.keep(text) else text
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = size
-                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            }
-            return StaticLayout.Builder.obtain(words, 0, words.length, paint, width)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-                .setIncludePad(true)
-                .build()
-        }
-
         private companion object {
             const val NUMBER = 9f
             const val CELL = 10.5f
@@ -166,4 +153,17 @@ internal object DocumentPdfWriter {
     }
 
     fun pageCount(file: File): Int = PhonePdf.open(file).use { it.pageCount }
+}
+
+private fun layout(text: String, size: Float, bold: Boolean, width: Int): StaticLayout {
+    val words = if (OoxmlDocuments.containsArabic(text)) NumberDirection.keep(text) else text
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+    return StaticLayout.Builder.obtain(words, 0, words.length, paint, width)
+        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setIncludePad(true)
+        .build()
 }

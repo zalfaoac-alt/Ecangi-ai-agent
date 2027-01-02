@@ -1,13 +1,16 @@
 package org.ecangi.agent.iaaa.watch
 
 import org.ecangi.agent.iaaa.watch.Watch.Say
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchTest {
     private val minute = 60_000L
     private val watch = Watch("w", "price of the phone in dollars", everyMinutes = 60)
-    private fun look(value: Double?, changed: Boolean = false, tell: Boolean = false, words: String = "state $value", unit: String = "USD") =
+    private fun look(value: Double?, changed: Boolean = false, tell: Boolean = false, words: String = "state $value",
+        unit: String = "USD") =
         Watch.Look(WatchState(words, value, unit), changed, tell, "news $value", "proof")
     private fun Watch.then(look: Watch.Look?, now: Long = 1000) = after(look, now)
 
@@ -66,7 +69,10 @@ class WatchTest {
         assertTrue(watch.copy(until = 4, nextAt = 5).finished(1))
     }
 
-    /** GPT, phase 2: the last moment still belongs to the watch; one millisecond later it is over, whatever was planned. */
+    /**
+     * GPT, phase 2: the last moment still belongs to the watch; one millisecond later it is over, whatever was
+     * planned.
+     */
     @Test fun theLastMomentStillCountsAndTheNextOneDoesNot() {
         val last = watch.copy(until = 1000, nextAt = 1000)
         assertFalse(last.finished(999))
@@ -85,7 +91,8 @@ class WatchTest {
     }
 
     @Test fun everyFieldSurvivesTheStore() {
-        val full = watch.copy(tellWhen = "أقل", until = 9, on = false, misses = 2, turn = 4, owed = "x").then(look(900.5)).watch
+        val full = watch.copy(tellWhen = "أقل", until = 9, on = false, misses = 2, turn = 4, owed = "x").then(
+            look(900.5)).watch
             .copy(owed = "y", told = WatchState("كلام", null, "", 3))
         assertEquals(listOf(full, watch), WatchCodec.decode(WatchCodec.encode(listOf(full, watch))))
     }

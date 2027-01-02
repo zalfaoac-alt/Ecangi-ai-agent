@@ -64,9 +64,11 @@ class ComposioReadRetryTest {
     }
 
     @Test fun aReadInAnyConnectedAppIsTriedOnceMoreAndNothingElseIs() {
-        fun sent(toolkit: String, slug: String, tier: ComposioGate.Tier = ComposioGate.Tier.READ_ONLY, priced: Boolean = false): Int {
+        fun sent(toolkit: String, slug: String, tier: ComposioGate.Tier = ComposioGate.Tier.READ_ONLY,
+            priced: Boolean = false): Int {
             val fixture = Fixture(503, 200)
-            runCatching { fixture.read(fixture.reviewed.copy(toolkit = toolkit, slug = slug, tier = tier, showsChargeWarning = priced)) }
+            runCatching { fixture.read(fixture.reviewed.copy(toolkit = toolkit, slug = slug, tier = tier,
+                showsChargeWarning = priced)) }
             return fixture.requests.size
         }
         assertEquals(2, sent("notion", "NOTION_SEARCH_PAGES"))

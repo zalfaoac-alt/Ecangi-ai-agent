@@ -17,14 +17,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Device-local, sealed event history for deterministic research replay. Long replies stand beside it ([JournalReplies]),
- * so that the length of a research is set by the research and not by this file.
- * Pending means the call may have gone out and its reply was lost. Every operation here only reads (the model, a web
- * search, a page, a sum), so asking again harms nothing and costs at most one more reply. It is asked again when the
- * job runs again, at most [MAX_TRIES] times; after that the owner decides ([allowAnotherTry]).
- * Steps that run together ([ResearchLane]) each have their own place, fixed before any of them leaves the phone, so the
- * order in which their replies arrive changes nothing. A place whose step has not been asked yet is vacant.
- * Only the current generation is accepted; a previous snapshot is NOT a valid dispatch ledger.
+ * Device-local, sealed event history for deterministic research replay. Long replies stand beside it
+ * ([JournalReplies]), so that the length of a research is set by the research and not by this file. Pending means the
+ * call may have gone out and its reply was lost. Every operation here only reads (the model, a web search, a page, a
+ * sum), so asking again harms nothing and costs at most one more reply. It is asked again when the job runs again, at
+ * most [MAX_TRIES] times; after that the owner decides ([allowAnotherTry]). Steps that run together ([ResearchLane])
+ * each have their own place, fixed before any of them leaves the phone, so the order in which their replies arrive
+ * changes nothing. A place whose step has not been asked yet is vacant. Only the current generation is accepted; a
+ * previous snapshot is NOT a valid dispatch ledger.
  */
 internal class BackgroundResearchJournal(
     private val file: File, private val taskId: String, private val version: String,
@@ -71,12 +71,14 @@ internal class BackgroundResearchJournal(
 
     private val replies = JournalReplies(file)
 
-    private fun told(row: Entry): String? = row.result ?: row.reply?.let { replies.read(it) ?: throw Blocked("RESEARCH_JOURNAL_UNREADABLE") }
+    private fun told(row: Entry): String? = row.result ?: row.reply?.let { replies.read(it) ?: throw Blocked(
+        "RESEARCH_JOURNAL_UNREADABLE") }
 
     /** A refusal stays in the history itself, because it is recognised there. */
     private fun answered(row: Entry, text: String): Entry = row.copy(result = text).let { whole ->
         if (text.length <= LONG || whole.refused) whole
-        else row.copy(reply = runCatching { replies.keep(text) }.getOrElse { throw Blocked("RESEARCH_JOURNAL_UNWRITABLE") })
+        else row.copy(reply = runCatching { replies.keep(text) }.getOrElse {
+            throw Blocked("RESEARCH_JOURNAL_UNWRITABLE") })
     }
 
     /** Only a newly authorized task initializes its unique file, before scheduling. Never reset an existing journal. */
@@ -192,7 +194,8 @@ internal class BackgroundResearchJournal(
     }
 
     private fun readBytes(): ByteArray {
-        checkJournal(file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() > 0, "RESEARCH_JOURNAL_MISSING")
+        checkJournal(file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() > 0,
+            "RESEARCH_JOURNAL_MISSING")
         return runCatching { file.readBytes() }.getOrElse { throw Blocked("RESEARCH_JOURNAL_UNREADABLE") }
     }
 
@@ -210,7 +213,8 @@ internal class BackgroundResearchJournal(
         checkJournal(returned || pending || reply != null, "RESEARCH_JOURNAL_UNREADABLE")
         val tries = row.opt("tries") as? Int ?: 1
         checkJournal(tries in 0..MAX_TRIES, "RESEARCH_JOURNAL_UNREADABLE")
-        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null, tries, reply)
+        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null,
+            tries, reply)
     }
 
     private fun write(rows: List<Entry>) {
@@ -240,7 +244,8 @@ private fun checkJournal(valid: Boolean, code: String) {
 private suspend fun invokeUncertainExternal(tries: Int, execute: suspend () -> String): String =
     try { execute() } catch (e: CancellationException) { throw e }
     catch (failure: Exception) {
-        throw BackgroundResearchJournal.Blocked(waitsForOwner(failure) ?: if (tries < BackgroundResearchJournal.MAX_TRIES)
+        throw BackgroundResearchJournal.Blocked(waitsForOwner(failure) ?:
+            if (tries < BackgroundResearchJournal.MAX_TRIES)
             BackgroundResearchJournal.INTERRUPTED else BackgroundResearchJournal.OUTCOME_UNKNOWN)
     }
 

@@ -41,12 +41,14 @@ class ReadSavedFileScopeTest {
         val tool = ReadFileNativeTool(phone)
         val args = JSONObject().put("filename", "report.txt")
         assertTrue("test history actually exists", ChatHistoryManager.loadSessions(phone).single().project == "Work")
-        val other = withContext(ChatProject("Home") + PhoneIntents.Owner("summarize my current project")) { tool.execute(args) }
+        val other = withContext(ChatProject("Home") + PhoneIntents.Owner("summarize my current project")) {
+            tool.execute(args) }
         assertFalse("alternate tool leaked another project's file", other.contains("SYNTHETIC_WORK_ONLY"))
         val mine = withContext(ChatProject("Work") + PhoneIntents.Owner("summarize my project")) { tool.execute(args) }
         assertTrue("same project must still read its saved file", mine.contains("SYNTHETIC_WORK_ONLY"))
         SecureJson.vaultForeign = true
-        val unreadable = withContext(ChatProject("Home") + PhoneIntents.Owner("summarize my project")) { tool.execute(args) }
+        val unreadable = withContext(ChatProject("Home") + PhoneIntents.Owner("summarize my project")) {
+            tool.execute(args) }
         assertFalse("unknown history is not permission", unreadable.contains("SYNTHETIC_WORK_ONLY"))
     }
 
@@ -58,10 +60,12 @@ class ReadSavedFileScopeTest {
             outputs = listOf("agent_outputs/report.txt"))), 1, project = "Work")
         SecureJson.write(File(phone.filesDir, "chat_sessions.json"), ChatHistoryManager.serialize(listOf(chat)))
         File(phone.filesDir, "agent_outputs").apply { mkdirs() }.resolve("report.txt").writeText("SYNTHETIC_WORK_ONLY")
-        File(phone.filesDir, "documents/created").apply { mkdirs() }.resolve("report.txt").writeText("SYNTHETIC_OTHER_FILE")
+        File(phone.filesDir, "documents/created").apply { mkdirs() }.resolve("report.txt").writeText(
+            "SYNTHETIC_OTHER_FILE")
         val tool = ReadFileNativeTool(phone)
         val args = JSONObject().put("filename", "report.txt")
-        suspend fun read(words: String) = withContext(ChatProject("Home") + PhoneIntents.Owner(words)) { tool.execute(args) }
+        suspend fun read(words: String) = withContext(ChatProject("Home") + PhoneIntents.Owner(words)) {
+            tool.execute(args) }
         assertFalse("different explicitly named file", read("open created/report.txt").contains("SYNTHETIC_WORK_ONLY"))
         assertFalse("bare name is physically ambiguous", read("open report.txt").contains("SYNTHETIC_WORK_ONLY"))
         assertTrue("exact owner-named file", read("open agent_outputs/report.txt").contains("SYNTHETIC_WORK_ONLY"))
@@ -82,7 +86,8 @@ class ReadSavedFileScopeTest {
         phone.start()
         val privateDir = File(phone.filesDir, "synthetic-memory").apply { mkdirs() }
         java.nio.file.Files.createSymbolicLink(File(phone.filesDir, "agent_outputs").toPath(), privateDir.toPath())
-        runCatching { SaveToFileNativeTool(phone).execute(JSONObject().put("filename", "report.txt").put("content", "synthetic write")) }
+        runCatching { SaveToFileNativeTool(phone).execute(JSONObject().put("filename", "report.txt").put("content",
+            "synthetic write")) }
         assertFalse("protected fixture folder must not be written", File(privateDir, "report.txt").exists())
     }
 }

@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** Meaning-preserving variants must share the same actual dispatch boundary. */
@@ -23,7 +23,8 @@ class PlanningScopeMetamorphicTest {
         val definitions = mutableSetOf<String>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             note?.let { note = null; return ModelTurn(null, listOf(it)) }
-            for (i in 0 until tools.length()) definitions += tools.getJSONObject(i).getJSONObject("function").getString("name")
+            for (i in 0 until tools.length()) definitions += tools.getJSONObject(i).getJSONObject("function").getString(
+                "name")
             if (first) {
                 first = false
                 return ModelTurn(null, listOf(NativeToolCall("synthetic","project_update","{}")))

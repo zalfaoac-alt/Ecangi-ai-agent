@@ -108,9 +108,11 @@ class GroqKeyStoreTest {
         assertEquals(null,watch("api.exa.ai","synthetic-wrong"))
         val late = watch("api.exa.ai","synthetic-first")!!
         store.save("synthetic-second")
-        late(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.AUTHORIZED, org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE)
+        late(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.AUTHORIZED,
+            org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE)
         assertEquals(null,store.validation())
-        watch("api.exa.ai","synthetic-second")!!(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.REFUSED, org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Basis.REQUEST_HTTP)
+        watch("api.exa.ai","synthetic-second")!!(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.REFUSED,
+            org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Basis.REQUEST_HTTP)
         assertEquals(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.REFUSED, store.validation()?.status)
     }
 }

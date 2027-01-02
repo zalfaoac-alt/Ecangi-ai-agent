@@ -309,6 +309,7 @@ class BackupRouteTest {
             assertNull(BackupRoute("One", false, backup).attempt(chat, tools, "auto"))
         }
         assertTrue(backup.seen.isEmpty())
-        withContext(asked) { assertEquals("{}", BackupRoute("One", false, backup).attempt(chat, tools, "auto")?.content) }
+        withContext(asked) { assertEquals("{}", BackupRoute("One", false, backup).attempt(chat, tools, "auto")
+            ?.content) }
     }
 }

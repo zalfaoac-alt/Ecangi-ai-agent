@@ -4,7 +4,10 @@ import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
 import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case
 import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Coverage
 import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditRuleRegistryTest {

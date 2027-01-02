@@ -12,7 +12,9 @@ import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The record of actions, sealed on this phone. It is bounded; looks at data leave first, what changed something last. */
+/**
+ * The record of actions, sealed on this phone. It is bounded; looks at data leave first, what changed something last.
+ */
 internal class ActionLog(private val file: File, private val writer: Executor = Executor { it.run() }) {
     private val lock = StorageRecovery.lockOf(file)
 

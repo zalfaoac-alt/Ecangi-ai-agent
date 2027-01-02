@@ -5,7 +5,9 @@ import org.ecangi.agent.iaaa.MemoryStore
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -108,7 +110,8 @@ class MemoryToolsTest {
     /** Nothing in the memory is not nothing at all: saved pages lie in the library. */
     @Test fun anEmptyRecallPointsToTheLibrary() = runBlocking {
         remember.execute(JSONObject().put("key", "a").put("value", "1"))
-        assertTrue("research_library" in JSONObject(recall.execute(JSONObject().put("query", "shipping"))).getString("look_also"))
+        assertTrue("research_library" in JSONObject(recall.execute(JSONObject().put("query", "shipping"))).getString(
+            "look_also"))
         assertFalse(JSONObject(recall.execute(JSONObject().put("key", "a"))).has("look_also"))
         assertFalse(JSONObject(recall.execute(JSONObject())).has("look_also"))
     }
@@ -119,7 +122,8 @@ class MemoryToolsTest {
         memory.remember("pet", "Rex")
         memory.remember("insurance", "renews in March")
         val out = JSONObject(recall.execute(JSONObject().put("query", "my dog")))
-        assertEquals(setOf("pet", "insurance"), (0..1).map { out.getJSONArray("labels_of_saved_notes").getString(it) }.toSet())
+        assertEquals(setOf("pet", "insurance"), (0..1).map { out.getJSONArray("labels_of_saved_notes").getString(it) }
+            .toSet())
         assertFalse("labels only, not what the notes say", "Rex" in out.toString())
         assertFalse(JSONObject(recall.execute(JSONObject().put("key", "pet"))).has("labels_of_saved_notes"))
     }

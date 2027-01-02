@@ -21,7 +21,8 @@ class ReplanWorkerTest {
     /** Every place that sets the next alarm and only notes a failure asks for the later try too. */
     @Test fun noFailureToPlanIsOnlyWrittenInTheLog() {
         val source = File("src/main/java/org/ecangi/agent/iaaa/schedule/ScheduledWorker.kt").readText()
-        val noted = Regex("trace\\(e\\.id, \"replan_failed\", it\\.javaClass\\.simpleName\\)(.*)").findAll(source).toList()
+        val noted = Regex("trace\\(e\\.id, \"replan_failed\", it\\.javaClass\\.simpleName\\)(.*)").findAll(source)
+            .toList()
         assertEquals(2, noted.size)
         noted.forEach { assertTrue(it.value, it.groupValues[1].contains("ReplanWorker.later")) }
         assertTrue(source.contains("if (it.getOrDefault(1) > 0) ReplanWorker.later(context)"))

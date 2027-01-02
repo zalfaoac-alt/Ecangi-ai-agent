@@ -21,7 +21,8 @@ class CouncilReceiptTest {
         val text = CouncilReceipt.block(listOf(record(answered)))
         assertTrue(text, text.contains("About 384400 km") && text.contains("About 400000 km"))
         assertTrue(text, text.contains("cut to 15 of 9000") && text.contains("stopped at its output limit"))
-        assertTrue(text, text.contains("Numbers only in DeepSeek") && text.contains("read in two ways") && !Regex("[A-Z]+_[A-Z]+").containsMatchIn(text))
+        assertTrue(text, text.contains("Numbers only in DeepSeek") && text.contains("read in two ways") &&
+            !Regex("[A-Z]+_[A-Z]+").containsMatchIn(text))
         assertTrue(text, text.contains("not proof"))
     }
 

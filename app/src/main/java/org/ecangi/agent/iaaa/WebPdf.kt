@@ -26,7 +26,8 @@ internal object WebPdf {
     }
 
     /** The pages a text from here says it could not read; null when it read them all. */
-    fun scanned(text: String): String? = text.substringAfterLast("\n\n$SCANNED", "").takeIf { it.endsWith("]") }?.dropLast(1)
+    fun scanned(text: String): String? = text.substringAfterLast("\n\n$SCANNED", "").takeIf { it.endsWith("]") }
+        ?.dropLast(1)
 
     private const val SCANNED = "[Pages without readable words: "
     private fun pages(file: File) = runBlocking { PdfFormatAdapter().pageTexts(file, Int.MAX_VALUE) }

@@ -17,7 +17,10 @@ import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

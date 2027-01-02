@@ -11,7 +11,9 @@ import org.ecangi.agent.iaaa.projects.ProjectModule
 import org.ecangi.agent.iaaa.projects.ProjectTools
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -43,7 +45,8 @@ class CrossStageProjectJourneyTest {
             fun ask(registry: ModuleRegistry, question: String, id: String, args: String, limit: String? = null) =
                 runBlocking(PhoneIntents.Owner(question)) {
                     NativeToolOrchestrator(Model(listOfNotNull(limit?.let { MindNote.limit(Limit.PLAN_ONLY, it) },
-                        NativeToolCall(id,"project_update",args))), listOf(MindNote.tool), mapOf(MindNote.permission), moduleRegistry = registry).run(question, envelopeMode = true)
+                        NativeToolCall(id,"project_update",args))), listOf(MindNote.tool), mapOf(MindNote.permission),
+                            moduleRegistry = registry).run(question, envelopeMode = true)
                 }
             val plan = ask(first, "Only plan the project without executing.", "plan", create, "without executing")
             assertFalse(plan.toolResults.last().success)

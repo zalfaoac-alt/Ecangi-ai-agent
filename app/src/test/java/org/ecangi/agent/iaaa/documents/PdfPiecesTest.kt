@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.documents
 
 import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseBlocks
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PdfPiecesTest {

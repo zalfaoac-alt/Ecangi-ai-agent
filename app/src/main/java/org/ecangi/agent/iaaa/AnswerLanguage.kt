@@ -37,7 +37,8 @@ object AnswerLanguage {
     }
 
     fun correction(question: String, answer: String): String? {
-        // Arabizi ("kifak, shu 3am ta3mel?"): the answer stays in Latin letters, Lebanese words — never forced to English.
+        // Arabizi ("kifak, shu 3am ta3mel?"): the answer stays in Latin letters, Lebanese words — never forced to
+        // English.
         if (org.ecangi.agent.iaaa.cognitive.Arabizi.detect(question) && EXPLICIT.find(question) == null &&
             !org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question)) {
             val l = answer.filter { it.isLetter() }
@@ -56,22 +57,21 @@ object AnswerLanguage {
      */
     fun correctionFor(declared: String?, answer: String, question: String): String? {
         val d = declared?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
-        val lang = when {
+        return when {
             d == "arabizi" -> {
                 val l = answer.filter { it.isLetter() }
                 val ar = l.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
-                return if (l.isNotEmpty() && ar * 100L > l.length * 30L)
+                if (l.isNotEmpty() && ar * 100L > l.length * 30L)
                     "Rewrite the whole answer in Arabizi (Lebanese Arabic in Latin letters and numbers, as the owner wrote). Keep citation numbers and quotes unchanged."
                 else null
             }
-            d == "en" || d.startsWith("english") -> "en"
-            d == "fr" || d.startsWith("french") -> "fr"
-            d.startsWith("ar") -> "ar"
-            d.isNotEmpty() -> return null   // any other language he wanted: the mind's own choice stands
+            d == "en" || d.startsWith("english") -> check("en", answer)
+            d == "fr" || d.startsWith("french") -> check("fr", answer)
+            d.startsWith("ar") -> check("ar", answer)
+            d.isNotEmpty() -> null   // any other language he wanted: the mind's own choice stands
             // Not stated: the script he wrote in (letters, not a word list).
-            else -> ToolLimitEnding.languageOf(question)
+            else -> check(ToolLimitEnding.languageOf(question), answer)
         }
-        return check(lang, answer)
     }
 
     private fun check(lang: String, answer: String): String? {

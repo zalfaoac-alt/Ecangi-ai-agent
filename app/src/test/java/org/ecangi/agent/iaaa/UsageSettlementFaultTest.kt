@@ -5,7 +5,9 @@ import okhttp3.Request
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -32,7 +34,8 @@ class UsageSettlementFaultTest {
                 .body("""{"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
         }.build()
         try {
-            client.newCall(Request.Builder().url("https://example.invalid").build()).execute().use { assertTrue(it.isSuccessful) }
+            client.newCall(Request.Builder().url("https://example.invalid").build()).execute().use {
+                assertTrue(it.isSuccessful) }
         } finally {
             if(dir.isFile) assertTrue(dir.delete())
             assertTrue(held.renameTo(dir))

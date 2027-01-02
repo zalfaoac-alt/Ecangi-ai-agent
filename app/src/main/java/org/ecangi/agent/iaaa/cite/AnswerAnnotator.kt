@@ -55,7 +55,8 @@ object AnswerAnnotator {
             inserts += if (row) Triple(at + seg.text.indexOf('|', 1), flag, true) else Triple(cursor, flag, false)
         }
         val out = StringBuilder(text)
-        inserts.sortedByDescending { it.first }.forEach { (pos, flag, row) -> out.insert(pos, if (row) "$flag " else " $flag") }
+        inserts.sortedByDescending { it.first }.forEach { (pos, flag, row) -> out.insert(pos, if (row) "$flag " else
+            " $flag") }
         // Fail safe: a warning that cannot be placed is never dropped.
         if (missed) out.append("\n\n").append(MarkdownLite.FLAG_UNVERIFIED)
         return out.toString()

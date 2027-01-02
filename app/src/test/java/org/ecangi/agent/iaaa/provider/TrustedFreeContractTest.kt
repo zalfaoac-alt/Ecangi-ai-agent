@@ -41,10 +41,12 @@ class TrustedFreeContractTest {
     @Test fun malformedOrExplicitlyFailedBillingEvidenceCannotAuthorizeFreeDispatch() {
         val catalog = """{"data":[{"id":"vendor/new-model","pricing":{"prompt":"0","completion":"0","request":"0","image":"0"}}]}"""
         val key = """{"data":{"limit":0,"limit_remaining":0,"include_byok_in_limit":true,"is_management_key":false}}"""
-        for (bad in listOf(catalog.replaceFirst("{", "{\"success\":false,"), catalog.replaceFirst("{", "{\"error\":{},"), catalog.replace('"', '\''))) {
+        for (bad in listOf(catalog.replaceFirst("{", "{\"success\":false,"),
+            catalog.replaceFirst("{", "{\"error\":{},"), catalog.replace('"', '\''))) {
             assertFalse(bad, TrustedFreeContract.catalogZero(model(), bad))
         }
-        for (bad in listOf(key.replaceFirst("{", "{\"success\":false,"), key.replaceFirst("{", "{\"error\":{},"), key.replace('"', '\''))) {
+        for (bad in listOf(key.replaceFirst("{", "{\"success\":false,"), key.replaceFirst("{", "{\"error\":{},"),
+            key.replace('"', '\''))) {
             assertFalse(bad, TrustedFreeContract.zeroKeyLimit(bad))
         }
         assertTrue(TrustedFreeContract.catalogZero(model(), catalog))

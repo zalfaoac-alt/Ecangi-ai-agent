@@ -18,7 +18,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     /** Keeps or renews one research. True only when it is really on the phone's storage. */
     fun keep(item: LibraryItem, pages: List<LibraryPage>): Boolean = synchronized(LOCK) {
         settle()
-        // Written ahead as one: if the phone goes off in between, the three files below are brought to one version later.
+        // Written ahead as one: if the phone goes off in between, the three files below are brought to one version
+        // later.
         SecureJson.write(ahead, LibraryCodec.pair(item, pages))
         put(item, pages)
         check(away(ahead)) { "the note of a finished write is still here" }
@@ -27,20 +28,24 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
 
     private val ahead get() = File(dir, AHEAD)
 
-    /** A write that was cut off is finished before anything is read; one that never became whole leaves the earlier version. */
+    /**
+     * A write that was cut off is finished before anything is read; one that never became whole leaves the earlier
+     * version.
+     */
     private fun settle(): Pair<LibraryItem, List<LibraryPage>>? {
         if (!ahead.exists()) return null
-        val (item, pages) = (try { read(ahead)?.let(LibraryCodec::pair) } catch (e: SecureJson.Damaged) {
+        val noted = try { read(ahead)?.let(LibraryCodec::pair) } catch (e: SecureJson.Damaged) {
             if (DeviceKey.onPhone && DeviceKey.get() == null) throw e
             null
-        } catch (_: org.json.JSONException) { null }) ?: run { away(ahead); return null }
+        } catch (_: org.json.JSONException) { null }
         // No room even now: this research is read from the note until there is some.
-        if (runCatching { put(item, pages) }.isFailure) return item to pages
-        away(ahead)
-        return null
+        val waits = noted != null && runCatching { put(noted.first, noted.second) }.isFailure
+        if (!waits) away(ahead)
+        return noted.takeIf { waits }
     }
 
-    private inline fun <T> held(work: (Pair<LibraryItem, List<LibraryPage>>?) -> T): T = synchronized(LOCK) { work(settle()) }
+    private inline fun <T> held(work: (Pair<LibraryItem, List<LibraryPage>>?) -> T): T = synchronized(LOCK) {
+        work(settle()) }
 
     private fun put(item: LibraryItem, pages: List<LibraryPage>) {
         val known = index()
@@ -48,7 +53,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
         val body = LibraryCodec.item(item)
         val texts = LibraryCodec.pages(pages)
         SecureJson.write(file(item.id), body)
-        if (pages.isEmpty()) check(away(pagesFile(item.id))) { "old pages are still here" } else SecureJson.write(pagesFile(item.id), texts)
+        if (pages.isEmpty()) check(away(pagesFile(item.id))) { "old pages are still here" } else
+            SecureJson.write(pagesFile(item.id), texts)
         save(known.filterNot { it.id == item.id } + row(item, body.length, if (pages.isEmpty()) 0 else texts.length)
             .copy(usedAt = earlier?.usedAt ?: 0, uses = earlier?.uses ?: 0, part = earlier?.part ?: 0))
     }
@@ -57,10 +63,12 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     fun all(trash: Boolean = false): List<LibraryRow> = held { index() }
         .filter { (it.trashedAt > 0) == trash }.sortedByDescending { it.at }
 
-    fun item(id: String): LibraryItem? = held { late -> late?.first?.takeIf { it.id == id } ?: read(file(id))?.let(LibraryCodec::item) }
+    fun item(id: String): LibraryItem? = held { late -> late?.first?.takeIf { it.id == id } ?: read(file(id))
+        ?.let(LibraryCodec::item) }
 
     fun pages(id: String): List<LibraryPage> =
-        held { late -> late?.takeIf { it.first.id == id }?.second ?: read(pagesFile(id))?.let(LibraryCodec::pages).orEmpty() }
+        held { late -> late?.takeIf { it.first.id == id }?.second ?: read(pagesFile(id))?.let(LibraryCodec::pages)
+            .orEmpty() }
 
     /** One research with its pages as they stand at one moment: never the new report beside the old pages. */
     fun whole(id: String): Pair<LibraryItem, List<LibraryPage>>? = held { item(id)?.let { it to pages(id) } }
@@ -69,7 +77,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
     fun find(query: String, most: Int, project: String? = null): List<LibraryRow> =
         all().filter { project == null || it.project == project }.let { rows ->
         val docs = texts(rows)
-        HybridRetriever.joined(listOf(TextIndex.rank(query, docs, docs.size).map { it.first }, HybridRetriever.meant(query, docs)), most).map { rows[it] }
+        HybridRetriever.joined(listOf(TextIndex.rank(query, docs, docs.size).map { it.first }, HybridRetriever.meant(
+            query, docs)), most).map { rows[it] }
     }
 
     fun used(id: String) = change(setOf(id)) { it.copy(usedAt = now(), uses = it.uses + 1) }
@@ -98,8 +107,10 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
 
     /** What was made out of a deleted chat goes with it, wherever it lies. */
     fun forget(chat: String, tasks: Set<String>): Unit = held { late ->
-        if (late != null && (late.first.id in tasks || chat.isNotEmpty() && late.first.chat == chat)) check(away(ahead)) { "a deleted research is still noted" }
-        val gone = index().filter { it.id in tasks || (chat.isNotEmpty() && it.chat == chat) }.mapTo(HashSet()) { it.id }
+        if (late != null && (late.first.id in tasks || chat.isNotEmpty() && late.first.chat == chat)) check(
+            away(ahead)) { "a deleted research is still noted" }
+        val gone = index().filter { it.id in tasks || (chat.isNotEmpty() && it.chat == chat) }.mapTo(HashSet()) {
+            it.id }
         if (gone.isEmpty()) return
         trash(gone)
         check(erase(gone) == gone.size) { "a research of a deleted chat is still here" }
@@ -117,7 +128,7 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
 
     private fun index(): List<LibraryRow> {
         val file = File(dir, INDEX)
-        val saved = try { SecureJson.text(file)?.let(LibraryCodec::rows) } catch (e: SecureJson.Damaged) {
+        val saved = try { SecureJson.text(file)?.let(LibraryList::rows) } catch (e: SecureJson.Damaged) {
             // Without the phone's key nothing can be said about what is there, and nothing may be written over it.
             if (DeviceKey.onPhone && DeviceKey.get() == null) throw e
             null
@@ -136,7 +147,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
         }.also(::save)
     }
 
-    private fun save(rows: List<LibraryRow>) { dir.mkdirs(); SecureJson.write(File(dir, INDEX), LibraryCodec.rows(rows)) }
+    private fun save(rows: List<LibraryRow>) { dir.mkdirs()
+        SecureJson.write(File(dir, INDEX), LibraryList.rows(rows)) }
 
     /** A file goes with the earlier version kept beside it, or it would come back from there. */
     private fun away(file: File): Boolean =
@@ -158,7 +170,8 @@ internal class ResearchLibrary(private val dir: File, private val now: () -> Lon
         private val ITEM = Regex("(?!index\\.json)[A-Za-z0-9-]{1,64}\\.json")
 
         /** What is searched of each research; its question counts twice. */
-        fun texts(rows: List<LibraryRow>): List<String> = rows.map { it.question + "\n" + it.question + "\n" + it.words }
+        fun texts(rows: List<LibraryRow>): List<String> = rows.map {
+            it.question + "\n" + it.question + "\n" + it.words }
 
         fun of(context: Context): ResearchLibrary {
             DeviceKey.init(context)

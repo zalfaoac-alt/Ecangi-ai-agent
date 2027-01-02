@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.screen
 
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenToolsTest {
@@ -46,7 +49,8 @@ class ScreenToolsTest {
         val action: (Any) -> Boolean = { dispatched = true; true }
         assertEquals("STOPPED_BY_OWNER", code(ScreenTools.dispatchGuarded({ service }, { true },
             { "com.android.settings" }, action)))
-        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.dispatchGuarded({ service }, { false }, { "com.mybank.app" },
+        assertEquals(ScreenTools.MONEY_APP, code(ScreenTools.dispatchGuarded({ service }, { false },
+            { "com.mybank.app" },
             action)))
         assertFalse(dispatched)
     }

@@ -6,7 +6,9 @@ import org.ecangi.agent.iaaa.execution.ExecutionStore.Step
 import org.ecangi.agent.iaaa.execution.ExecutionStore.StepState
 import org.ecangi.agent.iaaa.execution.ExecutionStore.Task
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** ChatGPT second-round findings R7.2, R7.4, R7.5 — written before the corrections and run against the unchanged code

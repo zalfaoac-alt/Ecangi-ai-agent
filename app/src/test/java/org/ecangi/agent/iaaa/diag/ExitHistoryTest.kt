@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.diag
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Phase 5A faults 13, 22: Android's record of why the process ended — faults vs normal stops. */

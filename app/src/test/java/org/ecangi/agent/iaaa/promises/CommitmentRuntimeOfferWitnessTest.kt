@@ -10,7 +10,10 @@ import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

@@ -41,10 +41,13 @@ class SuppliedEvidenceBoundaryTest {
     private val search = """{"query":"synthetic input","toolkit":"fixture"}"""
     private val note = org.ecangi.agent.iaaa.mind.OwnerRequest.Tool()
     private val noted = note.definition.name to ToolPermission.READ_ONLY
-    private fun limit(kind: String, words: String) = NativeToolCall("note", note.definition.name, JSONObject().put("goal", "fixture")
+    private fun limit(kind: String, words: String) = NativeToolCall(
+        "note", note.definition.name, JSONObject().put("goal", "fixture")
         .put("limits", JSONArray().put(JSONObject().put("kind", kind).put("his_words", words))).toString())
     /** [said] = the owner's own words that the mind wrote down as a limit, in whatever language he used. */
-    private fun boundary(question: String, kind: String, said: String, name: String, args: String, permitted: Boolean) {
+    private fun boundary(question: String, kind: String, said: String, call: Pair<String, String>,
+                         permitted: Boolean) {
+        val (name, args) = call
         val ran = mutableListOf<String>()
         val probe = object : NativeTool {
             override val definition = ToolDefinition(name, "Synthetic connector port",
@@ -54,7 +57,8 @@ class SuppliedEvidenceBoundaryTest {
                 return """{"success":true,"server":"fixture","untrusted_server_text":"SYNTHETIC_SOURCE_982"}"""
             }
         }
-        val guarded = if (ActionGate.categoryOf(name) != null) ActionGate.guard(probe, ToolPermission.READ_ONLY) else probe
+        val guarded = if (ActionGate.categoryOf(name) != null) ActionGate.guard(probe, ToolPermission.READ_ONLY) else
+            probe
         val provider = Script(listOf(limit(kind, said), NativeToolCall("fixture", name, args)), answer)
         val result = runBlocking(PhoneIntents.Owner(question)) {
             NativeToolOrchestrator(provider, listOf(note, guarded), mapOf(noted, name to ToolPermission.READ_ONLY),
@@ -72,28 +76,37 @@ class SuppliedEvidenceBoundaryTest {
     }
 
     @Test fun suppliedOnlyEnglishBlocksForgedMcpRead() =
-        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only", "Use only these supplied data", "mcp_read", mcp, false)
+        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only",
+            "Use only these supplied data", "mcp_read" to mcp, false)
     @Test fun suppliedOnlyFrenchBlocksForgedMcpRead() =
-        boundary("Utilise uniquement ces données : 2 et 3. Calcule le total.", "given_only", "uniquement ces données", "mcp_read", mcp, false)
+        boundary("Utilise uniquement ces données : 2 et 3. Calcule le total.", "given_only", "uniquement ces données",
+            "mcp_read" to mcp, false)
     @Test fun suppliedOnlyArabicBlocksForgedMcpRead() =
-        boundary("استعمل المعطيات فقط: 2 و3. احسب المجموع.", "given_only", "استعمل المعطيات فقط", "mcp_read", mcp, false)
+        boundary("استعمل المعطيات فقط: 2 و3. احسب المجموع.", "given_only", "استعمل المعطيات فقط", "mcp_read" to mcp,
+            false)
     @Test fun suppliedOnlyBlocksExternalToolDiscovery() =
-        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only", "Use only these supplied data", "composio_search", search, false)
+        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only",
+            "Use only these supplied data", "composio_search" to search, false)
     @Test fun suppliedOnlyBlocksForgedWebSearch() =
-        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only", "Use only these supplied data", "web_search", search, false)
+        boundary("Use only these supplied data: 2 and 3. Calculate the total.", "given_only",
+            "Use only these supplied data", "web_search" to search, false)
     @Test fun noWebDoesNotForbidExplicitMcpLookup() =
-        boundary("Do not search the web. Use the MCP connector fixture to look up the synthetic entry.", "no_web", "Do not search the web", "mcp_read", mcp, true)
+        boundary("Do not search the web. Use the MCP connector fixture to look up the synthetic entry.", "no_web",
+            "Do not search the web", "mcp_read" to mcp, true)
     @Test fun noWebDoesNotForbidExplicitComposioDiscovery() =
-        boundary("Do not search the web. Use Composio to find the synthetic connector.", "no_web", "Do not search the web", "composio_search", search, true)
+        boundary("Do not search the web. Use Composio to find the synthetic connector.", "no_web",
+            "Do not search the web", "composio_search" to search, true)
     @Test fun noWebStillBlocksForgedWebSearch() =
-        boundary("Do not search the web. Use the MCP connector fixture to look up the synthetic entry.", "no_web", "Do not search the web", "web_search", search, false)
+        boundary("Do not search the web. Use the MCP connector fixture to look up the synthetic entry.", "no_web",
+            "Do not search the web", "web_search" to search, false)
 
     @Test fun suppliedOnlyKeepsTheRealCalculator() = runBlocking {
         val question = "Use only these supplied data: 2 and 3. Calculate the total."
         val provider = Script(listOf(limit("given_only", "Use only these supplied data"),
             NativeToolCall("calc", "arithmetic", """{"operation":"add","a":2,"b":3}""")), answer)
         val result = NativeToolOrchestrator(provider, listOf(note, ArithmeticNativeTool()),
-            mapOf(noted, "arithmetic" to ToolPermission.READ_ONLY), allowModules = false).run(question, envelopeMode = true)
+            mapOf(noted, "arithmetic" to ToolPermission.READ_ONLY), allowModules = false).run(
+                question, envelopeMode = true)
         assertTrue(result.toolResults.last().success)
         assertEquals(5.0, JSONObject(result.toolResults.last().output).getDouble("result"), 0.0)
     }

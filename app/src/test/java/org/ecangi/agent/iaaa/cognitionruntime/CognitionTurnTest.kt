@@ -5,7 +5,10 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.creative.*
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CognitionTurnTest {
@@ -57,7 +60,8 @@ class CognitionTurnTest {
                 return ModelTurn("late")
             }
         }, { allowed })
-        assertTrue(runCatching { p.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertTrue(runCatching { p.complete(JSONArray(), JSONArray(), "none") }
+            .exceptionOrNull() is kotlinx.coroutines.CancellationException)
     }
 
     @Test fun insightIsBoundToTypedCurrentReceiptAndUnmatchedIdeasRemainUntested() = runBlocking {

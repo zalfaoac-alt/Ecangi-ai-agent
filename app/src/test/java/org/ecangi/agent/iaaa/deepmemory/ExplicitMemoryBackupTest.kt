@@ -4,7 +4,12 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.MemoryStore
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

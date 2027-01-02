@@ -80,10 +80,12 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
                 Row {
                     TextButton(onClick = { view = MemoryView.ENTRIES }) { Text(tr("المحفوظ")) }
                     TextButton(onClick = { view = MemoryView.TRASH }) { Text(tr("السلة")) }
-                    TextButton(onClick = { showLibrary = true }, modifier = Modifier.testTag("memory-library")) { Text(tr("مكتبة البحوث")) }
+                    TextButton(onClick = { showLibrary = true }, modifier = Modifier.testTag("memory-library")) {
+                        Text(tr("مكتبة البحوث")) }
                 }
                 val shown = if (view == MemoryView.ENTRIES) entries else trashed
-                if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) tr("لا شيء محفوظ هنا بعد. قل لـ Eagle: تذكّر، ثم ما تريد حفظه.") else tr("السلة فارغة."))
+                if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) tr(
+                    "لا شيء محفوظ هنا بعد. قل لـ Eagle: تذكّر، ثم ما تريد حفظه.") else tr("السلة فارغة."))
                 else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
                     items(shown, key = { it.id }) { entry ->
                         Column(Modifier.padding(vertical = 6.dp)) {
@@ -102,14 +104,18 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("إغلاق")) } },
         dismissButton = { TextButton(onClick = { showSources = true }) { Text(tr("الصفحات التي قرأها")) } }
     )
-    if (confirmEmpty) AlertDialog(
-        onDismissRequest = { confirmEmpty = false },
-        title = { Text(tr("حذف ما في السلة نهائياً؟ العدد: %s", trashed.size)) },
-        text = { Text(tr("لا يمكن التراجع عن هذا.")) },
-        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text(tr("حذف نهائي")) } },
-        dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(tr("إلغاء")) } }
-    )
+    if (confirmEmpty) emptyForGood(trashed.size, { confirmEmpty = false }) { confirmEmpty = false
+        act { memory.emptyTrash() } }
 }
+
+@Composable
+private fun emptyForGood(count: Int, no: () -> Unit, yes: () -> Unit) = AlertDialog(
+    onDismissRequest = no,
+    title = { Text(tr("حذف ما في السلة نهائياً؟ العدد: %s", count)) },
+    text = { Text(tr("لا يمكن التراجع عن هذا.")) },
+    confirmButton = { TextButton(onClick = yes) { Text(tr("حذف نهائي")) } },
+    dismissButton = { TextButton(onClick = no) { Text(tr("إلغاء")) } }
+)
 
 @Composable
 private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
@@ -138,7 +144,8 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         title = { Text(tr("الصفحات التي قرأها")) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
+                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier =
+                    Modifier.announced())
                 if (loading) Text(tr("جارٍ التحميل…"))
                 else if (entries.isEmpty()) Text(tr("لم يقرأ Eagle صفحة من الإنترنت بعد. ما يقرؤه يظهر هنا."))
                 else LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,7 +160,8 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("رجوع")) } },
-        dismissButton = { TextButton(onClick = { scope.launch { reload() } }, enabled = !loading, modifier = Modifier.why(WhyNot.first(loading to WhyNot.LOADING))) { Text(tr("تحديث")) } }
+        dismissButton = { TextButton(onClick = { scope.launch { reload() } }, enabled = !loading, modifier =
+            Modifier.why(WhyNot.first(loading to WhyNot.LOADING))) { Text(tr("تحديث")) } }
     )
     selected?.let { entry ->
         AlertDialog(

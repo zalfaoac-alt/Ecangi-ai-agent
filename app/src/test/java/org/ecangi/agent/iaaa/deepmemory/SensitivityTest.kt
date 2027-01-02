@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SensitivityTest {
@@ -16,7 +17,8 @@ class SensitivityTest {
      */
     @Test fun joinedArabicWordsAreSensitiveToo() {
         listOf("راتبي ألف دولار", "الراتب يصل أول الشهر", "عندي السكري", "أسدّد ديوني", "مرضي مزمن", "والقرض من البنك",
-            "بالمحكمة غداً", "راتبُه جيد", "أدويتي كثيرة", "علاجها طويل", "I am diabetic", "mes dettes", "je suis malade")
+            "بالمحكمة غداً", "راتبُه جيد", "أدويتي كثيرة", "علاجها طويل", "I am diabetic", "mes dettes",
+                "je suis malade")
             .forEach { assertTrue(it, Sensitivity.isSensitive(it)) }
         listOf("لدينا موعد", "والدين كريمين", "المدينة جميلة", "عشرة دينار", "معاشرة الناس", "نفسك طويل", "I like tea",
             "يحب القهوة").forEach { assertFalse(it, Sensitivity.isSensitive(it)) }

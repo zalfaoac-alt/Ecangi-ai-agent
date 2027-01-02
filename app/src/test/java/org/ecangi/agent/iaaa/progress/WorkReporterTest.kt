@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa.progress
 
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.progress.WorkLog.Kind
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkReporterTest {
@@ -18,7 +21,8 @@ class WorkReporterTest {
         assertNotEquals(WorkReporter.frontId("a"), WorkReporter.frontId("b"))
         assertTrue(WorkReporter.frontId("a") > 0)
         val said = WorkReporter.answer("a", "half way")
-        assertEquals(listOf(NoticeKind.WORK_NEWS, WorkReporter.newsKey("a"), "half way", "a"), listOf(said.kind, said.key, said.body, said.about))
+        assertEquals(listOf(NoticeKind.WORK_NEWS, WorkReporter.newsKey("a"), "half way", "a"),
+            listOf(said.kind, said.key, said.body, said.about))
         assertNotEquals(WorkReporter.frontId("a"), said.id)
     }
 }

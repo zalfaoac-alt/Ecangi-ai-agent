@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.phone
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.execution.StepVerifier

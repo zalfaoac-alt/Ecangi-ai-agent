@@ -10,7 +10,8 @@ object ActionPolicy {
     /**
      * Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query.
      */
-    fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
+    fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map {
+        it.value }.toSet()
 
     // his mail: private and written by others (audit Dec 12 2026)
     private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open", "gmail_thread")
@@ -184,7 +185,8 @@ object ActionPolicy {
     // instead.
     private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن",
         "ليس",
-        "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun", "nunca", "non", "não", "nao", "mai", "nicht", "kein", "keine",
+        "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun", "nunca", "non", "não", "nao", "mai", "nicht", "kein",
+            "keine",
         "nie", "değil", "yok", "не", "нет", "नहीं", "نیست", "نه", "mish", "msh", "mosh", "mush", "machi", "mesh")
     private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة",
         "تذكير", "تفضيل",
@@ -194,7 +196,8 @@ object ActionPolicy {
         "called", "has", "have", "be", "is", "are", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
         "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est",
         // Function words the owner may leave out or add ("that", "the", "I"…): they carry no value of their own.
-        "the", "a", "an", "that", "this", "i", "it", "de", "du", "des", "le", "la", "les", "un", "une", "ce", "cette", "que",
+        "the", "a", "an", "that", "this", "i", "it", "de", "du", "des", "le", "la", "les", "un", "une", "ce", "cette",
+            "que",
         "ان", "dass", "che")
 
     /** Same word, or the same Arabic word with a pronoun ending ("موعدي" = "موعد"). Names, numbers and Latin words
@@ -208,7 +211,8 @@ object ActionPolicy {
     private fun arabic(c: Char) = c in 'ء'..'ي'
     private val PRONOUN_ENDINGS = listOf("ها", "نا", "كم", "هم", "هن", "ي", "ك")
     private fun arabicCore(w: String): String {
-        val cut = PRONOUN_ENDINGS.firstOrNull { w.endsWith(it) && w.length - it.length >= 3 }?.let { w.dropLast(it.length) } ?: w
+        val cut = PRONOUN_ENDINGS.firstOrNull { w.endsWith(it) && w.length - it.length >= 3 }?.let {
+            w.dropLast(it.length) } ?: w
         return if ((cut.endsWith('ت') || cut.endsWith('ه')) && cut.length > 3) cut.dropLast(1) else cut
     }
 

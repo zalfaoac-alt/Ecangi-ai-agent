@@ -50,7 +50,8 @@ class ExecutionProjectBoundaryTest {
             ChatMessage("assistant", "saved", 2, outputs = listOf("agent_outputs/report.txt"))), 2, project = "Work")
         SecureJson.write(File(phone.filesDir, "chat_sessions.json"), ChatHistoryManager.serialize(listOf(chat)))
         File(phone.filesDir, "documents").apply { mkdirs() }.resolve("note.txt").writeText("SYNTHETIC_WORK_NOTE")
-        File(phone.filesDir, "agent_outputs").apply { mkdirs() }.resolve("report.txt").writeText("SYNTHETIC_WORK_REPORT")
+        File(phone.filesDir, "agent_outputs").apply { mkdirs() }.resolve("report.txt").writeText(
+            "SYNTHETIC_WORK_REPORT")
         val taskFile = File(folder.root, "fixture-tasks.json")
         val step = ExecutionStore.Step("step", "read", "read_document", "{}", "checked")
         val store = ExecutionStore(taskFile)
@@ -65,7 +66,8 @@ class ExecutionProjectBoundaryTest {
         for ((name, file, marker) in listOf(Triple("read_document", "note.txt", "SYNTHETIC_WORK_NOTE"),
             Triple("read_saved_file", "report.txt", "SYNTHETIC_WORK_REPORT"))) {
             val reader = requireNotNull(ExecutionTools.pick(tools, name))
-            suspend fun read(id: String): String = withContext(ExecutionTools.taskContext(requireNotNull(reopened.get(id)), attended = false)) {
+            suspend fun read(id: String): String = withContext(
+                ExecutionTools.taskContext(requireNotNull(reopened.get(id)), attended = false)) {
                 reader.execute(JSONObject().put("filename", file))
             }
             assertTrue(name, marker in read(work.id))

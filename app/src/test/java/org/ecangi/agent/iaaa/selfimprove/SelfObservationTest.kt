@@ -3,7 +3,8 @@ package org.ecangi.agent.iaaa.selfimprove
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ToolExecutionRecord
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 

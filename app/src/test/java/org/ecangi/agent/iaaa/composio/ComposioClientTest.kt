@@ -258,7 +258,8 @@ class ComposioClientTest {
             fun order(args: JSONObject) = JSONObject().put("tool_slug", "MAIL_SEND").put("arguments", args)
             val answer = async(ComposioRun(approvals) + owner) { tool.execute(order(JSONObject().put("amount", "5"))) }
             val card = approvals.pending.filterNotNull().first()
-            assertTrue(card.preview, card.preview.contains("This touches your money") && card.preview.contains("amount: 5"))
+            assertTrue(card.preview, card.preview.contains("This touches your money") &&
+                card.preview.contains("amount: 5"))
             assertTrue(card.connector!!.strict && !card.connector.allowRemember)
             approvals.decide(card.id, false)
             assertEquals("DENIED_OR_TIMED_OUT", JSONObject(answer.await()).getJSONObject("error").getString("code"))

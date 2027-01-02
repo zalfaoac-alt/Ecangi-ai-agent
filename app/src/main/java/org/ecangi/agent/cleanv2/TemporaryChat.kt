@@ -10,7 +10,8 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
 
     fun saved(sessionId: String, temporaryId: String?): Boolean = sessionId != temporaryId
 
-    private val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page", "think_deeply", "understand_request", "check_link")
+    private val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page", "think_deeply",
+        "understand_request", "check_link")
     internal fun permitsTool(name: String): Boolean = name in allowed
 
     private var activeLedger: SourceLedger? = null
@@ -23,6 +24,7 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
         runCatching { File(context.cacheDir, "temporary-chat").deleteRecursively() }
     }
 
-    val ATTACHMENTS_UNAVAILABLE get() = tr("لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف.")
+    val ATTACHMENTS_UNAVAILABLE get() =
+        tr("لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف.")
     val BANNER get() = tr("🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة")
 }

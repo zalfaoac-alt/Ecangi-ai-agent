@@ -44,7 +44,8 @@ class JournalRepliesTest {
         journal().initialize()
         journal().cursor().perform("WEB", "page") { page }
         File(file.path + ".replies").listFiles()!!.single().delete()
-        val stopped = runCatching { journal().cursor().perform("WEB", "page") { error("asked again") } }.exceptionOrNull()
+        val stopped = runCatching { journal().cursor().perform("WEB", "page") { error("asked again") } }
+            .exceptionOrNull()
         assertEquals("RESEARCH_JOURNAL_UNREADABLE", (stopped as BackgroundResearchJournal.Blocked).code)
         BackgroundResearchJournal.erase(file)
         assertFalse(File(file.path + ".replies").exists())

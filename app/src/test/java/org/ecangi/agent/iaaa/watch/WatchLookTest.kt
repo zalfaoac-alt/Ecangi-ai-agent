@@ -7,20 +7,25 @@ import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchLookTest {
     private val watch = Watch("w", "gold per ounce", known = WatchState("2600 USD", 2600.0, "USD", 1))
     private val page = ToolExecutionRecord("1", "read_web_page", true,
-        JSONObject().put("text", "Today gold trades at 2,650 dollars \"spot\" per ounce.").toString(), transportSuccess = true)
-    private fun json(evidence: String = "gold trades at 2,650 dollars \"spot\"", found: Boolean = true) = JSONObject().put("found", found)
+        JSONObject().put("text", "Today gold trades at 2,650 dollars \"spot\" per ounce.").toString(),
+            transportSuccess = true)
+    private fun json(evidence: String = "gold trades at 2,650 dollars \"spot\"", found: Boolean = true) = JSONObject()
+        .put("found", found)
         .put("state", "2650 USD").put("value", 2650).put("unit", "USD").put("evidence", evidence).put("changed", true)
         .put("tell", true).put("news", "Gold rose from 2600 to 2650.")
     private var asked: JSONArray? = null
     private fun judge(reply: String, vararg records: ToolExecutionRecord) = runBlocking {
         WatchLook.judge(object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(reply).also { asked = messages }
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(reply)
+                .also { asked = messages }
         }, watch, AgentAnswer("a", records.toList(), 1), "reply")
     }
 
@@ -58,6 +63,7 @@ class WatchLookTest {
         val said = json("The fund holds 3.2 million dollars").put("state", "3200000 USD").put("value", 3200000)
         assertEquals(3200000.0, judge(said.toString(), large)?.state?.value)
         val words = page.copy(output = JSONObject().put("text", "The post is still vacant this week.").toString())
-        assertEquals("vacant", judge(json("The post is still vacant").put("state", "vacant").put("value", JSONObject.NULL).toString(), words)?.state?.words)
+        assertEquals("vacant", judge(json("The post is still vacant").put("state", "vacant")
+            .put("value", JSONObject.NULL).toString(), words)?.state?.words)
     }
 }

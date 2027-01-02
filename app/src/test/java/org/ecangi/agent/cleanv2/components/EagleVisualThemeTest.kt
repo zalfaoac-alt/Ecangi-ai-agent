@@ -71,7 +71,8 @@ class EagleVisualThemeTest {
         val own = java.io.File("src/main/java/org/ecangi/agent/cleanv2").walkTopDown().filter { it.extension == "kt" }
             // the palette, file-type badges, photos on black
             .filterNot { it.name in setOf("EagleVisualTheme.kt", "FileKind.kt", "PictureZoom.kt") }
-            .filter { file -> Regex("Color\\(0x|Color\\.(White|Black|Red|Green|Gray|Yellow|Blue)\\b|fontSize *= *[0-9.]+\\.sp").containsMatchIn(file.readText()) }
+            .filter { file -> Regex("Color\\(0x|Color\\.(White|Black|Red|Green|Gray|Yellow|Blue)\\b|fontSize *= " +
+                "*[0-9.]+\\.sp").containsMatchIn(file.readText()) }
             .map { it.name }.toList()
         assertEquals(emptyList<String>(), own)
     }

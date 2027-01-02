@@ -37,7 +37,8 @@ class H04WireRetryWitnessTest {
         val marker = "synthetic ORCHID project preference"
         val memory = JSONObject().put("role", "system").put("content", marker)
         fence.initial(memory)
-        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "synthetic question")).put(memory)
+        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "synthetic question")).put(
+            memory)
         val sent = CopyOnWriteArrayList<String>()
         val reply = """{"choices":[{"finish_reason":"stop","message":{"content":"synthetic answer"}}]}"""
         val client = OkHttpClient.Builder().dns(object : Dns {
@@ -57,13 +58,17 @@ class H04WireRetryWitnessTest {
         try {
             DeepSeekNativeProvider.preferred = 0
             DeepSeekNativeProvider.fellBackAt = 0L
-            val provider = DeepSeekNativeProvider({ "synthetic-only" }, listOf("deepseek-flash", "deepseek-chat"), client)
+            val provider = DeepSeekNativeProvider({ "synthetic-only" }, listOf("deepseek-flash", "deepseek-chat"),
+                client)
             val outcome = runCatching { withContext(permit + fence) { provider.ask(messages) } }
             println("fallback=$fallback revoke=$revoke requests=${sent.size} markers=${sent.count { marker in it }} result=${if (outcome.isSuccess) "success" else outcome.exceptionOrNull()!!.javaClass.simpleName}")
             when {
-                !revoke -> { assertTrue(outcome.isSuccess); assertEquals(2, sent.size); assertTrue(sent.all { marker in it }) }
-                fallback -> { assertTrue(outcome.exceptionOrNull() is ProviderFailure.Unavailable); assertEquals(1, sent.size); assertTrue(marker in sent.single()) }
-                else -> { assertTrue(outcome.exceptionOrNull() is ProviderFailure.Unavailable); assertTrue(sent.isEmpty()) }
+                !revoke -> { assertTrue(outcome.isSuccess); assertEquals(2, sent.size)
+                    assertTrue(sent.all { marker in it }) }
+                fallback -> { assertTrue(outcome.exceptionOrNull() is ProviderFailure.Unavailable)
+                    assertEquals(1, sent.size); assertTrue(marker in sent.single()) }
+                else -> { assertTrue(outcome.exceptionOrNull() is ProviderFailure.Unavailable)
+                    assertTrue(sent.isEmpty()) }
             }
         } finally {
             DeepSeekNativeProvider.preferred = preferred

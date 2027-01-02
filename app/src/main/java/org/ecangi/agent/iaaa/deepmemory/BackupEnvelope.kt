@@ -9,6 +9,8 @@ import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 
+private val MAGIC = "EGB2".toByteArray(Charsets.US_ASCII)
+
 /**
  * Backup format "EGB2" (envelope encryption, the way LUKS and age do it). The content is sealed once with a random
  * 256-bit key (AES-256-GCM). That key is wrapped separately under every credential, so any one of them opens the file
@@ -16,7 +18,6 @@ import javax.crypto.SecretKey
  * the number of the write, so the newer of two copies is known even when the phone's clock was wrong.
  */
 internal object BackupEnvelope {
-    private val MAGIC = "EGB2".toByteArray(Charsets.US_ASCII)
     const val ID_BYTES = 16
     private const val SLOT_BYTES = 1 + Int.SIZE_BYTES + KeyWrap.SALT_BYTES + KeyWrap.WRAPPED_BYTES
     private const val PREFIX_BYTES = 4 + ID_BYTES + 1
@@ -31,15 +32,6 @@ internal object BackupEnvelope {
                  val derived: SecretKey)
 
     fun isEnvelope(b: ByteArray) = b.size > PREFIX_BYTES + SLOT_BYTES && b.copyOf(MAGIC.size).contentEquals(MAGIC)
-
-    private fun bytes(h: Header): ByteArray = ByteArrayOutputStream().apply {
-        write(MAGIC); write(h.id); write(h.slots.size)
-        h.slots.forEach { s ->
-            write(s.credential.code)
-            write(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(s.iterations).array()); write(s.salt); write(s.wrapped)
-        }
-        write(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(h.sequence).array())
-    }.toByteArray()
 
     fun seal(key: SecretKey, header: Header, plain: ByteArray): ByteArray =
         close(key, header, ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(plain) } }
@@ -109,3 +101,12 @@ internal object BackupEnvelope {
         }
     }
 }
+
+private fun bytes(h: BackupEnvelope.Header): ByteArray = ByteArrayOutputStream().apply {
+    write(MAGIC); write(h.id); write(h.slots.size)
+    h.slots.forEach { s ->
+        write(s.credential.code)
+        write(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(s.iterations).array()); write(s.salt); write(s.wrapped)
+    }
+    write(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(h.sequence).array())
+}.toByteArray()

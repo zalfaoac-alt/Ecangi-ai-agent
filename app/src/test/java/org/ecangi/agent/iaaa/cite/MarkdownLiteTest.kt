@@ -60,7 +60,8 @@ class MarkdownLiteTest {
     }
 
     @Test fun plainTextHasNoSyntaxMarkersOrFlags() {
-        val md = "## Title\n**Bold** text [1] ${MarkdownLite.FLAG_UNVERIFIED}.\n\n- item *one*\n\n| A | B |\n|---|---|\n| 1 | 2 [2] |"
+        val md = "## Title\n**Bold** text " +
+            "[1] ${MarkdownLite.FLAG_UNVERIFIED}.\n\n- item *one*\n\n| A | B |\n|---|---|\n| 1 | 2 [2] |"
         assertEquals("Title\n\nBold text.\n\n• item one\n\nA | B\n1 | 2", MarkdownLite.plain(md))
     }
 

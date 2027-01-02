@@ -69,8 +69,10 @@ class ScratchCopiesTest {
     @Test fun theStartClearsFirstAndTheReadersUseTheFolder() {
         val main = File("src/main/java/org/ecangi/agent")
         val start = File(main, "IgnacioApplication.kt").readLines().map { it.trim() }
-        assertTrue(start[start.indexOf("super.onCreate()") + 1].startsWith("org.ecangi.agent.iaaa.ScratchCopies.clear("))
-        listOf("documents/PhonePdf.kt", "tools/ReadDocumentNativeTool.kt", "tools/formats/ArchiveFormatAdapter.kt").forEach {
+        assertTrue(start[start.indexOf("super.onCreate()") + 1].startsWith(
+            "org.ecangi.agent.iaaa.ScratchCopies.clear("))
+        listOf("documents/PhonePdf.kt", "tools/ReadDocumentNativeTool.kt", "tools/formats/ArchiveFormatAdapter.kt")
+            .forEach {
             val source = File(main, "iaaa/$it").readText()
             assertTrue(it, "ScratchCopies.create(" in source && "File.createTempFile(" !in source)
         }

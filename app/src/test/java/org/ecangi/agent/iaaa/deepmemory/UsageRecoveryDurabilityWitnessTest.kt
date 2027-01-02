@@ -3,7 +3,9 @@ package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.iaaa.UsageLedger
 import org.json.JSONObject
 import org.junit.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
@@ -32,7 +34,8 @@ class UsageRecoveryDurabilityWitnessTest {
         SecureJson.vault=null;SecureJson.vaultAuthority=false;SecureJson.recovered=null;SecureJson.setAside=null
         DeviceKey.override=null;DeviceKey.resetForTests()
     }
-    private fun row(d:UsageLedger.Day)=JSONObject().put("calls",d.calls).put("input",d.input).put("cached",d.cached).put("output",d.output)
+    private fun row(d:UsageLedger.Day)=JSONObject().put("calls",d.calls).put("input",d.input).put("cached",d.cached)
+        .put("output",d.output)
     private fun seed(d:UsageLedger.Day)=SecureJson.write(file,JSONObject().put(day.toString(),row(d)).toString())
     private fun broken() {
         seed(count);val old=vault.load("usage.json")!!.body
@@ -86,8 +89,10 @@ class UsageRecoveryDurabilityWitnessTest {
         assertFalse(ledger().measuredDay(day,ZoneOffset.UTC).complete)
         assertTrue(ledger().month(day).partial)
     }
-    private fun send(client:okhttp3.OkHttpClient)=client.newCall(okhttp3.Request.Builder().url("http://localhost/").build()).execute().use{it.code}
-    private fun meteredClient(reached:()->Unit)=okhttp3.OkHttpClient.Builder().addInterceptor(ledger()).addInterceptor{chain->
+    private fun send(client:okhttp3.OkHttpClient)=client.newCall(
+        okhttp3.Request.Builder().url("http://localhost/").build()).execute().use{it.code}
+    private fun meteredClient(reached:()->Unit)=okhttp3.OkHttpClient.Builder().addInterceptor(ledger())
+        .addInterceptor{chain->
         reached()
         okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("ok")
             .body(okhttp3.ResponseBody.create(null,"{\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"prompt_cache_hit_tokens\":1,\"completion_tokens\":2}}")).build()
@@ -133,6 +138,7 @@ class UsageRecoveryDurabilityWitnessTest {
             finally{SecureJson.restoreHeld=false;assertTrue(dir.delete());assertTrue(held.renameTo(dir))}
         assertEquals(0,sent)
         assertTrue("$failure",failure is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
-        assertEquals(org.ecangi.agent.iaaa.UsageUncounted.refused(),(failure as org.ecangi.agent.iaaa.ProviderFailure.Unavailable).text)
+        assertEquals(org.ecangi.agent.iaaa.UsageUncounted.refused(),(
+            failure as org.ecangi.agent.iaaa.ProviderFailure.Unavailable).text)
     }
 }

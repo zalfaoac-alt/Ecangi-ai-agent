@@ -9,10 +9,12 @@ class IndependentBoundary10 {
  private val date=LocalDate.of(2026,12,20)
  private val time=date.atStartOfDay(ZoneOffset.UTC).toInstant()
  private fun prefs(data:MutableMap<String,Any>):SharedPreferences =
-  Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,arrayOf(SharedPreferences::class.java)){ _, method,args ->
+  Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,arrayOf(SharedPreferences::class.java)){
+      _, method,args ->
    when(method.name){
     "getLong","getBoolean" -> data[args[0] as String]?:args[1]
-    "edit" -> Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,arrayOf(SharedPreferences.Editor::class.java)){ p,m,a ->
+    "edit" -> Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,arrayOf(
+        SharedPreferences.Editor::class.java)){ p,m,a ->
      when(m.name){
       "putLong","putBoolean" -> {data[a[0] as String]=a[1];p}
       "remove" -> {data.remove(a[0] as String);p}
@@ -38,7 +40,8 @@ class IndependentBoundary10 {
     okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
       .code(200).message("synthetic").body(okhttp3.ResponseBody.create(null,"{}")).build()
   }.build()
-  val request=okhttp3.Request.Builder().url("https://synthetic.invalid/").tag(SpendBound::class.java,SpendBound(1)).build()
+  val request=okhttp3.Request.Builder().url("https://synthetic.invalid/").tag(SpendBound::class.java,SpendBound(1))
+      .build()
   val outcome=runCatching{client.newCall(request).execute().close()}
   println("synthetic paid dispatches=$dispatched, refusal=${outcome.exceptionOrNull()?.javaClass?.simpleName}")
   assertEquals("Overflow must not allow a paid wire request",0,dispatched)

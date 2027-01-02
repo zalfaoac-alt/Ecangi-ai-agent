@@ -7,7 +7,9 @@ import org.ecangi.agent.iaaa.selfcheck.AuditRetryContract.Initial
 import org.ecangi.agent.iaaa.selfcheck.AuditRetryContract.Observation
 import org.ecangi.agent.iaaa.selfcheck.AuditRetryContract.Retry
 import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy.Mode
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AuditRetryContractTest {

@@ -36,7 +36,8 @@ internal class McpHub(
         if (known) return Outcome(false, "ALREADY_ADDED")
         beforeAdd()
         val id = "s" + McpToolDescriptor.sha256(canonical).take(10)
-        val result = store.register(McpServer(id, name.trim().take(60).ifEmpty { id }, canonical, source, cost, fixtures = fixtures))
+        val result = store.register(McpServer(id, name.trim().take(60).ifEmpty { id }, canonical, source, cost,
+            fixtures = fixtures))
         return Outcome(result == "ADDED", result, if (result == "ADDED") id else "")
     }
 
@@ -87,7 +88,8 @@ internal class McpHub(
         val wanted = expect.trim()
         val echoed = listOf(args.toString(), record.name, record.description)
             .any { it.contains(wanted, ignoreCase = true) }
-        val badSize = wanted.length !in MIN_EXPECT..MAX_EXPECT || server.fixtures.count { it.tool != tool } >= MAX_FIXTURES
+        val badSize = wanted.length !in MIN_EXPECT..MAX_EXPECT ||
+            server.fixtures.count { it.tool != tool } >= MAX_FIXTURES
         if (badSize || echoed || McpSchema.violation(record.schema, args) != null) return Outcome(false,
             "FIXTURE_INVALID")
         store.update(id) { s ->
@@ -183,8 +185,8 @@ internal class McpHub(
 
     /**
      * Calls one tool after re-reading its contract. [contract] is the hash the owner approved (it must still be the
-     * recorded one and the live one: a changed tool is refused, because approval and test were for the old one).
-     * [mode] READ accepts GREEN only; ACT accepts GREEN and YELLOW, never RED, and never a password, card or account number.
+     * recorded one and the live one: a changed tool is refused, because approval and test were for the old one). [mode]
+     * READ accepts GREEN only; ACT accepts GREEN and YELLOW, never RED, and never a password, card or account number.
      * The arguments must fit the tool's own schema. Never retried; a call whose outcome is unknown is not repeated
      * until the owner clears that exact call. Owner permissions are read again at the moment of sending.
      */

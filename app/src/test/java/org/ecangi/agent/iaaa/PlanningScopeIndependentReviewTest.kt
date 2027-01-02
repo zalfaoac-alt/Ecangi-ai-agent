@@ -6,7 +6,9 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Independent GPT 04:30/06:44 review-required cases, through real dispatch (synthetic receiver only). */
@@ -17,8 +19,10 @@ class PlanningScopeIndependentReviewTest {
         private var noted = limit == null
         val offered = mutableSetOf<String>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-            if (!noted) { noted = true; return ModelTurn(null, listOf(MindNote.limit(Limit.PLAN_ONLY, limit.orEmpty()))) }
-            for (i in 0 until tools.length()) offered += tools.getJSONObject(i).getJSONObject("function").getString("name")
+            if (!noted) { noted = true
+                return ModelTurn(null, listOf(MindNote.limit(Limit.PLAN_ONLY, limit.orEmpty()))) }
+            for (i in 0 until tools.length()) offered += tools.getJSONObject(i).getJSONObject("function").getString(
+                "name")
             if (first) {
                 first = false
                 val calls = mutableListOf(NativeToolCall("synthetic", "project_update", "{}"))
@@ -43,7 +47,8 @@ class PlanningScopeIndependentReviewTest {
             }
         }
         val answer = runBlocking(PhoneIntents.Owner(question)) {
-            NativeToolOrchestrator(model, listOf(MindNote.tool, receiver), mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY),
+            NativeToolOrchestrator(model, listOf(MindNote.tool, receiver),
+                mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY),
                 allowModules = false).run(question, envelopeMode = true)
         }
         assertEquals(question, authorized, "project_update" in model.offered)
@@ -68,7 +73,8 @@ class PlanningScopeIndependentReviewTest {
 
     @Test fun refusedWriteAndSuccessfulCalculationDoNotMakeFalseCompletionTrue() {
         var calls = 0
-        val model = Model("Synthetic project was created successfully.", calculate = true, limit = "Only plan the project")
+        val model = Model("Synthetic project was created successfully.", calculate = true, limit =
+            "Only plan the project")
         val receiver = object : NativeTool {
             override val definition = ToolDefinition("project_update", "Synthetic mutation boundary", JSONObject("{}"))
             override suspend fun execute(arguments: JSONObject): String { calls++; return """{"ok":true}""" }
@@ -76,15 +82,18 @@ class PlanningScopeIndependentReviewTest {
         val request = "Only plan the project and calculate the synthetic total."
         val answer = runBlocking(PhoneIntents.Owner(request)) {
             NativeToolOrchestrator(model, listOf(MindNote.tool, receiver, ArithmeticNativeTool()),
-                mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY, "arithmetic" to ToolPermission.READ_ONLY),
+                mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY,
+                    "arithmetic" to ToolPermission.READ_ONLY),
                 allowModules = false).run(request, envelopeMode = true)
         }
         assertEquals(0, calls)
         assertFalse(answer.toolResults.single { it.name == "project_update" }.success)
         assertTrue(answer.toolResults.single { it.name == "arithmetic" }.success)
-        assertTrue("A useful bounded plan remains", answer.text.contains("Step one") && answer.text.contains("Update project"))
+        assertTrue("A useful bounded plan remains", answer.text.contains("Step one") &&
+            answer.text.contains("Update project"))
         assertTrue("Actual calculator evidence remains", Regex("""2(?:\.0)? \+ 3(?:\.0)? = 5(?:\.0)?""").containsMatchIn(answer.text))
-        assertFalse("No unverified claimed completion", answer.text.contains("Synthetic project was created successfully."))
+        assertFalse("No unverified claimed completion", answer.text.contains(
+            "Synthetic project was created successfully."))
     }
 
     @Test fun refusedWriteDoesNotPreserveUnstructuredFalseCompletion() {
@@ -96,11 +105,13 @@ class PlanningScopeIndependentReviewTest {
         }
         val request = "Only plan the project."
         val answer = runBlocking(PhoneIntents.Owner(request)) {
-            NativeToolOrchestrator(model, listOf(MindNote.tool, receiver), mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY),
+            NativeToolOrchestrator(model, listOf(MindNote.tool, receiver),
+                mapOf(MindNote.permission, "project_update" to ToolPermission.READ_ONLY),
                 allowModules = false).run(request, envelopeMode = true)
         }
         assertEquals(0, calls)
         assertFalse(answer.toolResults.single { it.name == "project_update" }.success)
-        assertFalse("No false completion without a receipt", answer.text.contains("Synthetic project was created successfully."))
+        assertFalse("No false completion without a receipt",
+            answer.text.contains("Synthetic project was created successfully."))
     }
 }

@@ -10,7 +10,9 @@ import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -23,7 +25,8 @@ class TypedBoundaryIntegrationTest {
     @get:Rule val tmp = TemporaryFolder()
     private val today = LocalDate.now()
     private val prior = UsageLedger.Day(2, 30, 4, 6)
-    private val messages = JSONArray().put(JSONObject().put("role", "system").put("content", IAAAPrompts.OPENING + "rules"))
+    private val messages = JSONArray().put(JSONObject().put("role", "system").put("content", IAAAPrompts.OPENING +
+        "rules"))
         .put(JSONObject().put("role", "user").put("content", "synthetic public arithmetic"))
     private fun response(request: Request) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
         .code(200).message("synthetic").body("""{"choices":[{"finish_reason":"stop","message":{"content":"fixture"}}],"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
@@ -70,11 +73,13 @@ class TypedBoundaryIntegrationTest {
             wire.incrementAndGet()
             response(it.request())
         }.build()
-        val e = runCatching { client.newCall(Request.Builder().url("https://example.invalid").build()).execute().close() }.exceptionOrNull()
+        val e = runCatching { client.newCall(Request.Builder().url("https://example.invalid").build()).execute()
+            .close() }.exceptionOrNull()
         assertTrue(e is SpendMeter.BudgetReached)
         assertEquals(0, wire.get())
         assertEquals(0, charges.get())
-        assertEquals("known local refusal cannot create a dispatched unknown token total", UsageLedger.Measured(prior, true), ledger.measuredDay(today))
+        assertEquals("known local refusal cannot create a dispatched unknown token total",
+            UsageLedger.Measured(prior, true), ledger.measuredDay(today))
     }
 
     @Test fun pendingAttemptIsPreservedAcrossMergeAndOnlyItsOwnSettlementAddsCounts() {

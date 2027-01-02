@@ -29,7 +29,8 @@ class PaidCap(private val limitMicros: Long, private val now: () -> Instant = In
     /** Everything that was spent or may have been. */
     val spentMicros: Long get() = synchronized(this) { held }
 
-    fun json(): JSONObject = synchronized(this) { JSONObject().put("limitUsd", usd(limitMicros)).put("atMostUsd", usd(held))
+    fun json(): JSONObject = synchronized(this) { JSONObject().put("limitUsd", usd(limitMicros)).put("atMostUsd",
+        usd(held))
         .put("requests", calls).put("uncertainRequests", lost).put("closed", closed) }
 
     /** One question's requests; [hurt] = it met the limit or an unknown outcome, so it says nothing about Eagle. */
@@ -38,10 +39,12 @@ class PaidCap(private val limitMicros: Long, private val now: () -> Instant = In
 
         override fun intercept(chain: Interceptor.Chain): Response {
             val sent = Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
-            val print = MessageDigest.getInstance("SHA-256").digest(sent.toByteArray()).joinToString("") { "%02x".format(it) }
+            val print = MessageDigest.getInstance("SHA-256").digest(sent.toByteArray()).joinToString("") {
+                "%02x".format(it) }
             val most = try { reserve(sent, print) } catch (e: Refused) { hurt = true; throw e }
             val response = try { chain.proceed(chain.request()) } catch (e: Exception) { unknown(print); throw e }
-            val body = try { response.peekBody(MAX_BODY).string() } catch (e: Exception) { unknown(print); response.close(); throw e }
+            val body = try { response.peekBody(MAX_BODY).string() } catch (e: Exception) { unknown(print)
+                response.close(); throw e }
             when {
                 response.code in REFUSED_BY_SERVICE -> settle(most, 0)
                 else -> cost(body)?.takeIf { response.isSuccessful }?.let { settle(most, it) } ?: unknown(print)
@@ -61,13 +64,15 @@ class PaidCap(private val limitMicros: Long, private val now: () -> Instant = In
         if (closed) throw Refused("closed")
         if (print in uncertain) throw Refused("the same request may already have been paid")
         val most = most(sent)
-        if (most == null || held + most > limitMicros) { closed = true; throw Refused(if (most == null) "cost without a bound" else "limit reached") }
+        if (most == null || held + most > limitMicros) { closed = true
+            throw Refused(if (most == null) "cost without a bound" else "limit reached") }
         held += most; calls++
         most
     }
 
     /** An answer dearer than its request allowed means the bound is not one: it is counted and nothing more is sent. */
-    private fun settle(most: Long, real: Long) = synchronized(this) { held += real - most; if (real > most) closed = true }
+    private fun settle(most: Long, real: Long) = synchronized(this) { held += real - most
+        if (real > most) closed = true }
 
     /** A text never has more tokens than bytes; the dearest hour and no discount are assumed. */
     private fun most(sent: String): Long? = runCatching {
@@ -85,7 +90,8 @@ class PaidCap(private val limitMicros: Long, private val now: () -> Instant = In
 
     companion object {
         /** DeepSeek's dearest hour, USD per million tokens = micro-dollars per token: unread prompt, answer. */
-        private val RATES = mapOf("deepseek-flash" to (0.30 to 1.20), "deepseek-chat" to (0.30 to 1.20), "deepseek-v4-pro" to (1.32 to 3.96))
+        private val RATES = mapOf("deepseek-flash" to (0.30 to 1.20), "deepseek-chat" to (0.30 to 1.20),
+            "deepseek-v4-pro" to (1.32 to 3.96))
         /** Refused before any work: nothing is charged for these. */
         private val REFUSED_BY_SERVICE = setOf(400, 401, 402, 404, 422, 429)
         private const val FRAME = 4096

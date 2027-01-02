@@ -69,7 +69,8 @@ fun ChatInputBar(
                 value = input,
                 onValueChange = { VoiceControls.typed(); onInputChange(it) },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.chat_input_hint)) },
+                placeholder = { Text(androidx.compose.ui.res.stringResource(
+                    org.ecangi.agent.R.string.chat_input_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 maxLines = 5,

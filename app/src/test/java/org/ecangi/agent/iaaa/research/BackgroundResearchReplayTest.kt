@@ -72,7 +72,8 @@ class BackgroundResearchReplayTest {
             trace.reads++
             """{"success":true,"httpCode":200,"url":"https://fixture.example/jobs","sourceId":"$pageId","text":"$quote"}"""
         }
-        return DeepResearchEngine(replay.provider(model(trace)), search, read, observationScope = job, dispatch = { call ->
+        return DeepResearchEngine(replay.provider(model(trace)), search, read, observationScope = job, dispatch =
+            { call ->
                 if (stopBeforeWeb) throw CancellationException("simulated process stopped between operations")
                 replay.dispatch(call) { request ->
                     val selected = if (request.name == "web_search") search else read
@@ -129,7 +130,8 @@ class BackgroundResearchReplayTest {
         val delegate = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 calls++
-                val route = requireNotNull(kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking])
+                val route = requireNotNull(
+                    kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking])
                 route.escalate("test")
                 route.accepts(ModelTurn(null, finishReason = "length"))
                 route.accepts(ModelTurn(null, finishReason = "length"))
@@ -139,11 +141,13 @@ class BackgroundResearchReplayTest {
         }
         kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) {
             val replay = BackgroundResearchReplay(journal().cursor())
-            assertEquals("final authorized response", replay.provider(delegate).complete(JSONArray(), JSONArray(), "none").content)
+            assertEquals("final authorized response", replay.provider(delegate)
+                .complete(JSONArray(), JSONArray(), "none").content)
         }
         kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) {
             val replay = BackgroundResearchReplay(journal().cursor())
-            assertEquals("final authorized response", replay.provider(delegate).complete(JSONArray(), JSONArray(), "none").content)
+            assertEquals("final authorized response", replay.provider(delegate)
+                .complete(JSONArray(), JSONArray(), "none").content)
             assertTrue(!org.ecangi.agent.iaaa.ModelGate.open())
         }
         assertEquals(1, calls)

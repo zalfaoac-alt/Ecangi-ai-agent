@@ -210,7 +210,10 @@ class EagleVaultTest {
         assertTrue(s.all { it.second <= EagleVault.SLICE })
     }
 
-    /** Android 8 wraps the damage it meets while opening; without this his memory stayed closed with no way to recover it. */
+    /**
+     * Android 8 wraps the damage it meets while opening; without this his memory stayed closed with no way to recover
+     * it.
+     */
     @Test fun damageIsKnownAlsoInsideAnotherError() {
         val damage = android.database.sqlite.SQLiteDatabaseCorruptException("malformed")
         assertTrue(SqliteVault.corrupt(damage))

@@ -3,7 +3,9 @@ package org.ecangi.agent.iaaa.selfimprove
 import org.ecangi.agent.iaaa.selfimprove.FailureLog.Event
 import org.ecangi.agent.iaaa.selfimprove.FailureLog.Kind
 import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 

@@ -20,27 +20,42 @@ import java.util.UUID
  */
 class ExecutionStore(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
     /** DONE = done and verified by the tool's own output; EXECUTED = done, no independent proof (reported as such). */
-    /** PARTIAL = only part of what was asked was done ("N of M"): not done, so the task does not complete (re-audit R-T5-04). */
+    /**
+     * PARTIAL = only part of what was asked was done ("N of M"): not done, so the task does not complete (re-audit
+     * R-T5-04).
+     */
     enum class StepState { PENDING, RUNNING, DONE, EXECUTED, PARTIAL, FAILED, SKIPPED, OUTCOME_UNKNOWN }
     data class Step(val id: String, val title: String, val tool: String, val args: String, val check: String,
                     val state: StepState = StepState.PENDING, val attempts: Int = 0, val output: String = "",
                     val verified: Boolean? = null, val approvedAt: Long? = null,
-                    /** What exactly he approved (tool + arguments); a change of any argument makes the approval void. */
+                    /**
+                     * What exactly he approved (tool + arguments); a change of any argument makes the approval void.
+                     */
                     val approvedHash: String = "",
-                    /** When this step last started (approval validity is judged against it) and whether he confirmed an uncertain run. */
+                    /**
+                     * When this step last started (approval validity is judged against it) and whether he confirmed an
+                     * uncertain run.
+                     */
                     val startedAt: Long? = null, val ownerConfirmed: Boolean = false,
                     /** When he approved it by [SteadyClock], which a change of the phone's date does not move. */
                     val approvedSteady: String = "")
     data class AuditEvent(val at: Long, val event: String, val from: String, val to: String, val detail: String)
     data class Task(val id: String, val goal: String, val ownerText: String, val state: State, val steps: List<Step>,
-                    val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null, val leaseAt: Long? = null,
-                    val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "",
+                    val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? =
+                        null, val leaseAt: Long? = null,
+                    val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(),
+                        val report: String = "",
                     /** The plan he approved once for its reversible steps (any change to the plan voids it). */
                     val approvedPlan: String = "",
-                    /** T7: the goal this task serves, its priority (TaskOrder), the tasks it waits for, its deadline. */
-                    val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> = emptyList(),
+                    /**
+                     * T7: the goal this task serves, its priority (TaskOrder), the tasks it waits for, its deadline.
+                     */
+                    val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> =
+                        emptyList(),
                     val deadline: Long? = null,
-                    /** He confirmed a result that had no independent proof, so tasks after it may start (audit T7-002). */
+                    /**
+                     * He confirmed a result that had no independent proof, so tasks after it may start (audit T7-002).
+                     */
                     val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "",
                     /** Exact owner-selected chat scope; legacy tasks stay outside projects, never wildcard access. */
                     val project: String = "") {
@@ -59,28 +74,36 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         private val changes = MutableStateFlow(0L)
         /** Advisory UI wakeup only. Task truth is re-read from the durable store. */
         internal val revision = changes.asStateFlow()
-        fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max).dropLastWhile(Char::isHighSurrogate)
+        fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else
+            text.take(max).dropLastWhile(Char::isHighSurrogate)
     }
 
     fun all(): List<Task> = synchronized(LOCK) { read() }
     fun get(id: String): Task? = all().firstOrNull { it.id == id }
 
     /** A checked plan becomes a task (CREATED → PLANNED). */
-    fun create(goal: String, ownerText: String, steps: List<Step>, goalId: String = "", priority: Int = TaskOrder.NORMAL,
-               dependsOn: List<String> = emptyList(), deadline: Long? = null, project: String = ""): Task = synchronized(LOCK) {
+    fun create(goal: String, ownerText: String, steps: List<Step>, goalId: String = "", priority: Int =
+        TaskOrder.NORMAL,
+               dependsOn: List<String> = emptyList(), deadline: Long? = null, project: String = ""): Task =
+                   synchronized(LOCK) {
         require(steps.isNotEmpty()) { "a task needs a step" }
         val t = now()
-        val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t,
+        val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps,
+            created = t, updated = t,
             goalId = goalId, priority = priority, dependsOn = dependsOn, deadline = deadline, project = project)
         val planned = move(task, Event.PLAN_READY, "${steps.size} steps") ?: error("plan refused")
         // Finished tasks beyond the last MAX_FINISHED are dropped so the file stays small.
         write(prune(read()) + planned); planned
     }
 
-    /** Finished tasks beyond the last MAX_FINISHED are dropped, except those a live task still depends on (audit T7-001). */
+    /**
+     * Finished tasks beyond the last MAX_FINISHED are dropped, except those a live task still depends on (audit
+     * T7-001).
+     */
     private fun prune(all: List<Task>): List<Task> {
         val needed = all.filterNot { it.state.terminal }.flatMap { it.dependsOn }.toSet()
-        val latest = all.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapValues { (_, ts) -> ts.maxOf { it.planVersion } }
+        val latest = all.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapValues {
+            (_, ts) -> ts.maxOf { it.planVersion } }
         val old = now() - GOAL_RETENTION
         // Evidence of a goal's current plan is kept (repair and review need it), but not forever and not for replaced
         // plans.
@@ -96,7 +119,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * his approval ([needsApproval]); a cut in the middle leaves either the whole plan or nothing.
      */
     fun createAll(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                  needsApproval: (Task) -> Boolean): List<Task> = replacePlan(specs, ownerText, goalId, version, deadline, needsApproval = needsApproval)!!
+                  needsApproval: (Task) -> Boolean): List<Task> = replacePlan(
+                      specs, ownerText, goalId, version, deadline, needsApproval = needsApproval)!!
 
     /**
      * Re-audit R-T7-01: replanning is ONE locked transaction — refused (null) if a step of the goal is running or its
@@ -104,22 +128,28 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * so the worker (same lock) can never start a step of a replaced plan.
      */
     fun replacePlan(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                    goalMetadata: String = "", project: String = "", needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
+                    goalMetadata: String = "", project: String = "", needsApproval: (Task) -> Boolean): List<Task>? =
+                        synchronized(LOCK) {
         require(specs.isNotEmpty() && specs.all { it.steps.isNotEmpty() })
         val current = read()
-        if (goalId.isNotBlank() && current.any { it.goalId == goalId && it.project != project }) return@synchronized null
-        if (current.any { it.goalId == goalId && goalId.isNotBlank() && it.planVersion >= version }) return@synchronized null
+        if (goalId.isNotBlank() && current.any { it.goalId == goalId &&
+            it.project != project }) return@synchronized null
+        if (current.any { it.goalId == goalId && goalId.isNotBlank() &&
+            it.planVersion >= version }) return@synchronized null
         val old = current.filter { it.goalId == goalId && goalId.isNotBlank() && !it.state.terminal }
         if (old.any { it.state == State.RUNNING || it.state == State.OUTCOME_UNKNOWN }) return@synchronized null
         val kept = current.map { c -> if (c in old) move(c, Event.CANCEL, "replaced by plan v$version") ?: c else c }
         val t = now(); val ids = specs.map { UUID.randomUUID().toString() }
         val made = specs.mapIndexed { i, s ->
-            val task = Task(ids[i], clean(s.goal, 500), clean(ownerText, 2000), State.CREATED, s.steps, created = t, updated = t,
-                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline, planVersion = version,
+            val task = Task(ids[i], clean(s.goal, 500), clean(ownerText, 2000), State.CREATED, s.steps, created = t,
+                updated = t,
+                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline,
+                    planVersion = version,
                 goalMetadata = goalMetadata, project = project)
             val planned = move(task, Event.PLAN_READY, "${s.steps.size} steps, plan v$version") ?: error("plan refused")
             val needs = needsApproval(planned)
-            move(planned, if (needs) Event.NEEDS_APPROVAL else Event.QUEUE, if (needs) "plan shown to the owner" else "reading only") ?: planned
+            move(planned, if (needs) Event.NEEDS_APPROVAL else Event.QUEUE, if (needs) "plan shown to the owner" else
+                "reading only") ?: planned
         }
         write(prune(kept) + made); made
     }

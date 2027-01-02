@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NativeToolDispatchTest {

@@ -87,7 +87,8 @@ internal object ResearchGoalAssessment {
         var invalid = false
         for (i in 0 until count) {
             val row = goals?.optJSONObject(i)
-            val request = (row?.opt("requestQuote") as? String)?.takeIf { plain(it).isNotEmpty() && plain(question).contains(plain(it)) }
+            val request = (row?.opt("requestQuote") as? String)?.takeIf {
+                plain(it).isNotEmpty() && plain(question).contains(plain(it)) }
             if (row == null || request == null || !fragments.add(plain(request))) { invalid = true; continue }
             when (row.opt("status")) {
                 "covered" -> if (!covered(report, row)) invalid = true
@@ -114,11 +115,13 @@ internal object ResearchGoalAssessment {
         val citations = row.optJSONArray("citations")
         val ids = (0 until (citations?.length() ?: 0)).mapNotNull { citations?.opt(it) as? Int }
         val markers = marker.findAll(quote).map { it.groupValues.last().toInt() }.toSet()
-        val matched = report.segments.filter { it.text.isNotBlank() && quote.contains(it.text) && it.markers.isNotEmpty() }
+        val matched = report.segments.filter { it.text.isNotBlank() && quote.contains(it.text) &&
+            it.markers.isNotEmpty() }
         return quote.isNotBlank() && report.answer.contains(quote) && ids.isNotEmpty() &&
             ids.size == citations?.length() && ids.size == markers.size && ids.toSet() == markers &&
             ids.all { it in report.validCitations } && matched.flatMap { it.markers }.toSet() == markers &&
-            matched.all { it.status == CitedAnswerVerifier.Status.SUPPORTED || it.status == CitedAnswerVerifier.Status.DERIVED }
+            matched.all { it.status == CitedAnswerVerifier.Status.SUPPORTED ||
+                it.status == CitedAnswerVerifier.Status.DERIVED }
     }
 }
 

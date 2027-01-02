@@ -259,17 +259,22 @@ class WebSearchNativeToolTest {
             val http = OkHttpClient.Builder().addInterceptor { chain ->
                 url = java.net.URLDecoder.decode(chain.request().url.toString(), "UTF-8")
                 body = chain.request().body?.let { b -> okio.Buffer().also(b::writeTo).readUtf8() }?.let(::JSONObject)
-                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body((if (key.isEmpty())
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                    .body((if (key.isEmpty())
                     """<a class="result__a" href="https://stat.example/a">A</a>""" else
                     """{"results":[{"title":"A","url":"https://stat.example/a","text":"t"}]}""").toResponseBody()).build()
             }.build()
-            val tool = WebSearchNativeTool(http, tavilyKey = { if (key == "tavily") "k" else "" }, exaKey = { if (key == "exa") "k" else "" })
-            val out = runBlocking { tool.execute(JSONObject().put("query", "trade figures").put("site", "stat.example").put("since", "2026-05-01")) }
+            val tool = WebSearchNativeTool(http, tavilyKey = { if (key == "tavily") "k" else "" }, exaKey =
+                { if (key == "exa") "k" else "" })
+            val out = runBlocking { tool.execute(JSONObject().put("query", "trade figures").put("site", "stat.example")
+                .put("since", "2026-05-01")) }
             assertEquals(1, JSONObject(out).getJSONArray("results").length())
             return url to body
         }
-        asked("tavily").second!!.let { assertEquals("stat.example 2026-05-01", it.getJSONArray("include_domains").getString(0) + " " + it.getString("start_date")) }
-        asked("exa").second!!.let { assertEquals("stat.example 2026-05-01T00:00:00.000Z", it.getJSONArray("includeDomains").getString(0) + " " + it.getString("startPublishedDate")) }
+        asked("tavily").second!!.let { assertEquals("stat.example 2026-05-01", it.getJSONArray("include_domains")
+            .getString(0) + " " + it.getString("start_date")) }
+        asked("exa").second!!.let { assertEquals("stat.example 2026-05-01T00:00:00.000Z", it.getJSONArray(
+            "includeDomains").getString(0) + " " + it.getString("startPublishedDate")) }
         asked("").first.let { assertTrue(it, "trade figures site:stat.example" in it && "df=2026-05-01.." in it) }
     }
 
@@ -278,7 +283,8 @@ class WebSearchNativeToolTest {
             .execute(JSONObject().put("query", "trade").put("since", "2026-05-01")))
         assertEquals(0, output.getJSONArray("results").length())
         assertTrue("search again without them" in output.getString("note"))
-        val unknown = JSONObject(WebSearchNativeTool(client { 200 to "" }).execute(JSONObject().put("query", "trade").put("where", "x")))
+        val unknown = JSONObject(WebSearchNativeTool(client { 200 to "" }).execute(JSONObject().put("query", "trade")
+            .put("where", "x")))
         assertEquals("INVALID_QUERY", unknown.getJSONObject("error").getString("code"))
     }
 }

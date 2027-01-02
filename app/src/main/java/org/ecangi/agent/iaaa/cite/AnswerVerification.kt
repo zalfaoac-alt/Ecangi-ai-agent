@@ -21,14 +21,16 @@ internal object AnswerVerification {
             .toSet()
         val scope = SemanticJudge.scopeOf(records, turn)
         // C5 final closure (B): every complete, consistent receipt of this turn's calculator, in order.
-        val receipts = records.filter { it.name == "arithmetic" && it.success && it.transportSuccess }.mapNotNull { ArithmeticReceipts.parse(it.output) }
+        val receipts = records.filter { it.name == "arithmetic" && it.success && it.transportSuccess }.mapNotNull {
+            ArithmeticReceipts.parse(it.output) }
         val checker = SourceSupportChecker()
         // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
         val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->
             runCatching { JSONObject(r.output) }.getOrNull()?.let { o ->
                 val page = o.optJSONObject("declared") ?: o.optJSONObject("page") ?: return@let null
                 o.optString("sourceId").takeIf { it.isNotBlank() && it != "null" }?.let { id ->
-                    id to listOf("published", "modified").mapNotNull { k -> YEAR.find(page.optString(k))?.value?.toInt() }
+                    id to listOf("published", "modified").mapNotNull {
+                        k -> YEAR.find(page.optString(k))?.value?.toInt() }
                 }
             }
         }.toMap()
@@ -41,7 +43,8 @@ internal object AnswerVerification {
                 sources.keys.firstOrNull { reasonOrNull(it, expand(it, quote)) == null }
 
             override fun expand(sourceId: String, quote: String): String {
-                if (checker.checkLiteralQuote(sourceId, quote, sources).reason !in setOf("quote_too_short", "quote_cut")) return quote
+                if (checker.checkLiteralQuote(sourceId, quote, sources).reason !in setOf(
+                    "quote_too_short", "quote_cut")) return quote
                 val page = sources[sourceId] ?: return quote
                 if (quote.isBlank()) return quote
                 val candidates = page.lineSequence().filter { it.contains(quote) }.flatMap { line ->
@@ -99,7 +102,8 @@ internal object AnswerVerification {
             val words = SemanticSupport.words(claim).toSet()
             // First preserve the ordinary single-sentence path. Only if it cannot bind the claim, try a
             // bounded contiguous excerpt spanning adjacent cells/lines of the SAME current-turn fetched page.
-            fun candidates(fragmented: Boolean) = fetched.asSequence().filter { it.key in allowed }.flatMap { (id, page) ->
+            fun candidates(fragmented: Boolean) = fetched.asSequence().filter { it.key in allowed }.flatMap {
+                (id, page) ->
                 val bounded = page.take(100_000)
                 val passages = if (fragmented) PagePassages.adjacent(bounded, numbers)
                     else SentenceSplitter.split(bounded).asSequence()
@@ -107,7 +111,8 @@ internal object AnswerVerification {
                     check.reasonOrNull(id, q) == null &&
                     !QuotePolarity.conflicts(claim, listOf(q)) &&
                     !QuoteFinancialMetric.conflicts(claim, numbers, listOf(q)) &&
-                    ClaimEvidence.veto(claim, listOf(q), listOf(page), java.time.Year.now().value, check.declaredYears(id)) == null }
+                    ClaimEvidence.veto(claim, listOf(q), listOf(page), java.time.Year.now().value,
+                        check.declaredYears(id)) == null }
                     .map { q -> CitedAnswerVerifier.Citation(0, id, q) }
             }
             val order = compareBy<CitedAnswerVerifier.Citation> {

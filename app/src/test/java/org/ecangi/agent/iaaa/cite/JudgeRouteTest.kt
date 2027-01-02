@@ -17,7 +17,8 @@ class JudgeRouteTest {
             asked++; return ModelTurn(says ?: throw java.io.IOException("HTTP 500"), finishReason = "stop")
         }
     }
-    private fun chat(own: Mind, route: BackupRoute?) = GeminiFallbackProvider(own, { error("never") }, { true }, route, { true })
+    private fun chat(own: Mind, route: BackupRoute?) = GeminiFallbackProvider(
+        own, { error("never") }, { true }, route, { true })
     private fun ask(p: LLMProvider) = runBlocking { JudgeRoute.ask(p, JSONArray()) }
 
     @Test fun aSecondServiceHeAllowedEverythingChecks() {
@@ -42,7 +43,8 @@ class JudgeRouteTest {
     @Test fun aWatchedProviderKeepsTheSameRule() {
         val own = Mind("own"); val inner = chat(own, null)
         val watched = object : WatchedProvider { override val watched = inner
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = error("the stand-ins must not be reached") }
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = error(
+                "the stand-ins must not be reached") }
         assertEquals("own", ask(watched))
     }
 }

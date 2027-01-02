@@ -29,7 +29,8 @@ class ReasonContextTest {
     }
 
     @Test fun sameFollowUpDifferentOwnerFactsReachesIndependentPathsWithDifferentContext() = runBlocking {
-        for (question in listOf("How much remains after spending 60?", "كم بقي بعد صرف 60؟", "Combien reste-t-il après 60 ?")) {
+        for (question in listOf("How much remains after spending 60?", "كم بقي بعد صرف 60؟",
+            "Combien reste-t-il après 60 ?")) {
             val a = Capture(); val b = Capture()
             val one = ReasonContext.capture(listOf("Approved budget 240 USD"), emptyList())
             val two = ReasonContext.capture(listOf("Approved budget 300 USD"), emptyList())
@@ -55,7 +56,8 @@ class ReasonContextTest {
     }
 
     @Test fun contextNeverGoesToFallbackProviderAndSecretRowsAreNotSent() = runBlocking {
-        val snapshot = ReasonContext.capture(listOf("Approved budget 240 USD", "password: dummy12345"), listOf("Current fact 42", "email test@example.invalid"))
+        val snapshot = ReasonContext.capture(listOf("Approved budget 240 USD", "password: dummy12345"),
+            listOf("Current fact 42", "email test@example.invalid"))
         val p = Capture()
         ModelPaths(p, "Calculate remainder", "test", snapshot).run(Strategy.FORMAL, 0)
         val original = p.calls.single()

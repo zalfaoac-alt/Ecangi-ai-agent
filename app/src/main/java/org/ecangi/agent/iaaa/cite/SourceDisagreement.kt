@@ -19,8 +19,10 @@ internal object SourceDisagreement {
     private const val LONGEST = 400
 
     /** The address of every page read in this request, by its sourceId. */
-    fun addresses(records: List<ToolExecutionRecord>): Map<String, String> = records.filter { it.success && it.name == "read_web_page" }
-        .mapNotNull { r -> runCatching { JSONObject(r.output) }.getOrNull()?.let { it.optString("sourceId") to it.optString("url") } }
+    fun addresses(records: List<ToolExecutionRecord>): Map<String, String> =
+        records.filter { it.success && it.name == "read_web_page" }
+        .mapNotNull { r -> runCatching { JSONObject(r.output) }.getOrNull()?.let {
+            it.optString("sourceId") to it.optString("url") } }
         .filter { it.first.isNotBlank() && it.second.isNotBlank() }.toMap()
 
     private class Line(val text: String) {
@@ -35,12 +37,14 @@ internal object SourceDisagreement {
         val told = NumberTokens.extract(result.plainText)
         val lines = HashMap<String, List<Line>>()
         fun linesOf(id: String) = lines.getOrPut(id) {
-            SentenceSplitter.split(pages.getValue(id)).filter { it.length <= LONGEST && it.any(Char::isDigit) }.map(::Line)
+            SentenceSplitter.split(pages.getValue(id)).filter { it.length <= LONGEST && it.any(Char::isDigit) }.map(
+                ::Line)
                 .filter { it.figures.isNotEmpty() && it.words.size >= LEAST_WORDS }
         }
         return quotes(result).flatMap { said ->
             val site = SourceGroups.site(urls[said.sourceId].orEmpty())
-            pages.keys.filter { it != said.sourceId && SourceGroups.site(urls[it].orEmpty()) != site }.mapNotNull { id ->
+            pages.keys.filter { it != said.sourceId && SourceGroups.site(urls[it].orEmpty()) != site }.mapNotNull {
+                id ->
                 linesOf(id).firstOrNull { disagrees(said.line, it) && it.figures.none { f -> f in told } }
                     ?.let { Other(said.claim, said.line.text, id, it.text) }
             }
@@ -61,13 +65,15 @@ internal object SourceDisagreement {
     /** Almost the same words, no figure in common, and no two different years that would explain it. */
     private fun disagrees(a: Line, b: Line): Boolean {
         val explained = a.years.isNotEmpty() && b.years.isNotEmpty() && a.years.none { it in b.years }
-        return !explained && a.figures.none { it in b.figures } && a.words.count { it in b.words } >= ALIKE * maxOf(a.words.size, b.words.size)
+        return !explained && a.figures.none { it in b.figures } &&
+            a.words.count { it in b.words } >= ALIKE * maxOf(a.words.size, b.words.size)
     }
 
     fun request(found: List<Other>): String? = if (found.isEmpty()) null else buildString {
         appendLine("Pages read in this request give different figures in almost the same sentence:")
         found.forEach { appendLine("- \"${it.quote}\" / sourceId ${it.sourceId}: \"${it.sentence}\"") }
-        append("If they are about the same thing, give both figures, each with its own citation, its date and which source is " +
+        append("If they are about the same thing, give both figures, each with its own citation, its date and which " +
+            "source is " +
             "the original one; never choose one silently. If they are about different things, keep your sentence as it is. " +
             "" + ChatPrompts.SAME_FORM)
     }

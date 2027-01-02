@@ -86,7 +86,8 @@ class IndependentProjectRound01 {
         val s=ProjectStore(File(root(),"p.json"))
         val p=s.create("Depot","Synthetic objective",now=1)
         val secret="password: SYNTHETIC-NOT-A-REAL-SECRET"
-        val incoming=p.copy(state=secret,stateAt=2,updated=2,entries=listOf(ProjectStore.Entry("q","deadline","synthetic",2,secret)))
+        val incoming=p.copy(state=secret,stateAt=2,updated=2,entries=listOf(
+            ProjectStore.Entry("q","deadline","synthetic",2,secret)))
         s.mergeFrom(JSONArray().put(ProjectStore.encode(incoming)))
         assertFalse(ProjectStore.brief(s.all().single()).contains(secret))
         assertFalse(ProjectStore.encode(s.all().single()).toString().contains(secret))

@@ -7,7 +7,8 @@ class IndependentRepresentation12 {
   val bad=listOf("""{"is_available":false,"is_available":true,"balance_infos":[]}""","""{'is_available':true,'balance_infos':[]}""",
    """{"is_available":true,"balance_infos":[],}""","""{"is_available":true,"balance_infos":[]/*comment*/}""")
   val allowed=bad.filter{ServiceCredentialCheck.classify("deepseek",200,it)==ServiceCredentialCheck.Status.AUTHORIZED}
-  println("credential runtime="+org.json.JSONObject::class.java.protectionDomain?.codeSource?.location?.path+" malformed authorized=$allowed")
+  println("credential runtime="+org.json.JSONObject::class.java.protectionDomain?.codeSource?.location?.path+" " +
+      "malformed authorized=$allowed")
   assertTrue(allowed.toString(),allowed.isEmpty())
  }
  @Test fun validCredentialMetadataStillVerifies(){

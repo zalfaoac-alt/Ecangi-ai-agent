@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.iaaa.deepmemory.ThreadLedger.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TurnNotesTest {
@@ -28,7 +30,9 @@ class TurnNotesTest {
     }
 
     @Test fun theRequestCarriesTheCardTheReplyAndKeepsThemApart() {
-        val user = TurnNotes.messages("والسعر؟", emptyList(), "2027-01-01", "السعر 900", listOf("أريد شقة"), listOf(card), "c").getJSONObject(1).getString("content")
-        listOf("[line:l1", "السعر 900", "أريد شقة", "never a source of facts about him").forEach { assertTrue(it, user.contains(it)) }
+        val user = TurnNotes.messages(TurnNotes.Exchange("والسعر؟", "السعر 900", listOf("أريد شقة")), emptyList(),
+            "2027-01-01", listOf(card), "c").getJSONObject(1).getString("content")
+        listOf("[line:l1", "السعر 900", "أريد شقة", "never a source of facts about him").forEach {
+            assertTrue(it, user.contains(it)) }
     }
 }

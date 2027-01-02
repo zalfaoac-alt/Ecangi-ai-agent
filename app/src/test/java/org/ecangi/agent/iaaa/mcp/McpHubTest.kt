@@ -176,7 +176,8 @@ class McpHubTest {
 
     @Test fun aCardNumberStopsAWriteBeforeItIsSentEvenWithHisYes() {
         val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
-        val r = h.call(id, "write", JSONObject().put("note", "pay with 4111 1111 1111 1111"), McpHub.Mode.ACT, ctr(id, "write"))
+        val r = h.call(id, "write", JSONObject().put("note", "pay with 4111 1111 1111 1111"), McpHub.Mode.ACT,
+            ctr(id, "write"))
         assertEquals("PRIVATE_INPUT_BLOCKED", r.code); assertEquals(0, f.methods.count { it == "tools/call" })
     }
 

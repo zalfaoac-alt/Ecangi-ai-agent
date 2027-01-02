@@ -1,14 +1,16 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskOrderTest {
     private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL,
-        deps: List<String> = emptyList(),
-                  deadline: Long? = null, created: Long = 0) =
-        ExecutionStore.Task(id, "g", "o", state, listOf(step(state)), created = created, priority = priority,
+        deps: List<String> = emptyList(), deadline: Long? = null) =
+        ExecutionStore.Task(id, "g", "o", state, listOf(step(state)), created = 0, priority = priority,
         dependsOn = deps, deadline = deadline)
 
     private fun step(state: State) = ExecutionStore.Step("s", "compute", "arithmetic", "{}", "result",
@@ -37,9 +39,9 @@ class TaskOrderTest {
     }
 
     @Test fun priorityThenDeadlineThenAge() {
-        val low = t("low", priority = TaskOrder.LOW); val late = t("late", deadline = 900, created = 1)
-        val soon = t("soon", deadline = 100, created = 2); val old = t("old", created = 0);
-            val high = t("high", priority = TaskOrder.HIGH, created = 9)
+        val low = t("low", priority = TaskOrder.LOW); val late = t("late", deadline = 900).copy(created = 1)
+        val soon = t("soon", deadline = 100).copy(created = 2); val old = t("old");
+            val high = t("high", priority = TaskOrder.HIGH).copy(created = 9)
         val all = listOf(low, late, soon, old, high)
         assertEquals(listOf("high", "soon", "late", "old", "low"), TaskOrder.order(all, all).map { it.id })
     }

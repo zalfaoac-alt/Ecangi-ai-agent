@@ -9,7 +9,8 @@ internal enum class TapDispatch { COMPLETED, STALE_SCREEN, REJECTED, UNCONFIRMED
 /** Error handling for a single tap. Never guesses an index or retries a gesture. */
 internal object ScreenTap {
     private fun result(raw: String) = StrictJson.objectOrNull(raw)
-    fun completed(raw: String): Boolean = result(raw)?.let { it.opt("ok") == true && it.opt("gesture_completed") == true } == true
+    fun completed(raw: String): Boolean = result(raw)?.let {
+        it.opt("ok") == true && it.opt("gesture_completed") == true } == true
     fun isUnverified(raw: String): Boolean = result(raw)?.optString("failureReason") == "TAP_OUTCOME_UNVERIFIED"
 
     fun withFailureReason(error: String): String {
@@ -40,7 +41,8 @@ internal object ScreenTap {
             "That index is not in the current screen snapshot. Read the intended screen again or ask the owner to open it.")
         if (target.index != index || !target.clickable) return error("TAP_SCREEN_CHANGED",
             "That indexed element is not a current clickable control. Read the intended screen again.")
-        if (ScreenPolicy.isBanned(target.text)) return error(org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN,
+        if (ScreenPolicy.isBanned(target.text)) return error(
+            org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN,
             "Eagle never presses a button that resets, erases or wipes. Nothing was pressed.")
         consent(target)?.let { return withFailureReason(it) }
         return when (dispatch(target)) {

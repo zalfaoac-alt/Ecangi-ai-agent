@@ -41,7 +41,8 @@ class EagleExamTest {
         val started = System.currentTimeMillis()
         val balanceBefore = balance(key)
         val cap = PaidCap(LIMIT_MICROS)
-        val harness = ExamHarness(key, File(out, "work")) { meter -> DeepSeekNativeProvider({ key }, client = cap.Lane().client(meter)) }
+        val harness = ExamHarness(key, File(out, "work")) { meter -> DeepSeekNativeProvider({ key }, client = cap.Lane()
+            .client(meter)) }
         val judgeMeter = UsageMeter()
         val judge = ExamJudge(DeepSeekNativeProvider({ key }, client = cap.Lane().client(judgeMeter)))
         val graded = runBlocking(Dispatchers.IO) {
@@ -89,7 +90,8 @@ class EagleExamTest {
     private fun commitmentReadingAgainstTheCorpus(key: String) {
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
         val before = balance(key)
-        val report = runBlocking(Dispatchers.IO) { CommitmentCorpusExam(DeepSeekNativeProvider({ key }, client = PaidCap(LIMIT_MICROS).Lane().client(UsageMeter()))).run() }
+        val report = runBlocking(Dispatchers.IO) { CommitmentCorpusExam(DeepSeekNativeProvider({ key }, client =
+            PaidCap(LIMIT_MICROS).Lane().client(UsageMeter()))).run() }
         report.put("balanceBefore", before).put("balanceAfter", balance(key))
         File(out, "report.json").writeText(report.toString(2))
         File(out, "report.md").writeText("```\n" + report.toString(2) + "\n```\n")

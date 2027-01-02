@@ -92,7 +92,8 @@ class ModelPathsTest {
                 { ModelCausalReader(provider).read("question") },
                 { ModelDeepPath(provider, "family").answer("question") }
             ).forEach { call ->
-                org.junit.Assert.assertTrue(runCatching { call() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+                org.junit.Assert.assertTrue(runCatching { call() }
+                    .exceptionOrNull() is kotlinx.coroutines.CancellationException)
             }
         }
         assertEquals(0, calls)

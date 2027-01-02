@@ -43,7 +43,8 @@ object ExecutionTools {
         ClockNativeTool()
     )
 
-    fun available(context: Context): List<NativeTool> = builtIn(context) + ModuleRegistry.forApp(context).enabledTools().map { it.tool }
+    fun available(context: Context): List<NativeTool> = builtIn(context) + ModuleRegistry.forApp(context).enabledTools()
+        .map { it.tool }
 
     internal fun taskContext(task: ExecutionStore.Task, attended: Boolean): kotlin.coroutines.CoroutineContext {
         val owner = PhoneIntents.Owner(task.ownerText) + ChatProject(task.project)
@@ -51,9 +52,11 @@ object ExecutionTools {
     }
 
     /** Names and contracts (the arguments each one takes), for the planner. */
-    fun offered(context: Context): Map<String, JSONObject> = available(context).associate { it.definition.name to it.definition.parameters }
+    fun offered(context: Context): Map<String, JSONObject> = available(context)
+        .associate { it.definition.name to it.definition.parameters }
 
-    fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = { name, args: JSONObject ->
+    fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = {
+        name, args: JSONObject ->
         val tool = pick(available(context), name)
         if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
         else {

@@ -109,7 +109,8 @@ class ChatBranchesTest {
         val branches = paths.map { ChatBranch(0, it) }
         assertEquals(branches.drop(1), ChatBranches.join(screen, emptyList(), branches))
         assertEquals(emptyList<ChatBranch>(), ChatBranches.join(screen, emptyList(), listOf(ChatBranch(2, listOf(c)))))
-        assertEquals(listOf(ChatBranch(1, listOf(c))), ChatBranches.join(screen, emptyList(), listOf(ChatBranch(1, listOf(c)))))
+        assertEquals(listOf(ChatBranch(1, listOf(c))), ChatBranches.join(screen, emptyList(),
+            listOf(ChatBranch(1, listOf(c)))))
     }
 
 }

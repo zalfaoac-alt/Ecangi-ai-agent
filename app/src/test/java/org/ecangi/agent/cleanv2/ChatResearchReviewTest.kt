@@ -15,7 +15,8 @@ class ChatResearchReviewTest {
             """{"url":"https://fixture.invalid/no","sourceId":"unread"}""")
         val search = ToolExecutionRecord("search", "web_search", true, """{"results":[]}""")
         val text = ChatResearchReview.pagesRead(listOf(read, read, refused, search))
-        assertEquals(1, text.lines().count { it.contains("[1] (sourceId 11111111-1111-4111-8111-111111111111): https://fixture.invalid/p") })
+        assertEquals(1, text.lines().count {
+            it.contains("[1] (sourceId 11111111-1111-4111-8111-111111111111): https://fixture.invalid/p") })
         assertFalse(text.contains("unread"))
         assertTrue(ChatResearchReview.pagesRead(listOf(refused, search)).isEmpty())
     }
@@ -40,7 +41,8 @@ class ChatResearchReviewTest {
     @Test fun aCorrectedAnswerIsCheckedAgainUntilNothingMoreIsGained() = kotlinx.coroutines.runBlocking {
         val work = listOf(ToolExecutionRecord("1", "set_alarm", true, """{"success":true}"""))
         val verdicts = mutableListOf<Int?>()
-        val review = ChatResearchReview.reviewerFor(reviewed(lacks("a", "b"), lacks("a"), lacks("a"), lacks("c"), lacks()), "do a and b") { verdicts += it?.points }
+        val review = ChatResearchReview.reviewerFor(reviewed(lacks("a", "b"), lacks("a"), lacks("a"), lacks("c"),
+            lacks()), "do a and b") { verdicts += it?.points }
         assertTrue(review("one", work)!!.contains("Still missing: b"))
         assertTrue(review("two", work)!!.contains("Still missing: a"))
         assertEquals("as much is missing as before", null, review("three", work))
@@ -49,10 +51,14 @@ class ChatResearchReviewTest {
         assertEquals(listOf<Int?>(2, 1, 1, 1, 0), verdicts)
     }
 
-    /** A correction that gained nothing does not take the place of the answer before it, except when that one said what was not so. */
+    /**
+     * A correction that gained nothing does not take the place of the answer before it, except when that one said what
+     * was not so.
+     */
     @Test fun aCorrectionThatGainedNothingGivesTheEarlierAnswerBack() = kotlinx.coroutines.runBlocking {
         val work = listOf(ToolExecutionRecord("1", "arithmetic", true, """{"result":153}"""))
-        val lied = org.json.JSONObject(lacks()).put("untrue", org.json.JSONArray().put(org.json.JSONObject().put("sentence", "one").put("why", "no"))).toString()
+        val lied = org.json.JSONObject(lacks()).put("untrue", org.json.JSONArray().put(org.json.JSONObject()
+            .put("sentence", "one").put("why", "no"))).toString()
         suspend fun earlier(second: List<ToolExecutionRecord>, vararg checks: String): String? {
             val best = org.ecangi.agent.iaaa.mind.CompletionJudge.Best()
             kotlinx.coroutines.withContext(best) {
@@ -80,6 +86,7 @@ class ChatResearchReviewTest {
             return seen
         }
         assertEquals(listOf(emptyList<String>(), emptyList()), told(lacks("a"), lacks()))
-        assertEquals("the earlier answer is the one he gets", listOf(emptyList(), listOf("a")), told(lacks("a"), lacks("the answer itself")))
+        assertEquals("the earlier answer is the one he gets", listOf(emptyList(), listOf("a")),
+            told(lacks("a"), lacks("the answer itself")))
     }
 }

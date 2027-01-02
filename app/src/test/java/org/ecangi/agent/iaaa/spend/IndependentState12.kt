@@ -12,11 +12,14 @@ class IndependentState12 {
   val disk=mutableMapOf<String,Any>()
   fun open():SharedPreferences {
    val live=disk.toMutableMap()
-   return Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,arrayOf(SharedPreferences::class.java)){_,m,a->
+   return Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,arrayOf(
+       SharedPreferences::class.java)){_,m,a->
     when(m.name){
      "getLong","getBoolean"->live[a[0] as String]?:a[1]
-     "edit"->{val writes=mutableMapOf<String,Any>();Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,arrayOf(SharedPreferences.Editor::class.java)){p,e,v->
-      when(e.name){"putLong","putBoolean"->{writes[v[0] as String]=v[1];p};"apply"->{live.putAll(writes);null};"commit"->{live.putAll(writes);disk.putAll(writes);true};else->error(e.name)}
+     "edit"->{val writes=mutableMapOf<String,Any>();Proxy.newProxyInstance(
+         SharedPreferences.Editor::class.java.classLoader,arrayOf(SharedPreferences.Editor::class.java)){p,e,v->
+      when(e.name){"putLong","putBoolean"->{writes[v[0] as String]=v[1];p};"apply"->{live.putAll(
+          writes);null};"commit"->{live.putAll(writes);disk.putAll(writes);true};else->error(e.name)}
      }}
      else->error(m.name)
     }

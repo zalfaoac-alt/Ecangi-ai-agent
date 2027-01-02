@@ -40,7 +40,8 @@ class ProviderConformanceTest {
         val received = mutableListOf<JSONObject>()
         val http: OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
             received += JSONObject(Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8())
-            val reply = replies.getOrNull(received.size - 1) ?: throw java.io.IOException("Unexpected additional synthetic request")
+            val reply = replies.getOrNull(received.size - 1) ?:
+                throw java.io.IOException("Unexpected additional synthetic request")
             val text = if (stream && reply.code == 200) reply.pieces() else reply.whole()
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(reply.code).message("x")
                 .header("Content-Type", if (stream) "text/event-stream" else "application/json")

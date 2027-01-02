@@ -8,7 +8,9 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -40,7 +42,8 @@ class IndependentStateOracleTest {
                 val spend = SpendInterceptor(
                     { SpendMeter.Status(0, 0, false, if (event == Event.BUDGET_REFUSAL) 0L else 1_000_000L) },
                     { _, _ -> }, { "synthetic budget" })
-                val client = OkHttpClient.Builder().addInterceptor(ledger).addInterceptor(spend).addInterceptor { chain ->
+                val client = OkHttpClient.Builder().addInterceptor(ledger).addInterceptor(spend).addInterceptor {
+                    chain ->
                     wire++
                     inFlight = ledger.measuredDay(day)
                     if (event == Event.LOST_REPLY) throw IOException("synthetic accepted request lost")
@@ -49,7 +52,8 @@ class IndependentStateOracleTest {
                         .message("synthetic").body("""{"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
                 }.build()
                 val result = runCatching { client.newCall(Request.Builder().url("https://example.invalid")
-                    .tag(org.ecangi.agent.iaaa.spend.SpendBound::class.java, org.ecangi.agent.iaaa.spend.SpendBound(100)).build()).execute().close() }
+                    .tag(org.ecangi.agent.iaaa.spend.SpendBound::class.java,
+                        org.ecangi.agent.iaaa.spend.SpendBound(100)).build()).execute().close() }
                 when (event) {
                     Event.MEASURED_REPLY -> { assertTrue(result.isSuccess); measured++ }
                     Event.HTTP_REFUSAL -> assertTrue(result.isSuccess)
@@ -58,7 +62,8 @@ class IndependentStateOracleTest {
                 }
                 assertEquals(if (event == Event.BUDGET_REFUSAL) 0 else 1, wire)
                 if (event != Event.BUDGET_REFUSAL) {
-                    // Mutation A5-05: observe the actual durable pending marker at the wire boundary, before settlement.
+                    // Mutation A5-05: observe the actual durable pending marker at the wire boundary, before
+                    // settlement.
                     assertEquals("in-flight pending order=$order event=$event",
                         UsageLedger.Day(beforeMeasured, beforeMeasured*10, 0, beforeMeasured*2, partial = true),
                         inFlight?.day)

@@ -21,18 +21,25 @@ internal object DeepResearchPrompts {
         if (part != question) appendLine("The part to answer now: $part")
         if (next.isNotEmpty() && next != part) appendLine("Current direction:\n$next")
         if (known.isNotEmpty()) appendLine("Already learned (do not repeat):\n" + known.joinToString("\n") { "- $it" })
-        appendLine("Write the web searches this part needs now: short queries (keywords, not sentences), one when one is enough,")
-        appendLine("several when it has several sides. Choose each query's language by where the evidence is, not by the language")
-        appendLine("of the request: the language of the country, institution, law, company or original document concerned (for")
-        appendLine("example French for a French regulation, Chinese for a Chinese company, Arabic for regional legislation),")
-        appendLine("plus English when it adds sources; for a local subject search in both. Where it matters, one query looks for")
+        appendLine("Write the web searches this part needs now: short queries (keywords, not sentences), one when " +
+            "one is enough,")
+        appendLine("several when it has several sides. Choose each query's language by where the evidence is, not " +
+            "by the language")
+        appendLine("of the request: the language of the country, institution, law, company or original document " +
+            "concerned (for")
+        appendLine("example French for a French regulation, Chinese for a Chinese company, Arabic for regional " +
+            "legislation),")
+        appendLine("plus English when it adds sources; for a local subject search in both. Where it matters, one " +
+            "query looks for")
         appendLine("evidence against the obvious answer, and one for the primary or official source.")
         appendLine("It is now ${java.time.LocalDate.now()}: for current facts aim at the newest data; for historical or legal facts look for")
-        appendLine("the original and its effective date. since (YYYY-MM-DD) keeps only pages from that day on; site keeps only one")
+        appendLine("the original and its effective date. since (YYYY-MM-DD) keeps only pages from that day on; site " +
+            "keeps only one")
         appendLine("site (example.org). Use them only when they help: a narrow search that finds nothing is lost.")
         append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish","purpose":"counter","site":"...","since":"..."}]}""")
         append(" Write each goal as a few plain words in the language of the research request: the owner reads it.")
-        append(" Include purpose: counter only for a query that actually seeks evidence against the initial hypothesis.")
+        append(" Include purpose: counter only for a query that actually seeks evidence against the initial " +
+            "hypothesis.")
     }
 
     fun extract(question: String, query: String, goal: String, pages: List<DeepResearchEngine.Page>,
@@ -40,18 +47,24 @@ internal object DeepResearchPrompts {
         buildString {
             appendLine("Research request: $question")
             appendLine("Search query: $query (goal: $goal)")
-            if (parts.size > 1) appendLine("Parts still open:\n" + parts.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n"))
+            if (parts.size > 1) appendLine("Parts still open:\n" + parts.mapIndexed { i, p -> "${i + 1}. $p" }
+                .joinToString("\n"))
             appendLine("Pages:")
             pages.forEach { appendLine("=== sourceId: ${it.sourceId}\nURL: ${it.url}" +
                 (if (it.about.isNotEmpty()) "\nPage declares: ${it.about}" else "") +
                 (if (it.unread.isNotEmpty()) "\nNot read of this page: ${it.unread}" else "") + "\n${it.text}") }
-            appendLine("Extract every learning that matters for the request, as many as the pages really hold and none when they")
-            appendLine("hold none (for a list or a comparison, every item): each one concise, with exact figures, dates and names;")
-            if (parts.size > 1) appendLine("give part, the number of the open part it answers, or a list of numbers when it answers several;")
+            appendLine("Extract every learning that matters for the request, as many as the pages really hold and " +
+                "none when they")
+            appendLine("hold none (for a list or a comparison, every item): each one concise, with exact figures, " +
+                "dates and names;")
+            if (parts.size > 1) appendLine(
+                "give part, the number of the open part it answers, or a list of numbers when it answers several;")
             appendLine(" give the sourceId of its page and a quote copied character for character from")
             appendLine("that page in its original language, never translated (a full sentence or table row of at least")
-            appendLine("20 characters containing the figure). Keep each fact's sign, unit, currency, period, conditions,")
-            appendLine("uncertainty and who says it (a claim or allegation stays attributed). Say in the text when the page")
+            appendLine("20 characters containing the figure). Keep each fact's sign, unit, currency, period, " +
+                "conditions,")
+            appendLine("uncertainty and who says it (a claim or allegation stays attributed). Say in the text when " +
+                "the page")
             appendLine("only summarises, translates or repeats another source, and give the event or effective date")
             appendLine("when it differs from the publication date.")
             appendLine("For an original quantitative source, optionally add a measurement object with original=true,")
@@ -62,17 +75,20 @@ internal object DeepResearchPrompts {
             appendLine("period. Then the follow-up questions these pages raise and the request needs, if any.")
             append("""JSON: {"learnings":[{"text":"...","part":1,"sourceId":"...","quote":"..."}],"followUps":["..."],""" +
                 """"news":"...","important":false}""")
-            append(" news: one short sentence, in the language of the research request, with the one thing of this page set " +
+            append(" news: one short sentence, in the language of the research request, with the one thing of this " +
+                "page set " +
                 "that matters most to the owner, resting on the learnings above only; empty when there is none. " +
                 "important: true only when it changes the expected answer.")
         }
 
     /** [page]: the number the writer puts after what it takes from a page. */
     fun report(question: String, found: List<DeepResearchEngine.Learning>, plan: ResearchPlan = ResearchPlan(),
-               earlier: String = "", page: (DeepResearchEngine.Learning) -> Int = { l -> found.map { it.sourceId }.distinct().indexOf(l.sourceId) + 1 }): String = buildString {
+               earlier: String = "", page: (DeepResearchEngine.Learning) -> Int = {
+                   l -> found.map { it.sourceId }.distinct().indexOf(l.sourceId) + 1 }): String = buildString {
         appendLine(REPORT_HEAD + question)
         appendLine()
-        appendLine("Verified learnings, page by page (every quote is verbatim from its page; the text around it shows what it is about):")
+        appendLine("Verified learnings, page by page (every quote is verbatim from its page; the text around it " +
+            "shows what it is about):")
         val copies = repeatedWording(found)
         val conflicts = conflicts(found)
         val sameSite = sameSite(found)
@@ -80,7 +96,8 @@ internal object DeepResearchPrompts {
             val first = rows.first().value
             appendLine("PAGE [${page(first)}] sourceId: ${first.sourceId}\n  url: ${first.url} (tier: ${SourceTier.of(first.url)})" +
                 (if (first.about.isEmpty()) "" else "\n  page declares: ${first.about}") +
-                if (first.unread.isEmpty()) "" else "\n  not read of this page: ${first.unread}; never say that the page does not mention something")
+                if (first.unread.isEmpty()) "" else
+                    "\n  not read of this page: ${first.unread}; never say that the page does not mention something")
             rows.forEach { (i, l) ->
                 appendLine("  [L${i + 1}] ${l.text}\n    quote: \"${l.quote}\"")
                 if (l.around.length > l.quote.length) appendLine("    around it: ${l.around}")
@@ -90,21 +107,22 @@ internal object DeepResearchPrompts {
                 conflicts[i]?.let { appendLine("    note: possible conflict with $it: different figures for a similar statement; report both, do not reconcile") }
             }
         }
-        if (plan.parts.isNotEmpty()) {
-            appendLine("\nThe parts this answer must cover:")
-            plan.parts.forEachIndexed { i, p -> appendLine("${i + 1}. ${p.ask}" + when (p.state) {
-                ResearchPlan.State.ANSWERED -> ""
-                ResearchPlan.State.NOT_FOUND -> " (searched: nothing reliable was found; say so)"
-                else -> " (not fully answered; say what is missing: ${p.next})"
-            }) }
-        }
-        if (earlier.isNotBlank()) appendLine("\nWhat Eagle had found earlier (as it stood on its date; never a source here). Say in a line what has " +
+        if (plan.parts.isNotEmpty()) appendLine(mustCover(plan))
+        if (earlier.isNotBlank()) appendLine(
+            "\nWhat Eagle had found earlier (as it stood on its date; never a source here). Say in a line what has " +
             "changed since, where a page above shows it:\n$earlier")
         appendLine()
         append(REPORT_RULES)
     }
 
-    private val REPORT_RULES = """Write the report in the language of the owner's request, as free text in Markdown.
+    private fun mustCover(plan: ResearchPlan): String = "\nThe parts this answer must cover:\n" +
+        plan.parts.mapIndexed { i, p -> "${i + 1}. ${p.ask}" + when (p.state) {
+            ResearchPlan.State.ANSWERED -> ""
+            ResearchPlan.State.NOT_FOUND -> " (searched: nothing reliable was found; say so)"
+            else -> " (not fully answered; say what is missing: ${p.next})"
+        } }.joinToString("\n")
+
+    private const val REPORT_RULES = """Write the report in the language of the owner's request, as free text in Markdown.
 - Begin with the answer itself in a few sentences, so that he who reads no further knows it. Then the detail, in the order and the shape (sections, table, list, steps) that serve this subject best, or the one he asked for. As long as the matter needs and not longer.
 - Cover every part above. Do not retell the search; no section about the method.
 - After every statement taken from a page put its number exactly as [n], as a mark after it and never as a word of it. A statement that rests on two pages gets both.
@@ -123,7 +141,8 @@ Then, on a line of its own, write === and under it for the app only, one line fo
         val byWording = found.withIndex().groupBy { key(it.value.quote) }.filterKeys { it.length >= 20 }
         return found.indices.mapNotNull { i ->
             val others = byWording[key(found[i].quote)].orEmpty()
-                .filter { it.index != i && it.value.url != found[i].url }.map { it.value.url.ifEmpty { it.value.sourceId } }.distinct()
+                .filter { it.index != i && it.value.url != found[i].url }.map {
+                    it.value.url.ifEmpty { it.value.sourceId } }.distinct()
             if (others.isEmpty()) null else i to others.joinToString(", ")
         }.toMap()
     }
@@ -131,13 +150,15 @@ Then, on a line of its own, write === and under it for the app only, one line fo
     /** C5.6: learnings from the same site as an earlier one (not independent of each other). */
     fun sameSite(found: List<DeepResearchEngine.Learning>): Map<Int, String> = found.indices.mapNotNull { i ->
         val h = hostOf(found[i].url)
-        val first = found.indices.firstOrNull { j -> j < i && h.isNotEmpty() && hostOf(found[j].url) == h && found[j].sourceId != found[i].sourceId }
+        val first = found.indices.firstOrNull { j -> j < i && h.isNotEmpty() && hostOf(found[j].url) == h && found[j]
+            .sourceId != found[i].sourceId }
         first?.let { i to "[L${it + 1}]" }
     }.toMap()
 
     /** C5.6 (AUD-04): similar statements (most words shared) that give different figures: a contradiction to report. */
     fun conflicts(found: List<DeepResearchEngine.Learning>): Map<Int, String> {
-        fun figures(l: DeepResearchEngine.Learning) = NumberTokens.extract(l.quote).filterNot(NumberMatch::isYearToken).toSet()
+        fun figures(l: DeepResearchEngine.Learning) = NumberTokens.extract(l.quote).filterNot(NumberMatch::isYearToken)
+            .toSet()
         fun words(l: DeepResearchEngine.Learning) = SemanticSupport.words(l.text).toSet()
         val out = mutableMapOf<Int, MutableList<String>>()
         for (i in found.indices) for (j in found.indices) {
@@ -147,7 +168,8 @@ Then, on a line of its own, write === and under it for the app only, one line fo
             val overlap = a.intersect(b).size.toDouble() / minOf(a.size, b.size)
             val fa = figures(found[i]); val fb = figures(found[j])
             if (overlap >= 0.6 && fa.isNotEmpty() && fb.isNotEmpty() && fa.intersect(fb).isEmpty()) {
-                out.getOrPut(i) { mutableListOf() } += "[L${j + 1}]"; out.getOrPut(j) { mutableListOf() } += "[L${i + 1}]"
+                out.getOrPut(i) { mutableListOf() } += "[L${j + 1}]"
+                out.getOrPut(j) { mutableListOf() } += "[L${i + 1}]"
             }
         }
         return out.mapValues { it.value.joinToString(", ") }
@@ -159,7 +181,8 @@ Then, on a line of its own, write === and under it for the app only, one line fo
     }
 
     /** [site] and [since] narrow the search; empty when they do not. */
-    data class Query(val text: String, val goal: String, val counter: Boolean, val site: String = "", val since: String = "") {
+    data class Query(val text: String, val goal: String, val counter: Boolean, val site: String = "",
+        val since: String = "") {
         /** Two searches are the same only when they also look in the same place. */
         val key get() = "$text|$site|$since"
 
@@ -180,7 +203,8 @@ Then, on a line of its own, write === and under it for the app only, one line fo
             val purpose = o.opt("purpose")
             if (text.length !in 2..200 || goal.isEmpty() || goal.length > 600 ||
                 purpose != null && purpose != JSONObject.NULL && purpose != "counter" && purpose != "") null
-            else Query(text, goal, purpose == "counter", SearchNarrow.site(word("site")), SearchNarrow.since(word("since")))
+            else Query(text, goal, purpose == "counter", SearchNarrow.site(word("site")),
+                SearchNarrow.since(word("since")))
         }.distinctBy { it.key.lowercase() }
     }
 
@@ -192,14 +216,16 @@ Then, on a line of its own, write === and under it for the app only, one line fo
             val text = l.optString("text").trim()
             val id = l.optString("sourceId").trim()
             val quote = l.optString("quote").trim()
-            val parts = l.optJSONArray("part")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? Int }.distinct() }
+            val parts = l.optJSONArray("part")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? Int }
+                .distinct() }
                 ?.ifEmpty { null } ?: listOf(l.optInt("part"))
             if (text.isEmpty() || id.isEmpty() || quote.isEmpty()) emptyList()
             else parts.mapIndexed { k, part -> DeepResearchEngine.Learning(text, id, "", quote,
                 measurement = l.optJSONObject("measurement").takeIf { k == 0 }, part = part) }
         }
         val ups = o.optJSONArray("followUps") ?: JSONArray()
-        val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf(String::isNotEmpty) }
+        val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf(
+            String::isNotEmpty) }
         return found to followUps
     }
 }

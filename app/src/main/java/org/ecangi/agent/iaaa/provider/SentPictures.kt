@@ -34,10 +34,11 @@ internal class SentPictures : AbstractCoroutineContextElement(Key) {
         /** The finished request, with his pictures in the message that speaks of them. The text stays as it was. */
         suspend fun into(body: JSONObject, model: BackupModel): JSONObject {
             val pictures = coroutineContext[Key]?.all().orEmpty()
-            if (pictures.isEmpty() || !sees(model)) return body
-            val messages = body.optJSONArray("messages") ?: return body
+            val messages = body.optJSONArray("messages")
+            if (pictures.isEmpty() || messages == null || !sees(model)) return body
             val target = (messages.length() - 1 downTo 0).mapNotNull(messages::optJSONObject)
-                .firstOrNull { it.optString("role") == "user" && (it.opt("content") as? String)?.contains(MARK) == true }
+                .firstOrNull { it.optString("role") == "user" && (it.opt("content") as? String)
+                    ?.contains(MARK) == true }
             target?.put("content", ModelExam.parts(target.getString("content"), pictures))
             return body
         }
@@ -46,9 +47,14 @@ internal class SentPictures : AbstractCoroutineContextElement(Key) {
         suspend fun orWithout(body: JSONObject, send: suspend (JSONObject) -> ModelTurn?): ModelTurn? = try {
             send(body)
         } catch (refused: java.io.IOException) {
-            val about = refused is RequestTooLarge || refused is CompatibleHttpError && !refused.embedded && refused.code in TOO_MUCH
-            if (!about || !strip(body)) throw refused
+            if (!tooMuch(refused) || !strip(body)) throw refused
             send(body)
+        }
+
+        private fun tooMuch(e: java.io.IOException): Boolean = when (e) {
+            is RequestTooLarge -> true
+            is CompatibleHttpError -> !e.embedded && e.code in TOO_MUCH
+            else -> false
         }
 
         /** False when nothing was there to take out. */
@@ -56,12 +62,13 @@ internal class SentPictures : AbstractCoroutineContextElement(Key) {
             var found = false
             val messages = body.optJSONArray("messages") ?: return false
             for (i in 0 until messages.length()) {
-                val message = messages.optJSONObject(i) ?: continue
-                val parts = message.optJSONArray("content") ?: continue
+                val message = messages.optJSONObject(i)
+                val parts = message?.optJSONArray("content") ?: continue
                 val words = (0 until parts.length()).mapNotNull(parts::optJSONObject)
-                if (words.none { it.has("image_url") } || MARK !in parts.toString()) continue
-                message.put("content", words.filter { it.has("text") }.joinToString("\n") { it.getString("text") })
-                found = true
+                if (words.any { it.has("image_url") } && MARK in parts.toString()) {
+                    message.put("content", words.filter { it.has("text") }.joinToString("\n") { it.getString("text") })
+                    found = true
+                }
             }
             return found
         }

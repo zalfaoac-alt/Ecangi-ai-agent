@@ -10,7 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 class IndependentCognitionRound12 {
  private fun page(id:String,url:String,text:String,code:Any=200)=ToolExecutionRecord(id,"read_web_page",true,
-   JSONObject().put("url",url).put("text",text).put("httpCode",code).put("success",true).put("sourceId","s$id").toString())
+   JSONObject().put("url",url).put("text",text).put("httpCode",code).put("success",true).put("sourceId","s$id")
+       .toString())
  private fun counter()=ToolExecutionRecord("q","web_search",true,"""{"results":[]}""",purpose="counter")
  @Test fun observedResearchCompletionMustBeOrderInvariant(){
     val a=page("1","https://a.invalid/x","original A")
@@ -20,8 +21,10 @@ class IndependentCognitionRound12 {
     val d=page("5","https://d.invalid/x","unique D")
     val first=DeepResearchGate.assess(listOf(a,updatedA,b,c,d,counter()))
     val second=DeepResearchGate.assess(listOf(a,b,updatedA,c,d,counter()))
-    println("same records reordered: first=${first.distinctPages}/${first.status}, second=${second.distinctPages}/${second.status}")
-    assertEquals("A completion proof cannot depend solely on ordering of identical observation set",first.status,second.status)
+    println("same records reordered: " +
+        "first=${first.distinctPages}/${first.status}, second=${second.distinctPages}/${second.status}")
+    assertEquals("A completion proof cannot depend solely on ordering of identical observation " +
+        "set",first.status,second.status)
  }
  @Test fun fractionalHttpCodeCannotQualifyAsReadSourceEvidence(){
     val malformed=page("1","https://a.invalid/x","fiction",200.9)
@@ -45,7 +48,8 @@ class IndependentCognitionRound12 {
     val pages=(1..4).map{page(it.toString(),"https://p$it.invalid/x","unique $it")}
     val covered=DeepResearchGate.assess(pages+counter()).also{it.plan=DeepResearchGate.Coverage(2,emptyList())}
     assertEquals(DeepResearchGate.Status.COMPLETE,covered.status)
-    assertEquals("pages alone prove nothing",DeepResearchGate.Status.PARTIAL,DeepResearchGate.assess(pages+counter()).status)
+    assertEquals("pages alone prove nothing",DeepResearchGate.Status.PARTIAL,DeepResearchGate.assess(pages+counter())
+        .status)
     val route=DeepThinking();route.escalate("synthetic")
     assertTrue(route.accepts(ModelTurn("incomplete",finishReason="length")))
     assertFalse(route.accepts(ModelTurn("incomplete",finishReason="length")))

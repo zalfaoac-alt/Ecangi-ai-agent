@@ -41,11 +41,13 @@ class IndependentRouteCredentialTest {
             val request = Request.Builder().url("https://api.exa.ai/search")
                 .header("x-api-key", "synthetic-audit-key").build()
             client.newCall(request).execute().use { assertEquals(body, it.body!!.string()) }
-            assertNotEquals("A bare HTTP success does not prove authentication", ServiceCredentialCheck.Status.AUTHORIZED,
+            assertNotEquals("A bare HTTP success does not prove authentication",
+                ServiceCredentialCheck.Status.AUTHORIZED,
                 store.validation()?.atTime(System.currentTimeMillis()))
             body = """{"results":[]}"""
             client.newCall(request).execute().use { assertEquals(body, it.body!!.string()) }
-            assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, store.validation()?.atTime(System.currentTimeMillis()))
+            assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, store.validation()
+                ?.atTime(System.currentTimeMillis()))
             assertEquals(ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE, store.validation()?.basis)
             assertEquals(2, wires) // non-network terminal fake only
             status = 401

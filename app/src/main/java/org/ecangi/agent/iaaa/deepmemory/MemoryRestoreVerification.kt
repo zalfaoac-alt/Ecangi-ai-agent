@@ -20,8 +20,8 @@ internal object MemoryRestoreVerification {
     )
     /**
      * What was here before the restore, as digests (no memory text), plus validated usage counters for exact recovery,
-     * sealed with the device key on disk so an interrupted restore is verified against the same baseline when it resumes.
-     * Removed when the restore is committed.
+     * sealed with the device key on disk so an interrupted restore is verified against the same baseline when it
+     * resumes. Removed when the restore is committed.
      */
     class Baseline(val o: JSONObject) {
         fun map(k: String): JSONObject = o.optJSONObject(k) ?: JSONObject()
@@ -45,13 +45,17 @@ internal object MemoryRestoreVerification {
                     (a.summaries.getJSONObject(k).opt("prefix") as? String)?.let { k to digests.hash(it) }
                 })
                 ConversationRestoreProof.capture(o, a.sessions)
-                put("projects", a.projects.asSequence().map { it.id to (digests.projectContent(it) + ":" + it.updated) })
-                put("projectFields", a.projects.asSequence().map { it.id to (digests.projectFields(it) + digests.projectDates(it)).joinToString(",") })
+                put("projects", a.projects.asSequence().map {
+                    it.id to (digests.projectContent(it) + ":" + it.updated) })
+                put("projectFields", a.projects.asSequence().map {
+                    it.id to (digests.projectFields(it) + digests.projectDates(it)).joinToString(",") })
                 put("projectHistory", a.projects.asSequence().map { p ->
                     p.id to org.json.JSONArray(p.history.map { digests.hash(it.first, it.second) }).toString()
                 })
-                put("entryStates", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to it.state.name } })
-                put("entries", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to digests.entryContent(it) } })
+                put("entryStates", a.projects.asSequence().flatMap {
+                    p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to it.state.name } })
+                put("entries", a.projects.asSequence().flatMap {
+                    p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to digests.entryContent(it) } })
                 a.notes?.let { n ->
                     put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence()
                         .map { (e, w) -> e.id to (w + digests.noteContent(e)) })
@@ -87,7 +91,8 @@ internal object MemoryRestoreVerification {
                 capture("sources") {
                     val sources = x.sources.list()
                     put("sources", sources.asSequence().map {
-                        digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength)
+                        digests.hash(it.url, it.contentHash) to digests.hash(
+                            it.fetchedAt, it.httpCode, it.contentLength)
                     })
                     put("sourceMetadata", sources.asSequence().map {
                         digests.hash(it.url, it.contentHash) to digests.sourceDetail(it)
@@ -115,8 +120,10 @@ internal object MemoryRestoreVerification {
                     if (capturePromises) o.put(PromiseReminderRestoreVerification.BASELINE,
                         PromiseReminderRestoreVerification.capture(incoming, x.schedules))
                 }
-                capture("topic cards") { put("topics", topicLines(x.topics.all(), digests).entries.asSequence().map { it.toPair() }) }
-                capture("watches") { put("watches", watchLines(x.watches.all(), digests).entries.asSequence().map { it.toPair() }) }
+                capture("topic cards") { put("topics", topicLines(x.topics.all(), digests).entries.asSequence().map {
+                    it.toPair() }) }
+                capture("watches") { put("watches", watchLines(x.watches.all(), digests).entries.asSequence().map {
+                    it.toPair() }) }
                 if (gaps.length() > 0) o.put("localBaselineGaps", gaps)
             }
 
@@ -183,7 +190,8 @@ internal object MemoryRestoreVerification {
             "settings" to listOf("settings"),
             "provider settings" to listOf(DynamicProviderBackup.FIELD)
         )
-        return expected.filter { (section, keys) -> section !in unavailable && keys.any { !baseline.o.has(it) } }.keys.toList()
+        return expected.filter { (section, keys) -> section !in unavailable && keys.any { !baseline.o.has(it) } }
+            .keys.toList()
     }
 
     /** Presence-only check for checkpoints written by an earlier version. */

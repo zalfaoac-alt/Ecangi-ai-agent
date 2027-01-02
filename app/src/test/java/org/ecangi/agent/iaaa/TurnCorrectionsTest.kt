@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TurnCorrectionsTest {
@@ -80,7 +83,8 @@ class TurnCorrectionsTest {
     }
 
     @Test fun aFactTheModelOnlyRemembersIsLookedUpOnceAndOnlyWhereTheWebIsOpen() {
-        val text = org.ecangi.agent.iaaa.cite.FreeAnswer.form("عيد الاستقلال في 15 أيلول.\n\n===\nunread: yes", emptyList())
+        val text = org.ecangi.agent.iaaa.cite.FreeAnswer.form(
+            "عيد الاستقلال في 15 أيلول.\n\n===\nunread: yes", emptyList())
         val sent = mutableSetOf<String>()
         assertEquals(TurnCorrections.FACT_FROM_MEMORY, TurnCorrections.next(text, "q", emptyList(), tools, sent))
         assertNull(TurnCorrections.next(text, "q", emptyList(), tools, sent))

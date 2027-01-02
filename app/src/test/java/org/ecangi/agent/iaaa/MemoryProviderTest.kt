@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa
 
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import java.io.File
 

@@ -16,7 +16,8 @@ class IndependentFileRound08 {
  }
  @Test fun generatedWorkbookCanonicalNamesMustMatchStoredEditableNames() {
    val raw=JSONObject("""{"sheets":[{"name":"Jan","rows":[[10]]},{"name":"Jan","rows":[[20]]}]}""")
-   val canonical=SheetRequest.sheets(raw){j->DocumentTable(emptyList(),(0 until j.getJSONArray("rows").length()).map{r-> val row=j.getJSONArray("rows").getJSONArray(r);(0 until row.length()).map{row.get(it)}})}
+   val canonical=SheetRequest.sheets(raw){j->DocumentTable(emptyList(),(0 until j.getJSONArray("rows").length())
+       .map{r-> val row=j.getJSONArray("rows").getJSONArray(r);(0 until row.length()).map{row.get(it)}})}
    assertEquals(listOf("Jan","Sheet2"),canonical.map{it.name})
    val source=DocumentSource("xlsx","fiction",raw)
    val result=runCatching { DocumentEdit.apply(source,edits("""[{"op":"set_cell","sheet":"Sheet2","cell":"A1","value":99}]""")) }
@@ -33,14 +34,16 @@ class IndependentFileRound08 {
    path.writeText("externally changed synthetic file bytes")
    val out=runCatching{DocumentChanges(files).open("created/$leaf")}
    println("published bytes=${path.readText()} editor opens=${out.getOrNull()?.optJSONArray("parts")}")
-   assertTrue("Stale sidecar must be detected or actual current bytes shown",out.isFailure || out.getOrNull()?.toString()?.contains("externally changed")==true)
+   assertTrue("Stale sidecar must be detected or actual current bytes shown",out.isFailure || out.getOrNull()
+       ?.toString()?.contains("externally changed")==true)
  }
  @Test fun controlOriginalValidPartAndUniqueSheetRemainUsable() {
    val source=DocumentSource("md","fiction",JSONObject("""{"blocks":[{"type":"paragraph","text":"first"},{"type":"paragraph","text":"second"}]}"""))
    assertEquals(1,DocumentEdit.apply(source,edits("""[{"op":"delete_part","part":1}]""")).content.getJSONArray("blocks").length())
    val table=DocumentSource("xlsx","fiction",JSONObject("""{"sheets":[{"name":"Jan","rows":[[10]]},{"name":"Feb","rows":[[20]]}]}"""))
    val edited=DocumentEdit.apply(table,edits("""[{"op":"set_cell","sheet":"Feb","cell":"A1","value":99}]"""))
-   assertEquals(99,edited.content.getJSONArray("sheets").getJSONObject(1).getJSONArray("rows").getJSONArray(0).getInt(0))
+   assertEquals(99,edited.content.getJSONArray("sheets").getJSONObject(1).getJSONArray("rows").getJSONArray(0).getInt(
+       0))
  }
 
  @Test fun typedSelectorsAndBoundSourceControls(){

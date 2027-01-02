@@ -21,7 +21,8 @@ class ReadWebPageNativeTool(
         if (kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null)
             return JSONObject().put("success", false).put("code", SelfCheckBoundary.BLOCKED).toString()
         require(arguments.has("url") && arguments.length() == if (arguments.has("from")) 2 else 1) { "url is required" }
-        val from = if (arguments.has("from")) requireNotNull((arguments.opt("from") as? Int)?.takeIf { it >= 0 }) { "from is a position" } else 0
+        val from = if (arguments.has("from")) requireNotNull((arguments.opt("from") as? Int)?.takeIf { it >= 0 }) {
+            "from is a position" } else 0
         val url = arguments.getString("url").trim()
         require(url.length in 12..1900) { "url length out of range" }
         val page = fetcher.fetch(url)
@@ -41,7 +42,8 @@ class ReadWebPageNativeTool(
             append(",\"sourceId\":").append(sourceId?.let(JSONObject::quote) ?: "null")
             // C5.1: retrievedAt is this read; firstRecordedAt is when this exact text was first recorded (same text,
             // same source). "declared" is what the page says about itself: self-declared, not verified.
-            if (entry != null) append(",\"retrievedAt\":").append(now()).append(",\"firstRecordedAt\":").append(entry.fetchedAt)
+            if (entry != null) append(",\"retrievedAt\":").append(now()).append(",\"firstRecordedAt\":").append(
+                entry.fetchedAt)
             if (page.meta.isNotEmpty()) append(",\"declared\":").append(JSONObject(page.meta).toString())
                 .append(",\"declaredNote\":\"self-declared by the page, not independently verified\"")
             if (from > 0) append(",\"from\":").append(from)

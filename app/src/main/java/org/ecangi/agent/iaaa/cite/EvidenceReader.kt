@@ -25,7 +25,8 @@ internal object EvidenceReader {
         return FreeAnswer.form(said, records, if (lost.isEmpty()) emptyMap() else find(provider, lost, records))
     }
 
-    suspend fun find(provider: LLMProvider, lost: List<FreeAnswer.Lost>, records: List<ToolExecutionRecord>): Map<FreeAnswer.Lost, String> {
+    suspend fun find(provider: LLMProvider, lost: List<FreeAnswer.Lost>,
+        records: List<ToolExecutionRecord>): Map<FreeAnswer.Lost, String> {
         val sources = AnswerSourceFlow().sessionSources(records)
         val ids = sources.keys.toList()
         val out = LinkedHashMap<FreeAnswer.Lost, String>()
@@ -33,9 +34,9 @@ internal object EvidenceReader {
         for ((page, sentences) in lost.groupBy { it.page }) {
             val text = sources[ids.getOrNull(page - 1)] ?: continue
             val reply = JudgeRoute.ask(provider, prompt(text, sentences.map { it.claim }))
-            if (reply == null) { if (++silent >= GONE) break else continue }
-            silent = 0
-            parse(reply, sentences.size).forEach { (i, passage) -> out[sentences[i]] = passage }
+            silent = if (reply == null) silent + 1 else 0
+            if (silent >= GONE) break
+            if (reply != null) parse(reply, sentences.size).forEach { (i, passage) -> out[sentences[i]] = passage }
         }
         return out
     }

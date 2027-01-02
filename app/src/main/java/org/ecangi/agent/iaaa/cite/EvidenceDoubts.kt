@@ -2,8 +2,8 @@ package org.ecangi.agent.iaaa.cite
 
 /**
  * What the code notices between a sentence and its quotes before anything is called supported. A figure, a unit, what
- * it measures, a date or a name that does not match is decided here. A matter of wording (a negation, "may", "if", "about", a rise against a
- * fall) is only a doubt: lists of words cannot read a sentence, so the doubt is handed to the
+ * it measures, a date or a name that does not match is decided here. A matter of wording (a negation, "may", "if",
+ * "about", a rise against a fall) is only a doubt: lists of words cannot read a sentence, so the doubt is handed to the
  * assessment, which reads both. Without an assessment the doubt stands.
  */
 internal object EvidenceDoubts {
@@ -26,12 +26,14 @@ internal object EvidenceDoubts {
     /** What the assessment is asked to look at, or null when nothing was noticed. */
     fun hint(reason: String?): String? = WORDING[reason]
 
-    fun of(claim: String, numbers: Set<String>, quotes: List<String>, pages: List<String>, currentYear: Int,
-           declaredYears: List<Int>): Doubt? {
+    /** The year it is now, and the years the pages say of themselves. */
+    class Years(val current: Int, val declared: List<Int>)
+
+    fun of(claim: String, numbers: Set<String>, quotes: List<String>, pages: List<String>, years: Years): Doubt? {
         val reason = when {
             QuotePolarity.conflicts(claim, quotes) -> "quote_polarity_conflict"
             QuoteFinancialMetric.conflicts(claim, numbers, quotes) -> "quote_financial_metric_conflict"
-            else -> ClaimEvidence.veto(claim, quotes, pages, currentYear, declaredYears)
+            else -> ClaimEvidence.veto(claim, quotes, pages, years.current, years.declared)
         } ?: return null
         return Doubt(reason, isWording(reason))
     }

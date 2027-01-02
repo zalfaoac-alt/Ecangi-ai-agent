@@ -112,7 +112,8 @@ class ResearchLanesTest {
         var holds = true
         val failure = runCatching {
             val cursor = journal { holds }.cursor()
-            together(3, List(3) { i -> suspend { cursor.perform("TOOL", "page $i") { delay(20); holds = false; "late" } } })
+            together(3, List(3) { i -> suspend { cursor.perform("TOOL", "page $i") { delay(20); holds = false
+                "late" } } })
         }.exceptionOrNull()
         assertEquals("RESEARCH_LEASE_REVOKED", code(failure))
         var asked = 0

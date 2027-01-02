@@ -15,13 +15,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * CHT-07: what was made out of a deleted chat (its summary, its search rows, its background researches) and has not been dropped yet. It is
- * written
- * down before the chat is deleted and crossed out only when it is really gone, so a failure is known, shown and tried
- * again, also after Eagle was closed in between. Only ids and message times are kept here, never words.
+ * CHT-07: what was made out of a deleted chat (its summary, its search rows, its background researches) and has not
+ * been dropped yet. It is written down before the chat is deleted and crossed out only when it is really gone, so a
+ * failure is known, shown and tried again, also after Eagle was closed in between. Only ids and message times are kept
+ * here, never words.
  */
 internal class ChatLeftovers(private val load: () -> String?, private val save: (String) -> Boolean) {
-    constructor(context: Context) : this({ prefs(context).getString(KEY, null) }, { prefs(context).edit().putString(KEY, it).commit() })
+    constructor(context: Context) : this({ prefs(context).getString(KEY, null) }, { prefs(context).edit().putString(
+        KEY, it).commit() })
 
     /** [tasks]: the background researches it started; each holds its question, what it read and its report. */
     data class Rest(val chat: String, val times: Set<String>, val tasks: Set<String> = emptySet())
@@ -60,7 +61,10 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
         if (left.size != before.size) write(left)
     }
 
-    /** After everything without a chat was dropped by [sweep], a list that could not be read starts again; its text is kept in [aside]. */
+    /**
+     * After everything without a chat was dropped by [sweep], a list that could not be read starts again; its text is
+     * kept in [aside].
+     */
     fun startAgain(aside: (String) -> Boolean, sweep: () -> Boolean) {
         if (damaged && sweep() && aside(runCatching { load() }.getOrNull().orEmpty())) write(emptyList())
     }
@@ -74,7 +78,8 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
         const val PREFS = "eagle_chat_leftovers"
         private const val KEY = "rest"
         private const val ASIDE = "rest_unreadable"
-        private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        private fun prefs(context: Context) =
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         /** Drops the summary and the search rows; false when one of them could not go. */
         fun forget(context: Context, rest: Rest): Boolean = listOf(
@@ -102,7 +107,8 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
 
         /** Null only when this phone has no archive; one that cannot be opened now is an error, not an empty one. */
         private fun archive(context: Context): ArchiveIndex? =
-            ArchiveHolder.get(context) ?: if (SqlCipherArchive.exists(context)) error("the archive cannot be opened now") else null
+            ArchiveHolder.get(context) ?: if (SqlCipherArchive.exists(context)) error(
+                "the archive cannot be opened now") else null
 
         /** The list is lost: whatever was made out of a chat that is not [kept] any more goes. */
         private fun sweep(context: Context, kept: List<ChatSession>): Boolean = runCatching {

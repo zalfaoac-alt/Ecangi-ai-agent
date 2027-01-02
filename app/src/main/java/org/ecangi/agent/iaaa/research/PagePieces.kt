@@ -11,7 +11,8 @@ internal object PagePieces {
         val groups = mutableListOf<MutableList<DeepResearchEngine.Page>>()
         var room = 0
         pages.flatMap { page -> cut(page.text, size).map { page.copy(text = it) } }.forEach { piece ->
-            if (groups.isEmpty() || piece.text.length > room) { groups += mutableListOf<DeepResearchEngine.Page>(); room = size }
+            if (groups.isEmpty() || piece.text.length > room) { groups += mutableListOf<DeepResearchEngine.Page>()
+                room = size }
             groups.last() += piece
             room -= piece.text.length
         }
@@ -34,7 +35,8 @@ internal object PagePieces {
     fun around(text: String, quote: String): String {
         val at = text.indexOf(quote)
         if (at < 0) return ""
-        val from = text.indexOf(' ', maxOf(0, at - AROUND)).takeIf { at > AROUND && it in 0 until at } ?: maxOf(0, at - AROUND)
+        val from = text.indexOf(' ', maxOf(0, at - AROUND)).takeIf { at > AROUND && it in 0 until at } ?:
+            maxOf(0, at - AROUND)
         val to = minOf(text.length, at + quote.length + AROUND)
         val end = if (to == text.length) to else text.lastIndexOf(' ', to).coerceAtLeast(at + quote.length)
         return text.substring(from, end).replace(Regex("\\s+"), " ").trim()

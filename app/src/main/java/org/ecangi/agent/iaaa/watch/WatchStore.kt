@@ -12,7 +12,8 @@ internal class WatchStore(private val file: File) {
     fun get(id: String): Watch? = all().firstOrNull { it.id == id }
 
     fun add(subject: String, tellWhen: String, everyMinutes: Int, until: Long, now: Long): Watch = synchronized(LOCK) {
-        val watch = Watch(UUID.randomUUID().toString().take(ID_LENGTH), subject, tellWhen, maxOf(everyMinutes, Watch.SOONEST), now, until, nextAt = now)
+        val watch = Watch(UUID.randomUUID().toString().take(ID_LENGTH), subject, tellWhen,
+            maxOf(everyMinutes, Watch.SOONEST), now, until, nextAt = now)
         write(read() + watch)
         watch
     }
@@ -26,15 +27,18 @@ internal class WatchStore(private val file: File) {
     }
 
     /** Whether it was switched, changed or removed since [begun]: then a look that began before counts for nothing. */
-    fun still(begun: Watch): Boolean = runCatching { get(begun.id)?.let { it.on && it.turn == begun.turn } == true }.getOrDefault(false)
+    fun still(begun: Watch): Boolean = runCatching { get(begun.id)?.let { it.on && it.turn == begun.turn } == true }
+        .getOrDefault(false)
 
     fun turn(id: String, on: Boolean, now: Long): Watch? =
-        update(id) { it.copy(on = on, turn = it.turn + 1, nextAt = if (on) now else it.nextAt, until = if (on && it.finished(now)) 0 else it.until, misses = 0) }
+        update(id) { it.copy(on = on, turn = it.turn + 1, nextAt = if (on) now else it.nextAt, until =
+            if (on && it.finished(now)) 0 else it.until, misses = 0) }
 
     /** From a copy of his memory: what this phone does not have comes back at rest, and he sets it going himself. */
     fun mergeFrom(copy: List<Watch>): Int = synchronized(LOCK) {
         val rows = read()
-        val missing = copy.filter { w -> rows.none { it.id == w.id } }.map { it.copy(on = false, turn = it.turn + 1, owed = "") }
+        val missing = copy.filter { w -> rows.none { it.id == w.id } }.map {
+            it.copy(on = false, turn = it.turn + 1, owed = "") }
         if (missing.isNotEmpty()) write(rows + missing)
         missing.size
     }

@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 

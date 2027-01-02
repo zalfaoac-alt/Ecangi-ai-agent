@@ -17,11 +17,17 @@ import org.ecangi.agent.iaaa.provider.ProviderMode
 import org.ecangi.agent.iaaa.provider.list
 import org.ecangi.agent.iaaa.spend.SpendMeter
 
-/** The models that can be tried with what he has already set up: free ones of his OpenRouter key, and the services he added. */
+/**
+ * The models that can be tried with what he has already set up: free ones of his OpenRouter key, and the services he
+ * added.
+ */
 internal interface TrialSource {
     /** [spent]: what the phone counted for it this month. */
-    class Candidate(val id: String, val free: Boolean, val note: String, val mind: () -> LLMProvider, val spent: () -> Long?,
-                    /** Puts it to work after his yes; null when it is, otherwise why not. [first]: before the paid one. */
+    class Candidate(val id: String, val free: Boolean, val note: String, val mind: () -> LLMProvider, val spent: () ->
+        Long?,
+                    /**
+                     * Puts it to work after his yes; null when it is, otherwise why not. [first]: before the paid one.
+                     */
                     val adopt: suspend (first: Boolean) -> String?)
 
     /** Null when the service could not be read. */
@@ -34,7 +40,8 @@ internal interface TrialSource {
     fun see(all: Set<String>)
 }
 
-internal class PhoneTrialSource(private val app: Context, private val catalog: ProviderCatalog = ProviderCatalog()) : TrialSource {
+internal class PhoneTrialSource(private val app: Context, private val catalog: ProviderCatalog =
+    ProviderCatalog()) : TrialSource {
     private val profiles = FreeProviderProfiles(app)
     private val registry = DynamicProviderRegistry(app)
     private val store = SpendMeter.Store(app)
@@ -45,12 +52,14 @@ internal class PhoneTrialSource(private val app: Context, private val catalog: P
         val key = profiles.read(SLOT)?.credential ?: own.firstOrNull { it.model.isOpenRouter }?.credential
         val address = SLOT.endpoint()
         val free = if (key == null || address == null) emptyList() else try {
-            catalog.discoverFree(address, key).filter { it.keepsNothing != false }.mapNotNull { FreeProviderProfile.draft(SLOT, "", it.id, key, true) }
+            catalog.discoverFree(address, key).filter { it.keepsNothing != false }.mapNotNull {
+                FreeProviderProfile.draft(SLOT, "", it.id, key, true) }
         } catch (_: java.io.IOException) { if (own.isEmpty()) return null else emptyList() }
         return free.map(::free) + own.map(::own)
     }
 
-    private fun free(draft: FreeProviderProfile) = TrialSource.Candidate(draft.model.model, true, "free model of his OpenRouter key",
+    private fun free(draft: FreeProviderProfile) = TrialSource.Candidate(
+        draft.model.model, true, "free model of his OpenRouter key",
         { FreeProviderRuntime.provider(app, draft) {} }, { 0L }, { first ->
             val tested = FreeProviderRuntime.examine(app, draft)
             val passed = tested.profile
@@ -92,12 +101,15 @@ internal class PhoneTrialSource(private val app: Context, private val catalog: P
         val freeOnly = FreeProviderPolicy(app).mode == ProviderMode.FREE_ONLY
         // His chosen mind alone: with the others behind it, another model could answer in its place and take its marks.
         return TrialSource.Candidate(ModelProviderFactory.mind(app), freeOnly, "answers him now",
-            { if (freeOnly) ModelProviderFactory.create(app, freeFirstChat = true) else ModelProviderFactory.primary(app) },
-            { if (freeOnly) 0L else store.status(if (ModelProviderFactory.primaryId(app) == ModelProviderFactory.PRIMARY_PROVIDER_ID)
+            { if (freeOnly) ModelProviderFactory.create(app, freeFirstChat = true) else
+                ModelProviderFactory.primary(app) },
+            { if (freeOnly) 0L else store.status(
+                if (ModelProviderFactory.primaryId(app) == ModelProviderFactory.PRIMARY_PROVIDER_ID)
                 SpendMeter.DEEPSEEK else SpendMeter.BACKUP).month }, { null })
     }
 
-    override fun seen(): Set<String> = prefs.getString(SEEN, "").orEmpty().lines().filterTo(LinkedHashSet()) { it.isNotBlank() }
+    override fun seen(): Set<String> = prefs.getString(SEEN, "").orEmpty().lines().filterTo(LinkedHashSet()) {
+        it.isNotBlank() }
     override fun see(all: Set<String>) { prefs.edit().putString(SEEN, (seen() + all).joinToString("\n")).apply() }
 
     private companion object {

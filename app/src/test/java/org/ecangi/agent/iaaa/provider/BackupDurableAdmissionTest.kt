@@ -25,7 +25,8 @@ class BackupDurableAdmissionTest {
     private val account = SpendMeter.BACKUP
     private val data = mutableMapOf<String, Any?>()
     private fun store() = SpendMeter.Store(FakePreferences(data), ZoneOffset.UTC)
-    private val model = BackupModel("synthetic", "https://synthetic.invalid/v1", "fixture", BackupModel.Prices(0.0, 60.0 / 8192.0))
+    private val model = BackupModel("synthetic", "https://synthetic.invalid/v1", "fixture", BackupModel.Prices(
+        0.0, 60.0 / 8192.0))
     private val success = """{"choices":[{"message":{"content":"fixture"}}],"usage":{"prompt_tokens":0,"completion_tokens":8192}}"""
 
     @Test fun freshStoreSeesDurableBoundBeforeCompatibleTransportReturns() = runBlocking {
@@ -38,7 +39,8 @@ class BackupDurableAdmissionTest {
                 .body(success.toResponseBody()).build()
         }.build()
         try {
-            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" }, { "budget" }), client)
+            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" },
+                { "budget" }), client)
             provider.complete(JSONArray(), JSONArray(), "auto")
             assertNotNull(atWire)
             assertEquals(0L, atWire!!.month)
@@ -60,7 +62,8 @@ class BackupDurableAdmissionTest {
                 .body((if (code == 200) success else """{"error":{"message":"denied"}}""").toResponseBody()).build()
         }.build()
         try {
-            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" }, { "budget" }), client)
+            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" },
+                { "budget" }), client)
             assertTrue(runCatching { provider.complete(JSONArray(), JSONArray(), "auto") }.isFailure)
             assertFalse(store().status(account).unknownMonth)
             assertEquals(0L, store().status(account).month)
@@ -106,7 +109,8 @@ class BackupDurableAdmissionTest {
             OpenAiCompatibleProvider(model, "synthetic", meter, client).complete(JSONArray(), JSONArray(), "auto")
             assertEquals(3, wire.size)
             wire.forEach { assertEquals(0L, it.month); assertTrue(it.unknownMonth); assertEquals(60L, it.atMost) }
-            accounts.forEach { assertEquals(60L, store().status(it).month); assertFalse(store().status(it).unknownMonth) }
+            accounts.forEach { assertEquals(60L, store().status(it).month)
+                assertFalse(store().status(it).unknownMonth) }
         } finally { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
     }
 
@@ -129,8 +133,10 @@ class BackupDurableAdmissionTest {
         var wires = 0
         val client = OkHttpClient.Builder().addInterceptor { wires++; error("must not dispatch") }.build()
         try {
-            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" }, { "budget" }), client)
-            assertTrue(runCatching { provider.complete(JSONArray(), JSONArray(), "auto") }.exceptionOrNull() is SpendMeter.BudgetReached)
+            val provider = OpenAiCompatibleProvider(model, "synthetic", BackupMind.meter(writer, { "unknown" },
+                { "budget" }), client)
+            assertTrue(runCatching { provider.complete(JSONArray(), JSONArray(), "auto") }
+                .exceptionOrNull() is SpendMeter.BudgetReached)
             assertEquals(0, wires)
         } finally { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
     }

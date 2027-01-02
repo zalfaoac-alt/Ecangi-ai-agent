@@ -1,10 +1,12 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MeaningRowTest {
-    private fun words(on: Boolean, here: Long, any: Boolean = false) = MeaningState(on, here, 200_000_000, 7, any).words()
+    private fun words(on: Boolean, here: Long, any: Boolean = false) = MeaningState(on, here, 200_000_000, 7, any)
+        .words()
 
     @Test fun eachStateSaysWhatItCostsAndWhereItIs() {
         assertTrue("200" in words(false, 0))

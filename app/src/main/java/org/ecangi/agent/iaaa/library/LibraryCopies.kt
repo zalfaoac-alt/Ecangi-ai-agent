@@ -36,8 +36,10 @@ internal object LibraryCopies {
     fun again(trouble: Trouble?): Boolean = trouble != null && trouble != Trouble.NO_CREDENTIAL
 
     /** With every timed copy of the memory, and when he asks. True when every place holds all of it, read back. */
-    suspend fun run(context: Context, now: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) { turn.withLock {
-        val trouble = try { write(context, now) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+    suspend fun run(context: Context, now: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) {
+        turn.withLock {
+        val trouble = runCatching { write(context, now) }.getOrElse { e ->
+            if (e !is java.lang.Exception || e is CancellationException) throw e
             if (PhoneRoom.isFull(e)) Trouble.PHONE_FULL else Trouble.FAILED
         }
         prefs(context).edit().putString("trouble", trouble?.name).apply()
@@ -46,9 +48,15 @@ internal object LibraryCopies {
 
     private fun write(context: Context, now: Long): Trouble? {
         val library = ResearchLibrary.of(context)
-        if (library.empty() && state(context).parts == 0) return null
-        if (MemoryBackup.held(context)) return Trouble.FAILED
-        val ring = RecoveryKeyring.of(context).state() ?: return Trouble.NO_CREDENTIAL
+        val ring by lazy { RecoveryKeyring.of(context).state() }
+        return when {
+            library.empty() && state(context).parts == 0 -> null
+            MemoryBackup.held(context) -> Trouble.FAILED
+            else -> when (val open = ring) { null -> Trouble.NO_CREDENTIAL; else -> written(context, library, open, now) }
+        }
+    }
+
+    private fun written(context: Context, library: ResearchLibrary, ring: RecoveryKeyring.State, now: Long): Trouble? {
         LibraryBackup.assign(library)
         // One folder that cannot be reached never keeps the other one from its copy.
         val done = places(context).values.map { place -> runCatching { LibraryBackup.write(library, ring, place()) } }
@@ -58,14 +66,17 @@ internal object LibraryCopies {
         return null
     }
 
-    /** Opens the copies with what he typed, as a new phone would, and compares them with the library. Writes nothing. */
+    /**
+     * Opens the copies with what he typed, as a new phone would, and compares them with the library. Writes nothing.
+     */
     suspend fun trial(context: Context, secret: CharArray, now: Long = System.currentTimeMillis()): Pair<Int, Int> =
         withContext(Dispatchers.IO) { turn.withLock {
             try {
                 val library = ResearchLibrary.of(context)
                 val all = library.all().size
                 // The weakest place counts: a good copy in one folder says nothing about the other.
-                val proven = places(context).values.minOf { LibraryBackup.proven(library, LibraryBackup.read(it(), secret)) }
+                val proven = places(context).values.minOf { LibraryBackup.proven(library, LibraryBackup.read(
+                    it(), secret)) }
                 if (all > 0 && proven == all) prefs(context).edit().putLong("proven", now).apply()
                 proven to all
             } finally { secret.fill('\u0000') }
@@ -81,11 +92,15 @@ internal object LibraryCopies {
             } finally { secret.fill('\u0000') }
         } }
 
-    /** The folders he chose for his memory; only without one, a copy inside Eagle. Two cloud files cannot hold many parts. */
+    /**
+     * The folders he chose for his memory; only without one, a copy inside Eagle. Two cloud files cannot hold many
+     * parts.
+     */
     private fun places(context: Context): Map<BackupTarget, () -> MemoryBackupSlots.Place> {
         val ledger = BackupLedger(context)
         val folders = listOf(BackupTarget.FOLDER, BackupTarget.SECOND_FOLDER).mapNotNull { target ->
-            ledger.uris(target).firstOrNull()?.let { uri -> target to { FolderPlace(context, uri) as MemoryBackupSlots.Place } }
+            ledger.uris(target).firstOrNull()?.let {
+                uri -> target to { FolderPlace(context, uri) as MemoryBackupSlots.Place } }
         }
         return if (folders.isNotEmpty()) folders.toMap() else mapOf(BackupTarget.PHONE to { inside(context) })
     }

@@ -9,7 +9,8 @@ import org.junit.Test
 
 /** Failure in the same turn must not be obscured by a successfully enforced safety refusal. */
 class AuditReportMixedIncidentTest {
-    private fun report(blocked: Boolean, failed: Boolean, reverse: Boolean = false, terminal: Boolean = failed): AuditReport.Export {
+    private fun report(blocked: Boolean, failed: Boolean, reverse: Boolean = false, terminal: Boolean =
+        failed): AuditReport.Export {
         val dir = Files.createTempDirectory("harmony-mixed-incident").toFile()
         try {
             val now = System.currentTimeMillis()

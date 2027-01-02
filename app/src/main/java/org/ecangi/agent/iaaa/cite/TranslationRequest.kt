@@ -8,7 +8,8 @@ package org.ecangi.agent.iaaa.cite
 object TranslationRequest {
     /** An order to translate: it opens the message, or it names where to ("… into English", "… إلى الفرنسية"). */
     private val ORDER = Regex("(?i)^\\s*(?:من فضلك\\s+|please\\s+|can you\\s+|peux-tu\\s+)?(?:ترجم|ترجمي|ترجملي|ترجم لي|translate|traduis|traduire)")
-    private const val LANGS = "(?:إنجليزي|انجليزي|إنكليزي|انكليزي|فرنسي|عربي|english|french|arabic|anglais|français|francais|arabe)"
+    private const val LANGS =
+        "(?:إنجليزي|انجليزي|إنكليزي|انكليزي|فرنسي|عربي|english|french|arabic|anglais|français|francais|arabe)"
     private val INTO = Regex("(?i)(?:ترجم|ترجمة|translate|tradui|traduction).{0,120}?" +
         "(?:(?:\\binto|\\bto|\\ben)\\s+|(?:إلى|الى|الي)\\s+(?:ال)?|(?<!\\p{L})لل)$LANGS")
 
@@ -22,13 +23,15 @@ object TranslationRequest {
         return INTO.containsMatchIn(q)
     }
 
-    private val TO_EN = Regex("(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
+    private val TO_EN = Regex(
+        "(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
     private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|French|français|francais)")
     private val TO_AR = Regex("(?i)(?:العربية|العربيه|Arabic|arabe)")
 
     /** The language asked for ("into English" → "en"); null when the owner named none or several. */
     fun target(question: String): String? {
-        val hits = listOfNotNull("en".takeIf { TO_EN.containsMatchIn(question) }, "fr".takeIf { TO_FR.containsMatchIn(question) },
+        val hits = listOfNotNull("en".takeIf { TO_EN.containsMatchIn(question) }, "fr".takeIf {
+            TO_FR.containsMatchIn(question) },
             "ar".takeIf { TO_AR.containsMatchIn(question) })
         return hits.singleOrNull()
     }
@@ -53,6 +56,7 @@ object TranslationRequest {
         if (!wrong) return null
         val name = mapOf("en" to "English", "fr" to "French", "ar" to "Arabic")[target]
         return "Your answer repeats the original text instead of translating it. Translate the whole text into $name now: " +
-            "one short introduction in the owner's language, then the complete translation entirely in $name. " + ChatPrompts.SAME_FORM
+            "one short introduction in the owner's language, then the complete translation entirely in $name. " +
+                ChatPrompts.SAME_FORM
     }
 }

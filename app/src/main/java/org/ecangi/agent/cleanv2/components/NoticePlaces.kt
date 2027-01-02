@@ -41,7 +41,10 @@ import java.time.ZoneId
 import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.rememberMainScope
 
-/** Eagle was opened from a commitment alert or a notice: its place waits for the unlocked screen, and it is written down as opened. */
+/**
+ * Eagle was opened from a commitment alert or a notice: its place waits for the unlocked screen, and it is written
+ * down as opened.
+ */
 internal fun openedFrom(context: Context, intent: Intent?) {
     CommitmentOpen.accept(intent)
     val tap = NoticeOpen.accept(intent) ?: return

@@ -4,7 +4,8 @@ package org.ecangi.agent.iaaa.screen
 internal object ScreenTargetFreshness {
     data class Window(val id: Int?, val packageName: String)
     data class Node(
-        val window: Window, val element: ScreenElement, val visible: Boolean, val enabled: Boolean, val password: Boolean
+        val window: Window, val element: ScreenElement, val visible: Boolean, val enabled: Boolean,
+            val password: Boolean
     )
 
     fun matches(

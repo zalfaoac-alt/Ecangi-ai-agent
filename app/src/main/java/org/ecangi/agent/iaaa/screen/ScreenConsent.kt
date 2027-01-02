@@ -42,14 +42,16 @@ internal object ScreenConsent {
         coroutineContext[OrchestraTurn]?.waitedForOwner()
         return when (asker.ask(act)) {
             true -> { coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.approved(); null }
-            false -> error(DENIED, "The owner said no to this step. Nothing was done. Do not ask for it again in this request.")
+            false -> error(DENIED, "The owner said no to this step. Nothing was done. Do not ask for it again in " +
+                "this request.")
             null -> error(NO_ANSWER, "The owner did not answer. Nothing was done; tell him which step waits for him.")
         }
     }
 
     /** Card numbers, passwords and codes are never typed by Eagle, with or without a yes. */
     fun privateText(text: String): String? = if (!McpFinancial.privateInput(JSONObject().put("text", text))) null else
-        error(PRIVATE, "Passwords, codes and card or account numbers are typed by the owner himself. Nothing was typed.")
+        error(PRIVATE, "Passwords, codes and card or account numbers are typed by the owner himself. Nothing was " +
+            "typed.")
 
     private fun error(code: String, message: String) = ScreenPolicy.error(code, message)
 }

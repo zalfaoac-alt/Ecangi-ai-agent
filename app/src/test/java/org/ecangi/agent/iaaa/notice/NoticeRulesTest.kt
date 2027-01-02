@@ -77,7 +77,8 @@ class NoticeRulesTest {
             row(NoticeKind.PROGRESS, NoticeState.POSTED), row(NoticeKind.MORNING, NoticeState.POSTED),
             waiting.copy(body = ""))
         assertEquals(listOf(waiting), NoticeRules.lost(rows, emptySet(), 20 * hour))
-        assertEquals(emptyList<NoticeLedger.Row>(), NoticeRules.lost(rows, setOf(NoticeIdentity.of(waiting.key, 1)), 20 * hour))
+        assertEquals(emptyList<NoticeLedger.Row>(), NoticeRules.lost(rows, setOf(NoticeIdentity.of(waiting.key, 1)),
+            20 * hour))
     }
 
     /** Dot, NTF-R3: a notice shown again just before its end does not get a second life. */

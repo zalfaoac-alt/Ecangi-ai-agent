@@ -18,7 +18,8 @@ internal fun researchSubject(arguments: org.json.JSONObject): String =
         .takeIf { it.length <= MAX_SUBJECT_LENGTH && !SecretFilter.isSecret(it) }.orEmpty()
 
 /** Explicit, public-research request only. No recalled memory, attachments or provider credentials. */
-data class ResearchTaskSpec(val turnId: String, val question: String, val project: String?, internal val policyToken: String,
+data class ResearchTaskSpec(val turnId: String, val question: String, val project: String?,
+    internal val policyToken: String,
                             /**
                              * What his words refer to, when they point to something said earlier in the
                              * conversation.
@@ -54,7 +55,8 @@ internal object ResearchTaskCodec {
         if (row.has("subject")) text(row, "subject") else "")
 
     fun encode(report: ResearchTaskReport) = org.json.JSONObject().put("answer", report.answer)
-        .put("verification", report.verification ?: org.json.JSONObject.NULL).put("assessedComplete", report.assessedComplete)
+        .put("verification", report.verification ?: org.json.JSONObject.NULL).put(
+            "assessedComplete", report.assessedComplete)
 
     fun report(row: org.json.JSONObject) = ResearchTaskReport(text(row, "answer"),
         if (row.isNull("verification")) null else text(row, "verification"),

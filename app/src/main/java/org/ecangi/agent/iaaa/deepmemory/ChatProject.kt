@@ -29,7 +29,8 @@ class ChatProject(val name: String?, /** The id of the chat itself. */ val chat:
             if (project == null) facts else facts.filter { it.project.isEmpty() || sameScope(it.project, project) }
 
         /** The facts a search he asked for reaches: from a chat outside projects, all of them. */
-        fun foundIn(facts: List<FactStore.Fact>, project: String?): List<FactStore.Fact> = knownIn(facts, project?.ifEmpty { null })
+        fun foundIn(facts: List<FactStore.Fact>, project: String?): List<FactStore.Fact> = knownIn(
+            facts, project?.ifEmpty { null })
 
         /** The project a newly learned fact belongs to; empty = to him, wherever he speaks. */
         fun ofFact(kind: FactStore.Kind, slot: String?, project: String?): String =

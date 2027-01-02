@@ -12,7 +12,10 @@ import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.ecangi.agent.iaaa.cite.assessAllAsStated
 
@@ -81,7 +84,8 @@ class SourceFollowUpOfflineExamTest {
         .put("success", true).put("sourceId", sourceId).put("text", quote).toString())
     private val question = "ما موثوقيه الجواب الذي اعطيتني اياه"
     private val research = JSONObject().put("mode", "research")
-        .put("answer", "The measured sample holds 500 units [1]. A second sample holds 900 units. The sample here is not named.")
+        .put("answer", "The measured sample holds 500 units [1]. A second sample holds 900 units. The sample here " +
+            "is not named.")
         .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", sourceId).put("quote",
             quote))).toString()
 

@@ -14,7 +14,9 @@ import org.ecangi.agent.iaaa.council.CouncilMember
 import org.ecangi.agent.iaaa.council.CouncilModule
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.util.Collections
@@ -69,7 +71,8 @@ class McpApprovalFlowTest {
             JSONObject().put("text", "hello"))
         val (shown, answer) = drive(SessionToolApproval(), module.tools, module.toolPermissions,
             NativeToolCall("2", "mcp_act", args.toString()), true)
-        assertTrue(shown.preview, listOf("Docs", "https://tools.example.com/mcp", "write", "hello").all { it in shown.preview })
+        assertTrue(shown.preview, listOf("Docs", "https://tools.example.com/mcp", "write", "hello")
+            .all { it in shown.preview })
         // The fingerprint is compared by the program (McpHub refuses another one); it is no text for him.
         assertFalse(shown.preview, contract.take(16) in shown.preview)
         assertTrue(answer.toolResults.single().success); assertEquals(1, fake.methods.count { it == "tools/call" })

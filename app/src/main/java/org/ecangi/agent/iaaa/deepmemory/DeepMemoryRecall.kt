@@ -22,7 +22,8 @@ internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question:
     // Archive index first: same ranking on the candidate rows. A failure, or an index still being built, falls back
     // to the full scan, which stays the authority.
     (index?.let { archive ->
-        runCatching { ArchiveSearch.past(sessions, question, previous.map { it.timestamp }.toSet(), archive) }.getOrNull()
+        runCatching { ArchiveSearch.past(sessions, question, previous.map { it.timestamp }.toSet(), archive) }
+            .getOrNull()
     } ?: run {
         val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
         val rows = refs.map { it.second }
@@ -32,12 +33,15 @@ internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question:
         if (best == null) emptyList()
         else ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }
             .map { rows[it.first] + " [" + refs[it.first].first + "]" }
-    }).let { found -> (found + if (HybridRetriever.near == null) emptyList() else sameMeaning(sessions, question, previous)).distinct().take(PAST_SNIPPETS) }
+    }).let { found -> (found + if (HybridRetriever.near == null) emptyList() else
+        sameMeaning(sessions, question, previous)).distinct().take(PAST_SNIPPETS) }
 
 /** Past conversations that spoke of it in other words; only with the model inside the phone. */
-private fun DeepMemory.sameMeaning(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
+private fun DeepMemory.sameMeaning(sessions: List<ChatSession>, question: String,
+    previous: List<ChatMessage>): List<String> {
     val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
-    return HybridRetriever.meant(question, refs.map { it.second }).take(PAST_SNIPPETS).map { refs[it].second + " [" + refs[it].first + "]" }
+    return HybridRetriever.meant(question, refs.map { it.second }).take(PAST_SNIPPETS).map {
+        refs[it].second + " [" + refs[it].first + "]" }
 }
 
 /**
@@ -49,11 +53,13 @@ fun DeepMemory.contextNotes(question: String, notes: List<String>): List<String>
         .mapIndexed { i, n -> MemorySearch.Item(MemorySearch.Kind.NOTE, n, "note:$i") }, NOTES).map { it.text }
 
 /** One searchable line per owner question and Eagle's reply, from every chat not in the trash. */
-fun DeepMemory.conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> = conversationRefs(sessions, current).map { it.second }
+fun DeepMemory.conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> = conversationRefs(
+    sessions, current).map { it.second }
 
 /** The same rows with their stable reference: "chat:<conversation id>:<time of the owner's message>". */
 fun DeepMemory.conversationRefs(sessions: List<ChatSession>, current: Set<Long>): List<Pair<String, String>> =
-    sessions.filterNot { it.trashed }.flatMap { ArchiveSearch.rowsOf(it, current, Long.MIN_VALUE, completeOnly = false) }
+    sessions.filterNot { it.trashed }.flatMap { ArchiveSearch.rowsOf(it, current, Long.MIN_VALUE, completeOnly =
+        false) }
 
 internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: SovereignMemory) {
     val flag = File(context.filesDir, "deepmemory/migrated")
@@ -61,9 +67,12 @@ internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: Sovere
     if (!flag.exists()) {
         // C4-AUD-03: each migrated fact keeps the stable id of the note it came from.
         // C4-AUD-02: a note that still holds a secret in clear is never copied into facts.
-        val saved = memory.recallAll().filterNot { SovereignMemory.holdsSecret(it) }.all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
-            status = FactStore.Status.CONFIRMED, origin = "note:${it.id}") != null }  // notes the owner asked to remember
-        if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }   // otherwise tried again next time (duplicates are merged)
+        val saved = memory.recallAll().filterNot { SovereignMemory.holdsSecret(it) }.all {
+            facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
+            // notes the owner asked to remember
+            status = FactStore.Status.CONFIRMED, origin = "note:${it.id}") != null }
+        // otherwise tried again next time (duplicates are merged)
+        if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }
     }
     // Facts migrated before origins existed get their note's id once (matched on the exact migrated text).
     val linked = File(context.filesDir, "deepmemory/origins-linked")
@@ -71,7 +80,8 @@ internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: Sovere
         val notes = memory.recallAll() + memory.trashed()
         val byText = notes.associateBy { "${it.key}: ${it.value}" }
         val store = facts(context)
-        linkOnce(store, store.all(includeTrashed = true).mapNotNull { f -> byText[f.text]?.let { f.id to "note:${it.id}" } }.toMap(), linked)
+        linkOnce(store, store.all(includeTrashed = true).mapNotNull {
+            f -> byText[f.text]?.let { f.id to "note:${it.id}" } }.toMap(), linked)
     }
 }
 
@@ -92,7 +102,8 @@ internal fun linkOnce(store: FactStore, origins: Map<String, String>, marker: Fi
  * superseded record, never a fact whose note is gone (DeepMemory.withoutOrphans), never a restricted record unless the
  * question ranks it.
  */
-internal fun extractionRelated(all: List<FactStore.Fact>, question: String, activeNotes: Set<String>?): List<FactStore.Fact> {
+internal fun extractionRelated(all: List<FactStore.Fact>, question: String,
+    activeNotes: Set<String>?): List<FactStore.Fact> {
     val live = DeepMemory.withoutOrphans(all, activeNotes).filter {
         !it.trashed && it.status != FactStore.Status.SUPERSEDED && !SecretFilter.isSecret(it.text)
     }
@@ -101,11 +112,6 @@ internal fun extractionRelated(all: List<FactStore.Fact>, question: String, acti
     return TextIndex.rank(question, usable.map { it.text }, 15).map { usable[it.first] }
 }
 
-/** C4-AUD-08: the summary input sent to a provider, with the secrets removed from the earlier summary and each message. */
-internal fun outboundSummary(before: String?, newer: List<Pair<String, String>>): org.json.JSONArray =
-    SessionSummaries.messages(before?.let { BackupSecretValues.text(it) }, newer.map { (role, text) ->
-        role to BackupSecretValues.text(org.ecangi.agent.iaaa.ReceiptMarks.strip(text)) })
-
 /**
  * C4-AUD-03: a fact derived from a note is used only while that note is in memory. Trashed (or deleted) notes take
  * their derived facts out of every read — the turn, search, the turn brief — whatever a backup, a stale write or a
@@ -113,5 +119,6 @@ internal fun outboundSummary(before: String?, newer: List<Pair<String, String>>)
  * [activeNotes] null = the notes could not be read: derived facts are left out.
  */
 fun DeepMemory.withoutOrphans(facts: List<FactStore.Fact>, activeNotes: Set<String>?): List<FactStore.Fact> =
-    facts.filter { f -> !f.origin.startsWith("note:") || (activeNotes != null && f.origin.removePrefix("note:") in activeNotes) }
+    facts.filter { f -> !f.origin.startsWith("note:") || (activeNotes != null && f.origin.removePrefix(
+        "note:") in activeNotes) }
 

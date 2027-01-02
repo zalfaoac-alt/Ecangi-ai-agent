@@ -8,7 +8,8 @@ class IndependentRepresentation13 {
    """{'mode':'chat','answer':'done','citations':[]}""","""{"mode":"chat","answer":"done","citations":[],}""",
    """{"mode":"chat","answer":"done","citations":[]/*comment*/}""")
   val accepted=bad.filter{AnswerEnvelopeParser.parse(it) is AnswerEnvelopeParser.Parsed.Ok}
-  println("envelope runtime="+org.json.JSONObject::class.java.protectionDomain?.codeSource?.location?.path+" malformed accepted=$accepted")
+  println("envelope runtime="+org.json.JSONObject::class.java.protectionDomain?.codeSource?.location?.path+" " +
+      "malformed accepted=$accepted")
   assertTrue(accepted.toString(),accepted.isEmpty())
  }
  @Test fun validEnvelopeStillParses(){assertTrue(AnswerEnvelopeParser.parse("""{"mode":"chat","answer":"synthetic","citations":[]}""") is AnswerEnvelopeParser.Parsed.Ok)}

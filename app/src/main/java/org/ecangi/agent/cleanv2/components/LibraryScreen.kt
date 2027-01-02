@@ -36,7 +36,7 @@ import org.ecangi.agent.iaaa.library.LibraryOwed
 import org.ecangi.agent.iaaa.library.LibraryRow
 import org.ecangi.agent.iaaa.library.ResearchLibrary
 
-internal enum class LibraryView { ALL, TRASH, COPIES }
+private enum class LibraryView { ALL, TRASH, COPIES }
 
 /** Pure: when it was made, and whether it answered all he asked. */
 internal fun libraryLine(row: LibraryRow): String = Stamp.full(row.at) +
@@ -64,7 +64,8 @@ internal fun libraryScreen(onClose: () -> Unit) {
     }
     var owed by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) {
-        owed = offMain { runCatching { LibraryOwed.of(context).run { retry(library).toList().also { seen() } } }.getOrDefault(emptyList()) }
+        owed = offMain { runCatching { LibraryOwed.of(context).run { retry(library).toList().also { seen() } } }
+            .getOrDefault(emptyList()) }
         version++
     }
     fun act(work: () -> Unit) { scope.launch { failed = offMain { runCatching(work) }.isFailure; version++ } }
@@ -75,32 +76,22 @@ internal fun libraryScreen(onClose: () -> Unit) {
                 Row {
                     TextButton(onClick = { view = LibraryView.ALL }) { Text(tr("البحوث")) }
                     TextButton(onClick = { view = LibraryView.TRASH }) { Text(tr("السلة")) }
-                    TextButton(onClick = { view = LibraryView.COPIES }, modifier = Modifier.testTag("library-copies")) { Text(tr("النسخ والمساحة")) }
+                    TextButton(onClick = { view = LibraryView.COPIES }, modifier =
+                        Modifier.testTag("library-copies")) { Text(tr("النسخ والمساحة")) }
                 }
-                if (failed) Text(tr("تعذّرت قراءة المكتبة أو تغييرها. حاول مرة أخرى."), Modifier.announced(), color = MaterialTheme.colorScheme.error)
-                if (owed.isNotEmpty()) Text(tr("لم أستطع حفظ هذه في المكتبة، وأجوبتها باقية في محادثاتها: %s", owed.joinToString("، ") { it.take(LINE) }),
-                    Modifier.announced(), color = MaterialTheme.colorScheme.error)
+                troubles(failed, owed)
                 val now = shelf
                 when {
                     now == null -> Text(tr("جارٍ التحميل…"))
                     view == LibraryView.COPIES -> libraryCopies(library, now.rows) { version++ }
-                    view == LibraryView.TRASH -> trashed(now.trash, { act { library.restore(setOf(it)) } }) { ids -> act { library.erase(ids) } }
+                    view == LibraryView.TRASH -> trashed(now.trash, { act { library.restore(setOf(it)) } }) {
+                        ids -> act { library.erase(ids) } }
                     else -> {
                         OutlinedTextField(words, { words = it }, Modifier.fillMaxWidth().testTag("library-search"),
                             label = { Text(tr("ابحث في بحوثك")) }, singleLine = true)
-                        if (now.rows.isEmpty()) Text(if (words.isBlank()) tr("لا بحوث هنا بعد. كل بحث يجريه Eagle يُحفظ هنا وحده.") else tr("لا شيء مطابق."))
-                        else LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                            items(now.rows, key = { it.id }) { row ->
-                                Column(Modifier.padding(vertical = 6.dp)) {
-                                    Text(row.question.take(LINE), style = MaterialTheme.typography.titleSmall)
-                                    Text(libraryLine(row), style = MaterialTheme.typography.bodySmall)
-                                    Row {
-                                        TextButton(onClick = { open = row.id }) { Text(tr("افتح")) }
-                                        TextButton(onClick = { act { library.trash(setOf(row.id)) } }) { Text(tr("إلى السلة")) }
-                                    }
-                                }
-                            }
-                        }
+                        if (now.rows.isEmpty()) Text(if (words.isBlank()) tr(
+                            "لا بحوث هنا بعد. كل بحث يجريه Eagle يُحفظ هنا وحده.") else tr("لا شيء مطابق."))
+                        else found(now.rows, { open = it }) { id -> act { library.trash(setOf(id)) } }
                     }
                 }
             }
@@ -122,9 +113,11 @@ private fun trashed(rows: List<LibraryRow>, back: (String) -> Unit, erase: (Set<
         }
     }
     TextButton(onClick = { sure = true }) { Text(tr("إفراغ السلة نهائياً")) }
-    if (sure) AlertDialog(onDismissRequest = { sure = false }, title = { Text(tr("حذف ما في السلة نهائياً؟ العدد: %s", rows.size)) },
+    if (sure) AlertDialog(onDismissRequest = { sure = false }, title =
+        { Text(tr("حذف ما في السلة نهائياً؟ العدد: %s", rows.size)) },
         text = { Text(tr("لا يمكن التراجع عن هذا.")) },
-        confirmButton = { TextButton(onClick = { sure = false; erase(rows.mapTo(HashSet()) { it.id }) }) { Text(tr("حذف نهائي")) } },
+        confirmButton = { TextButton(onClick = { sure = false; erase(rows.mapTo(HashSet()) { it.id }) }) {
+            Text(tr("حذف نهائي")) } },
         dismissButton = { TextButton(onClick = { sure = false }) { Text(tr("إلغاء")) } })
 }
 
@@ -143,10 +136,13 @@ private fun oneResearch(library: ResearchLibrary, id: String, onClose: () -> Uni
                     item == null -> Text(tr("تعذّر فتحه الآن"))
                     else -> {
                         Text(Stamp.full(item.at), style = MaterialTheme.typography.bodySmall)
-                        if (item.report.isBlank()) Text(tr("حُفظت صفحات الإنترنت فقط، لأن الجواب حمل كلاماً من بريدك أو تطبيقاتك."))
+                        if (item.report.isBlank()) Text(
+                            tr("حُفظت صفحات الإنترنت فقط، لأن الجواب حمل كلاماً من بريدك أو تطبيقاتك."))
                         else RichMarkdown(item.report)
-                        if (item.facts.isNotEmpty()) Text(tr("ما يستند إليه"), Modifier.asHeading(), style = MaterialTheme.typography.titleSmall)
-                        item.facts.forEach { Text("«${it.quote}»\n${it.url}", style = MaterialTheme.typography.bodySmall) }
+                        if (item.facts.isNotEmpty()) Text(tr("ما يستند إليه"), Modifier.asHeading(), style =
+                            MaterialTheme.typography.titleSmall)
+                        item.facts.forEach { Text("«${it.quote}»\n${it.url}", style =
+                            MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
@@ -158,3 +154,26 @@ private fun oneResearch(library: ResearchLibrary, id: String, onClose: () -> Uni
 
 private const val FOUND = 30
 private const val LINE = 160
+
+@Composable
+private fun found(rows: List<LibraryRow>, open: (String) -> Unit, trash: (String) -> Unit) =
+    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+        items(rows, key = { it.id }) { row ->
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Text(row.question.take(LINE), style = MaterialTheme.typography.titleSmall)
+                Text(libraryLine(row), style = MaterialTheme.typography.bodySmall)
+                Row {
+                    TextButton(onClick = { open(row.id) }) { Text(tr("افتح")) }
+                    TextButton(onClick = { trash(row.id) }) { Text(tr("إلى السلة")) }
+                }
+            }
+        }
+    }
+
+@Composable
+private fun troubles(failed: Boolean, owed: List<String>) {
+    if (failed) Text(tr("تعذّرت قراءة المكتبة أو تغييرها. حاول مرة أخرى."), Modifier.announced(),
+        color = MaterialTheme.colorScheme.error)
+    if (owed.isNotEmpty()) Text(tr("لم أستطع حفظ هذه في المكتبة، وأجوبتها باقية في محادثاتها: %s",
+        owed.joinToString("، ") { it.take(LINE) }), Modifier.announced(), color = MaterialTheme.colorScheme.error)
+}

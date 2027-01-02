@@ -131,7 +131,8 @@ private val ARABIC_BODIES = mapOf(
 
 /** Every Arabic approval text, so a test can check that each has its French. */
 internal fun approvalArabicTexts(): List<String> = ARABIC_TITLES.values + ARABIC_BODIES.values +
-    (TITLES.values + EXPLANATIONS.values + GENERIC_TITLE + GENERIC_BODY).filter { " / " in it }.map { oneLanguage(it, true) }
+    (TITLES.values + EXPLANATIONS.values + GENERIC_TITLE + GENERIC_BODY).filter { " / " in it }.map {
+        oneLanguage(it, true) }
 
 private fun inLanguage(known: String?, both: String, arabic: Boolean): String {
     val words = known ?: oneLanguage(both, true)

@@ -3,7 +3,8 @@ package org.ecangi.agent.iaaa.selfcheck
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditLocalArithmeticTest {

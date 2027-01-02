@@ -20,17 +20,21 @@ typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolea
  * When the last step is done the whole task is checked before it is called complete.
  */
 object TaskRunner {
-    enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, FAILED, UNKNOWN }
+    enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED,
+        FAILED, UNKNOWN }
     data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0,
                    val stopNow: () -> Boolean = { false }, val boundAuditId: String? = null) {
         fun isStopped(): Boolean = stopped || stopNow()
     }
 
     /** A wait longer than any there is means the date was moved back: the try is due. */
-    fun retryDue(task: ExecutionStore.Task, now: Long): Boolean = (task.retryAt ?: 0) - now !in 1..RetryPolicy.CAP_MILLIS
+    fun retryDue(task: ExecutionStore.Task, now: Long): Boolean = (
+        task.retryAt ?: 0) - now !in 1..RetryPolicy.CAP_MILLIS
 
-    suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
-        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, env.boundAuditId))
+    suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env,
+        executor: StepExecutor): Outcome {
+        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(
+            kotlin.coroutines.coroutineContext, env.boundAuditId))
             return Outcome.NOTHING
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
@@ -44,14 +48,19 @@ object TaskRunner {
         if (task.state != State.QUEUED) return Outcome.NOTHING
         val step = task.current ?: return finish(store, id, Event.ALL_DONE)
 
-        if (ExecutionPolicy.needsApproval(task, step, env.now))   // checked right before it runs, against exactly these arguments
-            return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: ${level(step.tool)}")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
+        // checked right before it runs, against exactly these arguments
+        if (ExecutionPolicy.needsApproval(task, step, env.now))
+            return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: ${level(step.tool)}")?.let {
+                Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
         // Alone in the background only for what he asked in his own words: a task without them waits for him.
         if (!env.attended && (task.ownerText.isBlank() || !ExecutionPolicy.backgroundAllowed(step.tool)))
-            return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
+            return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")
+                ?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
         val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
-            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1, startedAt = env.now, output = "") else s })
+            t.copy(lease = workerId, leaseAt = env.now, steps =
+                t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts +
+                1, startedAt = env.now, output = "") else s })
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
 
@@ -60,7 +69,8 @@ object TaskRunner {
         when (store.claimDispatch(started) { sameAttempt(it, started) }) {
             ExecutionStore.DispatchClaim.STALE -> return Outcome.NOTHING
             ExecutionStore.DispatchClaim.HELD -> return if (interrupted(store, started,
-                "dispatch could not be certified as new; check whether it already happened")) Outcome.UNKNOWN else Outcome.NOTHING
+                "dispatch could not be certified as new; check whether it already happened")) Outcome.UNKNOWN else
+                    Outcome.NOTHING
             ExecutionStore.DispatchClaim.ALLOW -> Unit
         }
         val (success, output) = try {
@@ -70,7 +80,8 @@ object TaskRunner {
             // Distinguish stale attempts and carry the lease into actual native/provider calls.
             if (!store.dispatchCurrent(started) { sameAttempt(it, started) })
                 return if (store.get(id)?.state == State.OUTCOME_UNKNOWN) Outcome.UNKNOWN else Outcome.NOTHING
-            withContext(WorkLease.joined { !env.isStopped() && store.dispatchCurrent(started) { sameAttempt(it, started) } }) {
+            withContext(WorkLease.joined { !env.isStopped() && store.dispatchCurrent(started) {
+                sameAttempt(it, started) } }) {
                 WorkLease.require()
                 executor(step.tool, arguments)
             }
@@ -89,11 +100,16 @@ object TaskRunner {
         }
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
-            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { sameAttempt(it, started) }) { t ->
+            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else
+                if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { sameAttempt(it, started) }) {
+                t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
                     if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
-                            verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
-                        verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
+                            verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL
+                                else -> StepState.EXECUTED },
+                        verified = if (verdict.verified) true else
+                            if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output =
+                            ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
             } ?: return Outcome.NOTHING
             if (verdict.status == StepVerifier.Status.PARTIAL) {
                 store.note(id, "partial result; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }
@@ -107,17 +123,22 @@ object TaskRunner {
             else RetryPolicy.classify(step.tool, output)
         // A step that changes something and failed for a reason other than the safety gate may still have acted
         // (a timeout after the server did it): never retried on its own — he is asked.
-        if (ExecutionPolicy.consequential(step.tool) && kind != RetryPolicy.Kind.DENIED && kind != RetryPolicy.Kind.STOPPED &&
-            (kind == RetryPolicy.Kind.TRANSIENT || kind == RetryPolicy.Kind.RESOURCE || output.startsWith("TOOL_FAILED"))) {
+        if (ExecutionPolicy.consequential(step.tool) && kind != RetryPolicy.Kind.DENIED &&
+            kind != RetryPolicy.Kind.STOPPED &&
+            (kind == RetryPolicy.Kind.TRANSIENT || kind == RetryPolicy.Kind.RESOURCE ||
+                output.startsWith("TOOL_FAILED"))) {
             return if (interrupted(store, started, verdict.reason)) Outcome.UNKNOWN else Outcome.NOTHING
         }
         val event = RetryPolicy.eventFor(kind, attempts)
         val failed = event == Event.GIVE_UP
         val settled = store.apply(id, event, verdict.reason, guard = { sameAttempt(it, started) }) { t ->
-            t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now + RetryPolicy.delayMillis(attempts, env.jitter) else null,
+            t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now +
+                RetryPolicy.delayMillis(attempts, env.jitter) else null,
                 steps = t.steps.mapIndexed { i, s -> if (i != t.next) s else if (failed)
-                    s.copy(state = StepState.FAILED, verified = false, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
-                    else s.copy(state = StepState.PENDING, output = if (kind == RetryPolicy.Kind.RESOURCE || kind == RetryPolicy.Kind.BLOCKED)
+                    s.copy(state = StepState.FAILED, verified = false, output =
+                        ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
+                    else s.copy(state = StepState.PENDING, output =
+                        if (kind == RetryPolicy.Kind.RESOURCE || kind == RetryPolicy.Kind.BLOCKED)
                         ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT) else s.output) })   // what it waits for
         } ?: return Outcome.NOTHING
         if (settled.state == State.OUTCOME_UNKNOWN) return Outcome.UNKNOWN
@@ -160,7 +181,8 @@ object TaskRunner {
      */
     fun recover(store: ExecutionStore, now: Long, alive: String? = null): Int = store.all().count { t ->
         val step = t.current
-        if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) || now - (t.leaseAt ?: 0) in -STALE_LEASE until STALE_LEASE) false
+        if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) ||
+            now - (t.leaseAt ?: 0) in -STALE_LEASE until STALE_LEASE) false
         else interrupted(store, t, "the app was closed during this step")
     }
 
@@ -179,19 +201,25 @@ object TaskRunner {
     private fun interrupted(store: ExecutionStore, started: ExecutionStore.Task, why: String): Boolean {
         val step = started.current ?: return false
         if (!ExecutionPolicy.consequential(step.tool))
-            return store.apply(started.id, Event.LEASE_LOST, why, guard = { sameAttempt(it, started) }) { t -> t.copy(lease = null, steps = reset(t)) } != null
+            return store.apply(started.id, Event.LEASE_LOST, why, guard = { sameAttempt(it, started) }) {
+                t -> t.copy(lease = null, steps = reset(t)) } != null
         val held = store.apply(started.id, Event.UNCERTAIN, why, guard = { sameAttempt(it, started) }) { t ->
             val revokePlan = ExecutionPolicy.levelOf(step.tool) == ExecutionPolicy.Level.REVERSIBLE
             t.copy(lease = null, approvedAt = if (revokePlan) null else t.approvedAt,
                 approvedPlan = if (revokePlan) "" else t.approvedPlan, steps = t.steps.mapIndexed { i, s ->
-                    if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash = "") else s })
+                    if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash =
+                        "") else s })
         } ?: return false
         store.note(started.id, "report", guard = { it == held }) { it.copy(report = StepVerifier.report(it)) }
         return true
     }
 
-    /** He checked the uncertain step: [happened] = it did (go on), else it did not (run it again, after a fresh approval). */
-    fun resolveUnknown(store: ExecutionStore, shown: ExecutionStore.Task, happened: Boolean): Boolean = store.apply(shown.id,
+    /**
+     * He checked the uncertain step: [happened] = it did (go on), else it did not (run it again, after a fresh
+     * approval).
+     */
+    fun resolveUnknown(store: ExecutionStore, shown: ExecutionStore.Task, happened: Boolean): Boolean = store.apply(
+        shown.id,
         if (happened) Event.OWNER_CONFIRMED_DONE else Event.OWNER_RETRY,
         if (happened) "he confirmed it happened" else "he asked to run it again",
         guard = { it == shown && it.current?.state == StepState.OUTCOME_UNKNOWN }) { t ->
@@ -199,7 +227,8 @@ object TaskRunner {
             approvedAt = if (happened) t.approvedAt else null,
             approvedPlan = if (happened) t.approvedPlan else "",
             steps = t.steps.mapIndexed { i, s ->
-                if (i != t.next) s else if (happened) s.copy(state = StepState.EXECUTED, verified = null, ownerConfirmed = true)
+                if (i != t.next) s else if (happened) s.copy(
+                    state = StepState.EXECUTED, verified = null, ownerConfirmed = true)
                 else s.copy(state = StepState.PENDING, approvedAt = null, approvedHash = "", ownerConfirmed = false)
             })
     } != null
@@ -207,7 +236,8 @@ object TaskRunner {
     /** Manual result confirmation can only acknowledge the exact terminal report shown on the card. */
     fun confirmShownResult(store: ExecutionStore, shown: ExecutionStore.Task): Boolean =
         store.note(shown.id, "result confirmed by the owner", guard = {
-            it == shown && it.state == State.COMPLETED && StepVerifier.allDone(it) && !StepVerifier.allVerified(it) && !it.resultConfirmed
+            it == shown && it.state == State.COMPLETED && StepVerifier.allDone(it) && !StepVerifier.allVerified(it) &&
+                !it.resultConfirmed
         }) { it.copy(resultConfirmed = true) } != null
 
     /**
@@ -217,7 +247,8 @@ object TaskRunner {
     fun approve(store: ExecutionStore, id: String, now: Long, shown: ExecutionStore.Task? = null): Boolean =
         store.apply(id, Event.APPROVED, "approved by the owner",
             guard = { it.current != null && (shown == null || it == shown) }) { t ->
-            val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
+            val reversible = t.current?.let { ExecutionPolicy.levelOf(
+                it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
             // Bound to what the owner saw: the reversible plan or this operation with these arguments.
             t.copy(approvedAt = if (reversible) now else t.approvedAt,
                 approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
@@ -238,7 +269,8 @@ private fun sameAttempt(current: ExecutionStore.Task, started: ExecutionStore.Ta
     current.state == State.RUNNING && current.next == started.next &&
         current.lease == started.lease && current.leaseAt == started.leaseAt && current.current == started.current
 
-private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
+private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed {
+    i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
 
 private fun level(tool: String) = when (ExecutionPolicy.levelOf(tool)) {
     ExecutionPolicy.Level.REVERSIBLE -> "one approval for this task"

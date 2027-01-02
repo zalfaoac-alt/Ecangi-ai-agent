@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.photos
 
 import android.app.Activity
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoConsentTest {

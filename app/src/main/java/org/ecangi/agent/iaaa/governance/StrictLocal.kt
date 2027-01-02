@@ -4,7 +4,8 @@ import android.content.Context
 
 /**
  * Owner's strict-local mode. Definition: while it is on, no tool that reaches an outside service runs (web search and
- * pages, Composio apps, MCP servers, the council, tool discovery, reading of pictures, recordings and scanned pages, YouTube, creative insight). What
+ * pages, Composio apps, MCP servers, the council, tool discovery, reading of pictures, recordings and scanned pages,
+ * YouTube, creative insight). What
  * stays: everything on the phone (files, photos, calendar, alarms, screen control, memory). The chat itself still goes
  * to the model provider, because the model is not on the phone; this mode says so instead of hiding it.
  */
@@ -16,7 +17,8 @@ object StrictLocal {
     private val OUTSIDE = setOf("web_search", "read_web_page", "composio_search", "composio_connect",
         "composio_execute", "mcp_servers", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "mcp_add_server",
         "council_ask", "tool_find", "tool_details", "gmail_list", "gmail_open", "gmail_thread", "photos_describe",
-        "youtube_video", "check_link", "creative_insight", "advanced_reason", "model_news", "model_compare", "model_use")
+        "youtube_video", "check_link", "creative_insight", "advanced_reason", "model_news", "model_compare",
+            "model_use")
 
     @Volatile private var enabled = false
     private val changes = java.util.concurrent.atomic.AtomicLong()
@@ -48,7 +50,8 @@ object StrictLocal {
     fun requireOutside() { if (enabled) throw Refused() }
 
     /** For the model, when he attached [name] and it stays on the phone. */
-    fun kept(name: String) = "$name was not sent and not read: the owner's strict local mode is on. Say so, and that he can " +
+    fun kept(name: String) =
+        "$name was not sent and not read: the owner's strict local mode is on. Say so, and that he can " +
         "switch it off in Settings, under privacy, and attach it again."
 
     fun blocks(tool: String) = refuses(tool, enabled)

@@ -43,7 +43,8 @@ class HealthReportTest {
         val token = "ghp_SYNTHETIC_DIAGNOSTIC_abcdefghijkl"
         val label = "client_secret=SYNTHETIC_DIAGNOSTIC_VALUE"
         val i = inc(Severity.P1).copy(fingerprint = token, component = label, rule = token,
-            builds = listOf("v@123456789abc#20", label), history = listOf(Incident.Step(Incident.Status.DETECTED, now, label)))
+            builds = listOf("v@123456789abc#20", label), history =
+                listOf(Incident.Step(Incident.Status.DETECTED, now, label)))
         val out = HealthReport.json(listOf(i), Overall.ATTENTION, label, now)
         assertFalse(out, token in out || "SYNTHETIC_DIAGNOSTIC_VALUE" in out)
         assertTrue(out, "v@123456789abc#20" in out)

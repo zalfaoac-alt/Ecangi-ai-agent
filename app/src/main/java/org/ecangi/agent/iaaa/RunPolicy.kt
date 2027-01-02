@@ -20,7 +20,8 @@ class RunPolicy(prompt: String) {
     private var untrusted = attachment
     private var privateData = attachment
     /** Distinctive words of the private material read in this request (owner's test, Dec 11 2026). */
-    private val privateWords = HashSet<String>().also { if (attachment) it += ActionPolicy.distinctWords(prompt.replace(question, "")) }
+    private val privateWords = HashSet<String>().also { if (attachment) it += ActionPolicy.distinctWords(
+        prompt.replace(question, "")) }
     private val ownWords = ActionPolicy.distinctWords(question)
     /**
      * Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request.
@@ -79,7 +80,8 @@ class RunPolicy(prompt: String) {
             org.ecangi.agent.iaaa.governance.ApprovalPolicy.ABSOLUTE_BAN
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name,
-                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended, ordered)) ASK else null
+                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended,
+                    ordered)) ASK else null
         unattended && acts(name, arguments) -> ASK
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
@@ -133,10 +135,12 @@ class RunPolicy(prompt: String) {
         // the input of an automatic MCP read. The owner approves it unless it carries none of that material.
         // An automatic MCP read after private or outside content was read goes out only with the owner's approval; a
         // server may be asked again about what it said itself, never about what another one said.
-        if (name == "mcp_read") return privateElsewhere || foreign || servers.any { it != arguments.optString("server") }
+        if (name == "mcp_read") return privateElsewhere || foreign ||
+            servers.any { it != arguments.optString("server") }
         if (name == "mcp_discover" && found) return true
         if (name !in OUTBOUND || !privateData || (name == "web_search" && searchApproved)) return false
-        val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else arguments.optString("query"))
+        val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else
+            arguments.optString("query"))
             .orEmpty().ifBlank { return name != "mcp_read" }
         return ActionPolicy.distinctWords(query).any { it in privateWords && it !in ownWords }
     }

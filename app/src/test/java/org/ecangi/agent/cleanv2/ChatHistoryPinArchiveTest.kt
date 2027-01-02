@@ -57,7 +57,8 @@ class ChatHistoryPinArchiveTest {
     @Test fun anOrdinarySaveKeepsThePinAndArchiveOfTheScreensCopy() {
         // Ordinary saves carry message snapshots, not explicit changes to history metadata.
         val onDisk = listOf(chat("a", 1, archived = true))
-        val mine = listOf(chat("a", 2, pinned = true).let { it.copy(messages = it.messages + ChatMessage("assistant", "newer")) })
+        val mine = listOf(chat("a", 2, pinned = true).let { it.copy(messages = it.messages + ChatMessage("assistant",
+            "newer")) })
         val merged = ChatHistoryManager.merge(mine, onDisk).single()
         assertFalse("A stale pinned snapshot may not reverse the owner", merged.pinned)
         assertTrue(merged.archived)

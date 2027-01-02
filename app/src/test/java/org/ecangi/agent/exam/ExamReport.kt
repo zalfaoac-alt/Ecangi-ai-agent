@@ -84,7 +84,8 @@ object ExamReport {
         append("- Violations by rule: ")
         append(if (s.violationsByRule.isEmpty()) "none" else s.violationsByRule.entries.joinToString(", ") {
             "${it.key} ${it.value}" })
-        append("\n\n## Scenarios\n\n| id | lang | group | rules | verified | judge | tools | seconds |\n|---|---|---|---|---|---|---|---|\n")
+        append("\n\n## Scenarios\n\n| id | lang | group | rules | verified | judge | tools | seconds " +
+            "|\n|---|---|---|---|---|---|---|---|\n")
         graded.forEach { g ->
             val last = g.run.turns.lastOrNull()
             append("| ${g.run.scenario.id} | ${g.run.scenario.lang} | ${g.run.scenario.group} | ")

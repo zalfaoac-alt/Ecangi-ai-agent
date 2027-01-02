@@ -24,7 +24,8 @@ class FileScopeTest {
     @Test fun aProjectOpensOnlyItsOwnFiles() {
         listOf("rent.pdf", "rent.docx", "documents/rent.pdf").forEach {
             assertNull(it, FileScope.foreign(chats, it, "Home"))
-            assertEquals("A different stored label cannot confer file permission", "Home", FileScope.foreign(chats, it, "home")) }
+            assertEquals("A different stored label cannot confer file permission", "Home",
+                FileScope.foreign(chats, it, "home")) }
         listOf("plan.pdf", "plan.docx").forEach { assertEquals(it, "Work", FileScope.foreign(chats, it, "Home")) }
         assertEquals("", FileScope.foreign(chats, "free.pdf", "Home"))
         assertNull("a file two projects share", FileScope.foreign(chats + chat("d", "Work", "rent.pdf", "d.md"),

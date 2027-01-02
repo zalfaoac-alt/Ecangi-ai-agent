@@ -1,7 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.iaaa.deepmemory.FactStore
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreferencesCardTest {

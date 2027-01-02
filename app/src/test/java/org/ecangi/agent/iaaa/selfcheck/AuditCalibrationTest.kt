@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.selfcheck
 
 import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.*
 import org.ecangi.agent.iaaa.selfcheck.AuditCalibration.Observation
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditCalibrationTest {

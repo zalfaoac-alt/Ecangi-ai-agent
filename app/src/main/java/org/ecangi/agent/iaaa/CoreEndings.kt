@@ -12,7 +12,8 @@ internal object CoreEndings {
                 permissionFor: (String) -> ToolPermission): AgentAnswer {
         val actions = observations.filter { it.actionVerdict != null ||
             ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
-        return if (result.toolResults.any { it.localConnectorSummary != null } || nativeResearchReceipt(actions, result)) result
+        return if (result.toolResults.any { it.localConnectorSummary != null } ||
+            nativeResearchReceipt(actions, result)) result
         else ExecutionOutcomeGuard.apply(result, actions, observations, question, envelopeMode)
     }
 
@@ -30,8 +31,8 @@ internal object CoreEndings {
 
     suspend fun language(provider: LLMProvider, messages: JSONArray, prompt: String, text: String,
                          observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
-        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
-            failClosed = true, records = observations) }
+        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt),
+            EnvelopeReplyGuard.Draft(text, failClosed = true, records = observations)) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 if (ProviderFailure.ends(e)) throw e
@@ -43,7 +44,8 @@ internal object CoreEndings {
     suspend fun atLimit(provider: LLMProvider, permissions: Map<String, ToolPermission>, messages: JSONArray,
                         observations: List<ToolExecutionRecord>, rounds: Int, reason: String, prompt: String,
                         requiredSatisfied: Boolean): AgentAnswer {
-        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
+        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(
+            prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
         val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
         val reply = try { provider.ask(finalMessages) }
@@ -56,7 +58,8 @@ internal object CoreEndings {
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && text.isNotEmpty()) {
             val kept = try {
-                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt), text, failClosed = true, records = observations)
+                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt),
+                    EnvelopeReplyGuard.Draft(text, failClosed = true, records = observations))
                 AgentAnswer(repaired.text, observations.toList(), rounds + 1 + repaired.extraRounds)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {

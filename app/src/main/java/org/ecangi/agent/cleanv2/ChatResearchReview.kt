@@ -21,14 +21,16 @@ import org.json.JSONObject
 internal object ChatResearchReview {
     /** Detect missing evidence even if a direct factual request did not reach the search tools. */
     internal fun observedResearchShare(answer: AgentAnswer, question: String, hasAttachment: Boolean = false): Double? {
-        // Owner's health report, Dec 11 2026: instructions and agenda questions were logged as failed research because a
-        // word list "expected" research. Only an answer that actually researched is measured.
-        if (hasAttachment || answer.toolResults.none { it.name == "web_search" || it.name == "read_web_page" }) return null
+        // Owner's health report, Dec 11 2026: instructions and agenda questions were logged as failed research because
+        // a word list "expected" research. Only an answer that actually researched is measured.
+        if (hasAttachment || answer.toolResults.none { it.name == "web_search" ||
+            it.name == "read_web_page" }) return null
         return backedShare(answer.text, answer.toolResults, expectResearch = true)
     }
 
     /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
-    private fun backedShare(text: String, records: List<ToolExecutionRecord>, expectResearch: Boolean = false): Double? {
+    private fun backedShare(text: String, records: List<ToolExecutionRecord>, expectResearch: Boolean =
+        false): Double? {
         val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records), expectResearch)
             as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
         if (result.factualCount == 0) return null
@@ -55,7 +57,8 @@ internal object ChatResearchReview {
     }
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String,
-                    left: (List<String>) -> Unit = {}, judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (String, List<ToolExecutionRecord>) -> String? {
+                    left: (List<String>) -> Unit = {}, judged: (CompletionJudge.Finding?) -> Unit = {}): suspend (
+                        String, List<ToolExecutionRecord>) -> String? {
         var before: CompletionJudge.Finding? = null
         var worked = -1
         var memoryAsked = false
@@ -66,16 +69,19 @@ internal object ChatResearchReview {
         var unread: String? = null
         val work = coroutineScope {
             val asked = kotlin.coroutines.coroutineContext[OwnerRequest]?.said ?: listOf(question)
-            val memory = if (memoryAsked || !FromMemory.applies(records)) null else async { FromMemory.request(provider, asked, said, records) }
+            val memory = if (memoryAsked || !FromMemory.applies(records)) null else async {
+                FromMemory.request(provider, asked, said, records) }
             val finished = async { if (!CompletionJudge.needed(said, records)) null else
-                CompletionJudge.judge(provider, coroutineContext[OwnerRequest]?.said ?: listOf(question), said, records) }
-            org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
+                CompletionJudge.judge(provider, coroutineContext[OwnerRequest]?.said ?: listOf(question), said,
+                    records) }
+            // C5.4: revision sees what quotes do not state
+            org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)
             unread = memory?.await()?.also { memoryAsked = true }
             finished.await()
         }
         judged(work)
-        // An answer that was corrected is checked again. It goes back once more only when that closes gaps or brought new
-        // work: a check that keeps finding as much as before is not argued with for ever.
+        // An answer that was corrected is checked again. It goes back once more only when that closes gaps or brought
+        // new work: a check that keeps finding as much as before is not argued with for ever.
         val again = before.let { it == null || records.size > worked || (work?.points ?: 0) < it.points }
         // Nothing was gained without new work: he gets the earlier answer, unless it said something that was not so.
         val first = before
@@ -83,12 +89,14 @@ internal object ChatResearchReview {
             first.untrue.isEmpty() && first.contradictions.isEmpty() && work.points >= first.points }
         kotlin.coroutines.coroutineContext[CompletionJudge.Best]?.earlier = earlier
         before = work; worked = records.size
-        // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
+        // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12
+        // 2026).
         val evidence = unread?.let { it + " " + SAME_FORM } ?: review(text, records)
         val unfinished = CompletionJudge.request(work).takeIf { again }
         previous = text.takeIf { unfinished != null && evidence == null }
         // What goes back may still be corrected; only what stays when nothing goes back is told to him.
-        left(if (unfinished != null || evidence != null) emptyList() else WhatIsLeft.of(if (earlier != null) first else work))
+        left(if (unfinished != null || evidence != null) emptyList() else
+            WhatIsLeft.of(if (earlier != null) first else work))
         unfinished?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
     }
     }

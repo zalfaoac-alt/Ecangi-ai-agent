@@ -17,10 +17,12 @@ internal object CitationBinding {
         val expanded = quoteCheck.expand(id, quote)
         val reason = citationReason(c.n, id, quote, expanded, quoteCheck)
         val resolved = if (reason == null || c.n !in 1..FreeAnswer.MOST || quote.isEmpty()) null
-            else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
+            else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(
+                it, quote)) == null }
         val source = if (reason == null) id else resolved
         val q = source?.let { wholeQuote(quoteCheck, it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
-        return if (source != null && q != null) c.copy(sourceId = source, quote = if (q == quote) c.quote else q) to null
+        return if (source != null && q != null) c.copy(sourceId = source, quote = if (q == quote) c.quote else
+            q) to null
         else null to if (source != null) "quote_incomplete" else reason
     }
 
@@ -39,7 +41,8 @@ internal object CitationBinding {
             if (accepted.isNotEmpty()) {
                 // C5.1: one source per marker entry; quotes of another source are never attributed to the first one.
                 val first = accepted.first().sourceId
-                valid[n] = accepted.first().copy(quote = accepted.filter { it.sourceId == first }.joinToString(" … ") { it.quote.orEmpty() })
+                valid[n] = accepted.first().copy(quote = accepted.filter { it.sourceId == first }.joinToString(" … ") {
+                    it.quote.orEmpty() })
                 bound[n] = accepted.toList()
             } else {
                 failures[n] = requireNotNull(firstReason)

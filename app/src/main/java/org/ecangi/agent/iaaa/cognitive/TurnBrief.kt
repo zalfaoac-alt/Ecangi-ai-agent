@@ -16,7 +16,9 @@ object TurnBrief {
     data class Contradiction(val said: String, val stored: String, val alternatives: List<String> = emptyList(),
                              /** The disagreement involves a record whose subject is only inferred (uncertain). */
                              val possible: Boolean = false,
-                             /** Values that may also be about this subject (inferred), beside a confirmed disagreement. */
+                             /**
+                              * Values that may also be about this subject (inferred), beside a confirmed disagreement.
+                              */
                              val possibleAlternatives: List<String> = emptyList())
     data class Brief(val contradictions: List<Contradiction>,
                      /** C3-AUD-06: memory could not be (fully) read; his words were not checked against it. */
@@ -37,7 +39,8 @@ object TurnBrief {
             val slot = item.slot ?: return@mapNotNull null
             // The same subject rule as KnowledgeAuthority: an explicit slot, or a subject inferred from a slotless
             // record.
-            val standing = res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive &&
+            val standing = res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.trashed &&
+                !it.sensitive &&
                 authority.subject(it)?.first == slot }
             if (standing.isEmpty()) return@mapNotNull null
             val disputed = standing.filter { it.id in res.conflictIds }
@@ -45,7 +48,8 @@ object TurnBrief {
                 // A confirmed disagreement stays confirmed; inferred records that may belong to it are named beside it.
                 val definite = disputed.filter { it.id !in res.possible }
                 val maybe = disputed.filter { it.id in res.possible }
-                return@mapNotNull if (definite.size > 1) Contradiction(item.text, definite.first().text, definite.drop(1).map { it.text },
+                return@mapNotNull if (definite.size > 1) Contradiction(
+                    item.text, definite.first().text, definite.drop(1).map { it.text },
                     possible = false, possibleAlternatives = maybe.map { it.text })
                 else Contradiction(item.text, disputed.first().text, disputed.drop(1).map { it.text }, possible = true)
             }
@@ -73,23 +77,30 @@ object TurnBrief {
         appendLine("TURN BRIEF (worked out on the phone from the owner's own words; follow it):")
         // Owner's rule (Dec 12 2026): no word lists decide how Eagle understands him. The model reads his whole message
         // and judges the language, register, shape and references itself; the brief only states the rule.
-        appendLine("- Answer in the language, dialect and script of his LATEST message, whatever they are, judged by you from " +
+        appendLine("- Answer in the language, dialect and script of his LATEST message, whatever they are, judged " +
+            "by you from " +
             "his own words (Lebanese gets Lebanese, Arabic in Latin letters gets the same, and so for every other), " +
             "unless he asks for another language. An older habit in memory does not override the register he uses now.")
-        appendLine("- If he asked for a shape (table, list, steps, a length), follow it exactly; if his message points back to " +
+        appendLine("- If he asked for a shape (table, list, steps, a length), follow it exactly; if his message " +
+            "points back to " +
             "earlier turns, resolve them from the conversation.")
         b.contradictions.forEach {
-            if (it.alternatives.isNotEmpty()) appendLine("- He now says \"${it.said}\", and his memory holds confirmed values that " +
+            if (it.alternatives.isNotEmpty()) appendLine(
+                "- He now says \"${it.said}\", and his memory holds confirmed values that " +
                 (if (it.possible) "may be about the same subject and may disagree: " else "disagree: ") +
                 "\"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\"" +
-                (if (it.possibleAlternatives.isEmpty()) "" else ", and possibly also \"" + it.possibleAlternatives.joinToString("\" / \"") +
-                    "\" (may be about the same subject)") + ". Do not choose one yourself; if it matters for this answer, ask him which is right.")
-            else appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
+                (if (it.possibleAlternatives.isEmpty()) "" else ", and possibly also \"" +
+                    it.possibleAlternatives.joinToString("\" / \"") +
+                    "\" (may be about the same subject)") +
+                        ". Do not choose one yourself; if it matters for this answer, ask him which is right.")
+            else appendLine("- He now says " +
+                "\"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
                 "(the old value stays in its history). If it matters for this answer, mention the change in one short sentence; " +
                 "if it looks like a slip, ask which is right.")
         }
         b.memoryUnchecked?.let { o ->
-            appendLine("- His memory could not be read for this check (${o.name}): do not say his words agree or disagree with what " +
+            appendLine("- His memory could not be read for this check " +
+                "(${o.name}): do not say his words agree or disagree with what " +
                 "he confirmed before, and do not treat it as having no confirmed facts.")
         }
     }.trim()

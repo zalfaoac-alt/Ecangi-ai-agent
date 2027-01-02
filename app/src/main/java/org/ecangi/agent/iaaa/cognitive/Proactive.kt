@@ -33,13 +33,16 @@ object Proactive {
     private const val PREFS = "eagle_proactive"
 
     /** Pure: the lines of the morning note, in the language chosen in Eagle. */
-    fun brief(reminders: List<ScheduleStore.Entry>, projects: List<ProjectStore.Project>, today: LocalDate): List<String> {
+    fun brief(reminders: List<ScheduleStore.Entry>, projects: List<ProjectStore.Project>,
+        today: LocalDate): List<String> {
         val lines = mutableListOf<String>()
         val clock = org.ecangi.agent.iaaa.Formats.formatter("h:mm a")
         val bells = mutableListOf<Pair<java.time.LocalTime, String>>()
         reminders.filter { it.enabled }.forEach { e ->
-            val at = if (!e.daily) runCatching { LocalDateTime.parse(e.time.trim()) }.getOrNull()?.takeIf { it.toLocalDate() == today }?.toLocalTime()
-                else ScheduleStore.timeOfDay(e.time)?.takeIf { ScheduleStore.daySet(e.days).let { d -> d.isEmpty() || today.dayOfWeek.value in d } }
+            val at = if (!e.daily) runCatching { LocalDateTime.parse(e.time.trim()) }.getOrNull()?.takeIf {
+                it.toLocalDate() == today }?.toLocalTime()
+                else ScheduleStore.timeOfDay(e.time)?.takeIf {
+                    ScheduleStore.daySet(e.days).let { d -> d.isEmpty() || today.dayOfWeek.value in d } }
             if (at != null) bells += at to "⏰ " + at.format(clock) + " — " + e.text.take(80)
         }
         bells.sortedBy { it.first }.mapTo(lines) { it.second }
@@ -77,7 +80,8 @@ object Proactive {
         WorkManager.getInstance(context).enqueueUniqueWork("eagle-morning-note",
             if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<Worker>()
-                .setInitialDelay(delayUntilMorning(LocalDateTime.now()).toMinutes().coerceAtLeast(1), TimeUnit.MINUTES).build())
+                .setInitialDelay(delayUntilMorning(LocalDateTime.now()).toMinutes().coerceAtLeast(1), TimeUnit.MINUTES)
+                    .build())
     }
 
     /** Pure (GPT L4-AUD-07): a note can reach him only if the app's notifications and its channel are both on. */
@@ -96,8 +100,10 @@ object Proactive {
             val today = LocalDate.now()
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getString("sent", "") == today.toString()) return Result.success()   // once a day
-            if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) return Result.success()      // the owner's Stop
-            if (org.ecangi.agent.iaaa.brief.Briefs.speaks(app)) return Result.success()   // the written brief says it all
+            // the owner's Stop
+            if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) return Result.success()
+            // the written brief says it all
+            if (org.ecangi.agent.iaaa.brief.Briefs.speaks(app)) return Result.success()
             val lines = runCatching { today(app) }.getOrDefault(emptyList())
             if (lines.isEmpty()) return Result.success()
             val said = Notices.post(app, Notice(NoticeKind.MORNING, "morning", tr("صباح الخير — ما ينتظرك اليوم"),

@@ -2,7 +2,13 @@ package org.ecangi.agent.iaaa.modules
 
 import org.ecangi.agent.iaaa.*
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.nio.file.Files
 
@@ -467,7 +473,8 @@ class ModuleRegistryTest {
         assertTrue(registry.setEnabled("good-one", false)); assertFalse(registry.setEnabled("bad-one", false))
         val rows = log.readLines().map(::JSONObject)
         fun results(module: String, action: String) =
-            rows.filter { it.getString("module") == module && it.getString("action") == action }.map { it.getString("result") }
+            rows.filter { it.getString("module") == module && it.getString("action") == action }.map {
+                it.getString("result") }
         assertEquals(listOf("success"), results("good-one", "register"))
         assertEquals(listOf("success"), results("good-one", "disable"))
         assertEquals(listOf("failed"), results("bad-one", "disable"))

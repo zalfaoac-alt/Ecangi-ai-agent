@@ -3,19 +3,24 @@ package org.ecangi.agent.iaaa.skills
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.mind.CompletionJudge.Finding
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SkillKeeperTest {
     private fun record(name: String, ok: Boolean = true, asked: String = "{}", output: String = """{"success":true}""") =
         ToolExecutionRecord(name, name, ok, output, asked = asked)
-    private val unproven = record("compose_message").copy(actionVerdict = StepVerifier.Verdict(StepVerifier.Status.EXECUTED, "x"))
+    private val unproven = record("compose_message").copy(actionVerdict = StepVerifier.Verdict(
+        StepVerifier.Status.EXECUTED, "x"))
 
     @Test fun onlyFinishedAndProvenWorkTeaches() {
         assertEquals(true, SkillKeeper.result(listOf(record("web_search")), Finding()))
         assertNull(SkillKeeper.result(listOf(unproven), Finding()))
         assertEquals(false, SkillKeeper.result(listOf(record("web_search", false)), Finding(listOf("the table"))))
-        assertNull("something missing though nothing failed says nothing of the way", SkillKeeper.result(listOf(record("web_search")), Finding(listOf("x"))))
+        assertNull("something missing though nothing failed says nothing of the way",
+            SkillKeeper.result(listOf(record("web_search")), Finding(listOf("x"))))
     }
 
     @Test fun theWriterNeverSeesWhatWasRead() {

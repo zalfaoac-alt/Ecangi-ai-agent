@@ -6,7 +6,9 @@ import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.KeyWrap
 import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import org.ecangi.agent.iaaa.execution.StepVerifier
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

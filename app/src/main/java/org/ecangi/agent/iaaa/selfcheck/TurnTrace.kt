@@ -7,7 +7,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Locally exported metadata only. No prompt, answer, tool values, server IDs or provider messages enter a span. */
-internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean = false,
+internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean =
+    false,
                          private val auditId: UUID? = null) {
     private val version = reportVersion(version)
     private val commit = BuildLineage.fullCommit(commit) ?: "unknown"
@@ -34,14 +35,16 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
     @Synchronized fun corrected() { corrected = true }
 
     /** schema must come only from the registered native definition, not a provider response. */
-    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long, dispatched: Boolean = true,
+    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long,
+        dispatched: Boolean = true,
                             policy: Policy? = null, receipt: Receipt? = null) {
         val ordinal = ++toolOrdinal
         val tool = reportTool(name)
         val keys = (supplied intersect schema).filter {
             it.length <= 50 && KEY.matches(it) && !SecretFilter.isSecret(it)
         }.sorted().take(40)
-        append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched, policy = policy, receipt = receipt))
+        append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched, policy = policy,
+            receipt = receipt))
     }
 
     @Synchronized fun model(exposedTools: Int, duration: Long, error: String?, actualRequests: Int? = null,
@@ -57,7 +60,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             request = request, attempt = attempt))
     }
 
-    @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long, terminal: Boolean = true): JSONObject {
+    @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long,
+        terminal: Boolean = true): JSONObject {
         val envelope = JSONObject().apply {
             put("mode", mode?.takeIf { it == "chat" || it == "research" })
             put("current", current)
@@ -87,7 +91,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
                         }).put("gen_ai.provider.name", event.provider).put("gen_ai.request.model", event.model)
                         .put("transport.failure.event_index", event.transportFailure)
                         .put("transport.request.ordinal", event.request).put("transport.attempt", event.attempt)
-                        .put("cost.usd.micros", event.cost).put("policy_decision", event.policy?.name).put("execution_status", event.receipt?.name))
+                        .put("cost.usd.micros", event.cost).put("policy_decision", event.policy?.name).put(
+                            "execution_status", event.receipt?.name))
                 }
             })
     }
@@ -113,8 +118,10 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         internal const val OTEL_GENAI_REVISION = "203e363943bd35b0f1d32cc9ba8bc17bb64b181d"
         internal fun reportVersion(raw: String): String =
             raw.takeIf { VERSION.matches(it) || EAGLE_VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
-        internal fun reportTool(raw: String): String = raw.takeIf { it in TOOLS || org.ecangi.agent.iaaa.governance.ActionGate.knows(it) } ?: "UNKNOWN_TOOL"
-        internal fun reportError(raw: String): String? = if (raw.isEmpty()) null else raw.takeIf(ERRORS::contains) ?: "UNKNOWN_ERROR"
+        internal fun reportTool(raw: String): String = raw.takeIf {
+            it in TOOLS || org.ecangi.agent.iaaa.governance.ActionGate.knows(it) } ?: "UNKNOWN_TOOL"
+        internal fun reportError(raw: String): String? = if (raw.isEmpty()) null else raw.takeIf(ERRORS::contains) ?:
+            "UNKNOWN_ERROR"
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")
         private val EAGLE_VERSION = Regex("minimal-recovery-[0-9]{1,6}(?:-trial-(?:[a-f0-9]{8}|local))?")
@@ -126,22 +133,32 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
         private val LANGUAGES = setOf("ar-lb", "ar-msa", "en", "fr")
         private val ERRORS = setOf("STOPPED", "TIMEOUT", "NETWORK", "PROVIDER", "RATE_LIMIT", "AUTH",
-            "FORBIDDEN", "UNKNOWN_TOOL", "DUPLICATE_READ_CALL", "SELFCHECK_EFFECT_BLOCKED", "APPROVAL_REQUIRED_OR_DENIED",
+            "FORBIDDEN", "UNKNOWN_TOOL", "DUPLICATE_READ_CALL", "SELFCHECK_EFFECT_BLOCKED",
+                "APPROVAL_REQUIRED_OR_DENIED",
             "DENIED_BY_OWNER", "APPROVAL_DENIED", "MODULE_DISABLED", "INVALID_ARGUMENT", "INVALID_ARGUMENT_JSON",
             "SEARCH_UNAVAILABLE", "INVALID_QUERY", "OUTCOME_UNKNOWN", "RECEIPT_INVALID", "CANCELLED",
             "BUDGET_REACHED", "HTTP_5XX", "OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY", "UNAVAILABLE", "EMPTY",
-            "CORRUPT_TRACE", "TRACE_UNREADABLE", "TRACE_HEADER_INVALID", "TRACE_SEQUENCE_INVALID", "TRACE_INCOMPLETE", "TRACE_STORE_UNAVAILABLE",
+            "CORRUPT_TRACE", "TRACE_UNREADABLE", "TRACE_HEADER_INVALID", "TRACE_SEQUENCE_INVALID", "TRACE_INCOMPLETE",
+                "TRACE_STORE_UNAVAILABLE",
             "FIXTURE_FILE_NOT_SELECTED", "FIXTURE_UNKNOWN_SOURCE")
-        private val TOOLS = setOf("get_time", "arithmetic", "web_search", "read_web_page", "read_document", "read_saved_file",
+        private val TOOLS = setOf("get_time", "arithmetic", "web_search", "read_web_page", "read_document",
+            "read_saved_file",
             "selfcheck_read_fixture", "selfcheck_read_settings", "save_to_file", "create_document",
-            "open_document", "edit_document", "remember", "recall", "forget", "research_library", "use_skill", "check_link",
-            "connect_dots", "think_deeply", "understand_request", "gmail_list", "gmail_open", "composio_search", "composio_connect", "composio_execute",
+            "open_document", "edit_document", "remember", "recall", "forget", "research_library", "use_skill",
+                "check_link",
+            "connect_dots", "think_deeply", "understand_request", "gmail_list", "gmail_open", "composio_search",
+                "composio_connect", "composio_execute",
             "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily",
-            "cancel_schedule", "watch_start", "watch_stop", "watch_list", "forecast_make", "forecast_list", "forecast_settle", "compare_scenarios", "find_patterns",
-            "weigh_decision", "person_page", "person_page_write", "self_review", "model_news", "model_compare", "model_use", "undo_last_action", "list_schedules", "read_calendar", "find_contact", "read_notifications", "compose_message", "dial",
+            "cancel_schedule", "watch_start", "watch_stop", "watch_list", "forecast_make", "forecast_list",
+                "forecast_settle", "compare_scenarios", "find_patterns",
+            "weigh_decision", "person_page", "person_page_write", "self_review", "model_news", "model_compare",
+                "model_use", "undo_last_action", "list_schedules", "read_calendar", "find_contact",
+                "read_notifications", "compose_message", "dial",
             "screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app",
-            "creative_insight", "insight_feedback", "project_list", "project_brief", "project_update", "task_start", "goal_plan", "task_status", "youtube_video",
-            "photos_find", "photos_albums", "photos_duplicates", "photos_move", "photos_copy", "photos_edit", "photos_trash",
+            "creative_insight", "insight_feedback", "project_list", "project_brief", "project_update", "task_start",
+                "goal_plan", "task_status", "youtube_video",
+            "photos_find", "photos_albums", "photos_duplicates", "photos_move", "photos_copy", "photos_edit",
+                "photos_trash",
             "photos_restore", "photos_describe", "photos_share", "photos_classification_preview")
     }
 }

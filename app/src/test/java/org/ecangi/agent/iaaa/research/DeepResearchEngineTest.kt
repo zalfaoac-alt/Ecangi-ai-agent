@@ -14,12 +14,17 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
 class DeepResearchEngineTest {
-    private val pageText = "Lebanon solar report. Installed solar capacity reached 1,081 MW at the end of 2024. Other text."
+    private val pageText = "Lebanon solar report. Installed solar capacity reached 1,081 MW at the end of 2024. " +
+        "Other text."
 
     private class Tool(name: String, val handler: (JSONObject) -> String) : NativeTool {
         val calls = mutableListOf<JSONObject>()
@@ -81,7 +86,8 @@ class DeepResearchEngineTest {
         // success.
         assertTrue(answer.toolResults.all { it.success == org.ecangi.agent.iaaa.ReturnedToolResult.record(it.id,
             it.name, it.output).success })
-        assertEquals(listOf("solar installers"), search.calls.map { it.getString("query").substringBeforeLast(" ") }.filter { "installers" in it })
+        assertEquals(listOf("solar installers"), search.calls.map { it.getString("query").substringBeforeLast(" ") }
+            .filter { "installers" in it })
         assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
         assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
     }
@@ -213,7 +219,8 @@ class DeepResearchEngineTest {
         assertTrue(answer.toolResults.any { it.name == "deep_research_provider" && !it.transportSuccess })
     }
 
-    private fun onlyAnswering(extract: (String) -> String, judge: () -> String?, seen: MutableList<String>) = object : LLMProvider {
+    private fun onlyAnswering(extract: (String) -> String, judge: () -> String?, seen: MutableList<String>) =
+        object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val last = messages.getJSONObject(messages.length() - 1).getString("content")
             synchronized(seen) { seen += last }

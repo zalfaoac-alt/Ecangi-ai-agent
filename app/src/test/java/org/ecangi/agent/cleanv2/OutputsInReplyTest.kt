@@ -29,7 +29,8 @@ class OutputsInReplyTest {
 
     /** Owner's phone test, Dec 11 2026: record ids leaked into the answer. */
     @Test fun recordIdsNeverReachTheOwner() {
-        val leaked = "لونك المفضّل هو الأزرق (المعرّف: 0256957f-58e6-4e42-8f50-1d69f801ad3e). وسجل آخر fact:60e7cb9c-d5c1-4470-911f-d1b267a4487a هنا."
+        val leaked = "لونك المفضّل هو الأزرق (المعرّف: 0256957f-58e6-4e42-8f50-1d69f801ad3e). وسجل آخر " +
+            "fact:60e7cb9c-d5c1-4470-911f-d1b267a4487a هنا."
         val clean = ActionHonesty.withoutIds(leaked)
         assertEquals("لونك المفضّل هو الأزرق. وسجل آخر هنا.", clean)
         assertEquals("بلا معرّفات.", ActionHonesty.withoutIds("بلا معرّفات."))

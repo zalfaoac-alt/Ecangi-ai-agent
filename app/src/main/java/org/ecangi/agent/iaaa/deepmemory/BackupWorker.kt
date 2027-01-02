@@ -34,10 +34,13 @@ internal class BackupWorker(context: Context, params: WorkerParameters) : Corout
         val ledger = BackupLedger(applicationContext)
         val failing = !written && BackupTarget.entries.any { ledger.status(it).failingSince > 0 }
         val library = org.ecangi.agent.iaaa.library.LibraryCopies
-        runCatching { org.ecangi.agent.iaaa.library.LibraryOwed.of(applicationContext).retry(org.ecangi.agent.iaaa.library.ResearchLibrary.of(applicationContext)) }
-        val libraryFailing = !library.run(applicationContext) && library.again(library.state(applicationContext).trouble)
+        runCatching { org.ecangi.agent.iaaa.library.LibraryOwed.of(applicationContext).retry(
+            org.ecangi.agent.iaaa.library.ResearchLibrary.of(applicationContext)) }
+        val libraryFailing = !library.run(applicationContext) &&
+            library.again(library.state(applicationContext).trouble)
         runCatching { org.ecangi.agent.iaaa.library.LibraryRoom.askIfShort(applicationContext) }
         BackupAlert.postIfDue(applicationContext, ledger)
-        return if (retry(ledger.problem, failing, runAttemptCount) || retry(null, libraryFailing, runAttemptCount)) Result.retry() else Result.success()
+        return if (retry(ledger.problem, failing, runAttemptCount) ||
+            retry(null, libraryFailing, runAttemptCount)) Result.retry() else Result.success()
     }
 }

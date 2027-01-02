@@ -32,7 +32,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
 
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
-        .cache(null).eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory(client.eventListenerFactory))
+        .cache(null).eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory(
+            client.eventListenerFactory))
         .addInterceptor(ServiceWatch.composio)
         .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS).callTimeout(CALL_SECONDS, TimeUnit.SECONDS).build()
     private val accounts = "https://backend.composio.dev/api/v3.1/connected_accounts".toHttpUrl()
@@ -59,7 +60,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
             val user = row.opt("user_id") as? String ?: stop()
             if (user != "owner") null else {
                 val id = (row.opt("id") as? String)?.takeIf(::owned) ?: stop()
-                val toolkit = (row.optJSONObject("toolkit")?.opt("slug") as? String)?.takeIf(ComposioClient::id) ?: stop()
+                val toolkit = (row.optJSONObject("toolkit")?.opt("slug") as? String)?.takeIf(ComposioClient::id) ?:
+                    stop()
                 Row(id, toolkit, ComposioOffers.accountLabel(row.opt("alias"), id), ComposioLinkState.ofAccount(row))
             }
         }

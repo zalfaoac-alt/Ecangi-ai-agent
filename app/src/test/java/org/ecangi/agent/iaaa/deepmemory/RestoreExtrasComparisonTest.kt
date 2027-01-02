@@ -58,7 +58,8 @@ class RestoreExtrasComparisonTest {
             val input = MemoryRestoreInput(JSONArray(), JSONObject(), emptyList(), JSONArray(), extras =
                 BackupExtras.Parsed(mapOf(incomingDay to dayValue), emptyList(), emptyList(), emptyMap(), emptyList()))
             val result = MemoryRestoreVerification.verify(input, actual(after), baseline)
-            assertEquals(setOf("usage days (1)", "sources (1)", "improvement events (1)", "decisions (1)", "settings (1)"),
+            assertEquals(setOf("usage days (1)", "sources (1)", "improvement events (1)", "decisions (1)",
+                "settings (1)"),
                 result.missing.toSet())
         } finally {
             DeviceKey.override = oldKey
@@ -148,7 +149,8 @@ class RestoreExtrasComparisonTest {
             fun actual(stores: BackupExtras.Stores) = MemoryRestoreVerification.Actual(
                 facts, JSONObject(), emptyList(), emptyList(), null, stores)
             val baseline = MemoryRestoreVerification.Baseline.capture(actual(before), incoming = extras)
-            assertEquals(listOf("sources (1)"), MemoryRestoreVerification.verify(input, actual(after), baseline).missing)
+            assertEquals(listOf("sources (1)"), MemoryRestoreVerification.verify(input, actual(after), baseline)
+                .missing)
         } finally {
             DeviceKey.override = oldKey
         }

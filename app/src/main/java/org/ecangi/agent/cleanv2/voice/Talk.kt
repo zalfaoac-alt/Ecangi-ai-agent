@@ -3,6 +3,13 @@ package org.ecangi.agent.cleanv2.voice
 /** Where a conversation by voice stands. */
 internal enum class TalkPhase { OFF, LISTENING, THINKING, SPEAKING, ASKING, PAUSED }
 
+/**
+ * The chat he talks in. [send] is false when it cannot take a message now; it says why itself. [stopAnswer] stops the
+ * answer being worked on. [keep] gets words of his that were not sent: they go into the message bar, where he can send
+ * or change them.
+ */
+internal class TalkChat(val send: (String) -> Boolean, val stopAnswer: () -> Unit, val keep: (String) -> Unit)
+
 /** What a conversation by voice needs from the phone and from the chat. Each of these may be called at any time. */
 internal interface TalkOut {
     fun phase(phase: TalkPhase)
@@ -11,12 +18,7 @@ internal interface TalkOut {
     /** Opens the microphone; [whileReading] when Eagle's own voice goes on meanwhile. */
     fun listen(whileReading: Boolean)
     fun closeEars()
-    /** False when the chat cannot take a message now; it says why itself. */
-    fun send(text: String): Boolean
-    /** Words of his that were not sent: they go into the message bar of the chat, where he can send or change them. */
-    fun keep(text: String)
-    /** Stops the answer being worked on. */
-    fun stopAnswer()
+    val chat: TalkChat
     fun say(text: String)
     fun hush()
     /** May he interrupt with his voice now: with headphones always, with the loudspeaker when he chose it. */
@@ -49,7 +51,7 @@ internal class Talk(private val out: TalkOut, private val clock: VoiceClock) {
     fun end() {
         if (!on) return
         moment++
-        heard().let { if (it.isNotEmpty()) out.keep(it) }
+        heard().let { if (it.isNotEmpty()) out.chat.keep(it) }
         phase = TalkPhase.OFF
         out.closeEars(); out.hush(); clear()
     }
@@ -59,7 +61,7 @@ internal class Talk(private val out: TalkOut, private val clock: VoiceClock) {
         when (phase) {
             TalkPhase.OFF, TalkPhase.ASKING -> Unit
             TalkPhase.LISTENING -> if (heard().isNotBlank()) send() else pause()
-            TalkPhase.THINKING -> { moment++; phase = TalkPhase.LISTENING; out.stopAnswer(); listen() }
+            TalkPhase.THINKING -> { moment++; phase = TalkPhase.LISTENING; out.chat.stopAnswer(); listen() }
             TalkPhase.SPEAKING, TalkPhase.PAUSED -> listen()
         }
     }
@@ -157,7 +159,7 @@ internal class Talk(private val out: TalkOut, private val clock: VoiceClock) {
         moment++
         out.closeEars(); clear()
         phase = TalkPhase.THINKING
-        if (out.send(text)) think() else { out.keep(text); out.words(text); phase = TalkPhase.PAUSED }
+        if (out.chat.send(text)) think() else { out.chat.keep(text); out.words(text); phase = TalkPhase.PAUSED }
     }
 
     private fun think() {

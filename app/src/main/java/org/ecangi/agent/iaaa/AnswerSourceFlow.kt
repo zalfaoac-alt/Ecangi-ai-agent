@@ -123,13 +123,14 @@ class AnswerSourceFlow(
                     .filterKeys(UUID_PATTERN::matches).forEach { (id, text) -> sources[id] = text }
                 continue
             }
-            if (!body.optBoolean("success", false)) continue
-            val id = body.optString("sourceId")
-            if (!UUID_PATTERN.matches(id) || body.isNull("text") || !body.has("text")) continue
-            sources[id] = body.optString("text")
+            if (body.optBoolean("success", false) && holdsPage(body))
+                sources[body.optString("sourceId")] = body.optString("text")
         }
         return sources
     }
+
+    private fun holdsPage(body: JSONObject): Boolean =
+        UUID_PATTERN.matches(body.optString("sourceId")) && !body.isNull("text") && body.has("text")
 
     /**
      * The caller can inject a cancellation check so Stop interrupts the pipeline.

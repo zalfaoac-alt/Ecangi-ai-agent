@@ -4,7 +4,8 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
 import org.ecangi.agent.iaaa.selfcheck.AuditFileFixture.Intent
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class AuditFileFixtureTest {

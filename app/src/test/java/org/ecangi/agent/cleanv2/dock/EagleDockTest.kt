@@ -17,7 +17,8 @@ class EagleDockTest {
     /** Stop in the floating window ends its own request; the night's work and the daily tasks go on. */
     @Test fun endingOneRequestNeverStopsTheRestOfEagle() {
         val callers = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" }
-            .filter { file -> file.readText().contains("ScreenPolicy.stopAll(byOwner = false)") }.map { it.name }.toList()
+            .filter { file -> file.readText().contains("ScreenPolicy.stopAll(byOwner = false)") }.map { it.name }
+                .toList()
         assertTrue("$callers", callers.isEmpty())
     }
 }

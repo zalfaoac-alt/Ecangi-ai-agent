@@ -249,7 +249,8 @@ class MemoryRestoreVerificationBaselineMoreTest {
         val local = project("P1", "Fixture", 2, JSONArray().put(entry))
         val incoming = project("P1", "Fixture", 2)
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), projects = decoded(local)))
-        val result = verify(input(projects = JSONArray().put(incoming)), actual(store(), projects = decoded(incoming)), baseline)
+        val result = verify(input(projects = JSONArray().put(incoming)), actual(store(), projects = decoded(incoming)),
+            baseline)
         assertEquals(listOf("project entries (1)"), result.missing)
     }
 

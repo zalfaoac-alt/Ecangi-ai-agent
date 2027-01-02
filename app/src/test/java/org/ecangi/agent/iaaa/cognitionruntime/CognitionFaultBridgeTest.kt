@@ -12,7 +12,10 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -34,7 +37,8 @@ class CognitionFaultBridgeTest {
                 return false
             }
         }
-        r.register(CognitionModule(r, { "FREE_ONLY:1" }, { error("not authorized to read other projects") }, { journal }))
+        r.register(CognitionModule(r, { "FREE_ONLY:1" }, { error("not authorized to read other projects") },
+            { journal }))
         r.enableByDefault(CognitionModule.ID)
         val question = "125 * 16"
         var outer = 0
@@ -59,7 +63,8 @@ class CognitionFaultBridgeTest {
         val reply = withContext(PhoneIntents.Owner(question) + ChatProject("synthetic-project")) {
             NativeToolOrchestrator(provider, emptyList(), emptyMap(), auth, moduleRegistry=r).run(question)
         }
-        assertEquals(listOf("advanced_reason","controlled_improvement","discovery_trial"),reply.toolResults.map { it.name })
+        assertEquals(listOf("advanced_reason","controlled_improvement","discovery_trial"),reply.toolResults.map {
+            it.name })
         assertEquals("VERIFIED",JSONObject(reply.toolResults[0].output).getString("status"))
         val failed = JSONObject(reply.toolResults[1].output)
         assertTrue("actual journal publication attempted", attempts > 0)

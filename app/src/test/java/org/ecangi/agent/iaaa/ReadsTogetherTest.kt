@@ -9,7 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReadsTogetherTest {
-    private fun search(id: String, query: String) = NativeToolCall(id, "web_search", JSONObject().put("query", query).toString())
+    private fun search(id: String, query: String) = NativeToolCall(
+        id, "web_search", JSONObject().put("query", query).toString())
     private fun of(vararg calls: NativeToolCall, seen: Set<String> = emptySet(), prompt: String = "q") =
         ReadsTogether.of(calls.toList(), seen, RunPolicy(prompt)) { true }.map { it.id }
 
@@ -21,12 +22,17 @@ class ReadsTogetherTest {
         assertEquals(emptyList<String>(), of(search("a", "one"), other, search("b", "two")))
         val one = search("a", "one")
         assertEquals(emptyList<String>(), of(one, search("b", "two"), seen = setOf(one.name + ":" + one.arguments)))
-        assertEquals(emptyList<String>(), ReadsTogether.of(listOf(one, search("b", "two")), emptySet(), RunPolicy("q")) { false })
+        assertEquals(emptyList<String>(), ReadsTogether.of(listOf(one, search("b", "two")), emptySet(),
+            RunPolicy("q")) { false })
     }
 
-    /** With a file of his in the request a page address the model made up waits for his yes, so it is not fetched ahead. */
+    /**
+     * With a file of his in the request a page address the model made up waits for his yes, so it is not fetched
+     * ahead.
+     */
     @Test fun whatNeedsHisYesIsNeverFetchedAhead() {
-        val pages = listOf("a", "b").map { NativeToolCall(it, "read_web_page", JSONObject().put("url", "https://x.example/$it").toString()) }
+        val pages = listOf("a", "b").map { NativeToolCall(it, "read_web_page", JSONObject()
+            .put("url", "https://x.example/$it").toString()) }
         val policy = RunPolicy("q")
         policy.observe("recall", ToolExecutionRecord("r", "recall", true, "{}", transportSuccess = true))
         assertEquals(emptyList<NativeToolCall>(), ReadsTogether.of(pages, emptySet(), policy) { true })

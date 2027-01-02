@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa.skills
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -9,7 +13,8 @@ import java.io.File
 class SkillStoreTest {
     @get:Rule val tmp = TemporaryFolder()
     private val store get() = SkillStore(File(tmp.root, SkillStore.FILE_NAME))
-    private val way = Skill("", "تقرير أسعار", "عندما يطلب مقارنة أسعار", listOf("web_search in the local language", "table"), listOf("one source only"))
+    private val way = Skill("", "تقرير أسعار", "عندما يطلب مقارنة أسعار",
+        listOf("web_search in the local language", "table"), listOf("one source only"))
 
     @Test fun itIsOnTrialUntilItWorksAgain() {
         val s = store.keep(null, way, 10)!!
@@ -29,7 +34,8 @@ class SkillStoreTest {
     @Test fun changedStepsMustProveThemselvesAndAnUnknownIdIsANewWay() {
         val s = store.keep(null, way, 10)!!
         store.outcome(setOf(s.id), true); store.outcome(setOf(s.id), false)
-        assertEquals("a better name only", Skill.State.PROVEN to 1, store.keep(s.id, way.copy(title = "اسم"))!!.let { it.state to it.version })
+        assertEquals("a better name only", Skill.State.PROVEN to 1,
+            store.keep(s.id, way.copy(title = "اسم"))!!.let { it.state to it.version })
         val new = store.keep(s.id, way.copy(steps = listOf("better")))!!
         assertEquals(Skill.State.TRIAL, new.state)
         assertEquals(listOf(1, 0, 2, 2, 1), new.run { listOf(worked, failed, version, workedBefore, failedBefore) })
@@ -62,7 +68,8 @@ class SkillStoreTest {
         }
         assertEquals(Skill.State.ASIDE, after(true, true, true, false, false).state)
         assertEquals(Skill.State.PROVEN, after(true, false, true, false).state)
-        assertEquals(Skill.State.PROVEN, after(false, true, false, true, false).also { assertEquals(3 to 1, it.failed to it.failedInARow) }.state)
+        assertEquals(Skill.State.PROVEN, after(false, true, false, true, false)
+            .also { assertEquals(3 to 1, it.failed to it.failedInARow) }.state)
     }
 
     @Test fun aListFromBeforeVersionsIsStillRead() {

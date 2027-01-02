@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.selfcheck
 
 import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AuditStatisticsTest {

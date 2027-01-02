@@ -58,7 +58,8 @@ class MemorySearchMoreTest {
             .put("100", JSONObject().put("text", "ambiguous legacy summary").put("covered", 1))
             .put("999", JSONObject().put("text", "orphan summary").put("covered", 1))
         val found = MemorySearch.summaryItems(all, listOf(kept, gone, secret, blank))
-        assertEquals(setOf("summary:${ConversationIdentity.sessionKey(kept)}", "summary:${ConversationIdentity.sessionKey(secret)}"), found.map { it.ref }.toSet())
+        assertEquals(setOf("summary:${ConversationIdentity.sessionKey(kept)}",
+            "summary:${ConversationIdentity.sessionKey(secret)}"), found.map { it.ref }.toSet())
         assertTrue(found.all { it.kind == Kind.SUMMARY })
         assertFalse(found.any { it.text.contains("hunter22") })
         assertTrue(MemorySearch.summaryItems(all, emptyList()).isEmpty())

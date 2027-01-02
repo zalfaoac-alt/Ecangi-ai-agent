@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -33,7 +35,8 @@ class LocalExtractorTest {
         nothing.forEach { msg -> if (LocalExtractor.extract(msg).isNotEmpty()) { wrong++;
             println("FALSE: $msg -> ${LocalExtractor.extract(msg)}") } }
         val recall = hits.toDouble() / found.size; val precision = 1.0 - wrong.toDouble() / nothing.size
-        println("LocalExtractor benchmark: recall=${"%.2f".format(recall)} (${hits}/${found.size}), clean=${"%.2f".format(precision)}")
+        println("LocalExtractor benchmark: " +
+            "recall=${"%.2f".format(recall)} (${hits}/${found.size}), clean=${"%.2f".format(precision)}")
         assertEquals(1.0, recall, 0.0); assertEquals(1.0, precision, 0.0)
     }
 

@@ -8,7 +8,11 @@ import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files

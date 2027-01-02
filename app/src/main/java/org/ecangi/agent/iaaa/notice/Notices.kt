@@ -107,7 +107,8 @@ internal object Notices {
             NoticeOutcome.BLOCKED -> NoticeState.BLOCKED
         }
         val waits = state == NoticeState.POSTED
-        return NoticeLedger.Row(notice.key, notice.kind, notice.id, mark, state, now, if (waits) UNCONFIRMED else result.reason,
+        return NoticeLedger.Row(notice.key, notice.kind, notice.id, mark, state, now, if (waits) UNCONFIRMED else
+            result.reason,
             if (waits) notice.title else "", if (waits) notice.body.take(LONGEST) else "", notice.place, notice.about,
             notice.occasion)
     }
@@ -154,7 +155,8 @@ internal object Notices {
             .setContentIntent(PendingIntent.getActivity(context, code,
                 NoticeOpen.intent(context, tap, notice.place, notice.about)
                     .setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
-            .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap).setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
+            .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap).setData(
+                android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
         // The OS may silently shed an update. An older notification with this tag/id is not this occurrence.
         builder.addExtras(android.os.Bundle().apply { putString(GENERATION, generation(look.token)) })
         return builder.build()
@@ -242,7 +244,8 @@ private fun category(kind: NoticeKind) = when {
 
 private fun icon(kind: NoticeKind) = when (kind) {
     NoticeKind.BACKUP -> android.R.drawable.stat_notify_error
-    NoticeKind.NEEDS_YOU, NoticeKind.TASKS, NoticeKind.PROGRESS, NoticeKind.WORK_NEWS -> android.R.drawable.ic_popup_sync
+    NoticeKind.NEEDS_YOU, NoticeKind.TASKS, NoticeKind.PROGRESS, NoticeKind.WORK_NEWS ->
+        android.R.drawable.ic_popup_sync
     NoticeKind.OVERNIGHT -> android.R.drawable.ic_menu_agenda
     else -> android.R.drawable.ic_popup_reminder
 }

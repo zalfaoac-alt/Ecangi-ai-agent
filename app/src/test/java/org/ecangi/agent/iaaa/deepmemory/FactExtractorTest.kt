@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -49,8 +52,10 @@ class FactExtractorTest {
         val said = "مرحبا. انتقلت إلى طرابلس. لو اشتريت سيارة لارتحت. هل أبيع البيت؟"
         fun add(words: String) = FactExtractor.apply(FactStore(File(tmp.root, "f${words.hashCode()}.json")),
             listOf(FactExtractor.Op.Add("نصّ العقل", FactStore.Kind.FACT, words)), said = said).singleOrNull()
-        add("انتقلت إلى طرابلس")!!.let { assertEquals("انتقلت إلى طرابلس.", it.text); assertEquals(FactStore.Status.CONFIRMED, it.status) }
-        add("اشتريت سيارة")!!.let { assertEquals("نصّ العقل", it.text); assertEquals(FactStore.Status.PROVISIONAL, it.status) }
+        add("انتقلت إلى طرابلس")!!.let { assertEquals("انتقلت إلى طرابلس.", it.text)
+            assertEquals(FactStore.Status.CONFIRMED, it.status) }
+        add("اشتريت سيارة")!!.let { assertEquals("نصّ العقل", it.text)
+            assertEquals(FactStore.Status.PROVISIONAL, it.status) }
         assertEquals(FactStore.Status.PROVISIONAL, add("هل أبيع البيت؟")!!.status)
         assertNull("words from a page are not his", add("أحب هذا المتجر")); assertNull(add(""))
     }
@@ -59,7 +64,8 @@ class FactExtractorTest {
         val ops = FactExtractor.parse("""{"memory":[{"op":"add","text":"يريد المصادر","kind":"preference","about":"sources","his_words":"أعطني المصادر دائماً"}]}""", emptySet())
         val store = FactStore(File(tmp.root, "p.json"))
         val f = FactExtractor.apply(store, ops, said = "أعطني المصادر دائماً").single()
-        assertEquals("pref:sources", f.slot); assertEquals("أعطني المصادر دائماً", f.text); assertEquals(FactStore.Status.CONFIRMED, f.status)
+        assertEquals("pref:sources", f.slot); assertEquals("أعطني المصادر دائماً", f.text)
+        assertEquals(FactStore.Status.CONFIRMED, f.status)
     }
 
     /** GPT, phase 3: the end of a long message is read like its beginning. */
@@ -67,7 +73,8 @@ class FactExtractorTest {
         val long = (1..900).joinToString(" ") { "Sentence number $it says something." } + " The flight is on 12 May."
         val parts = FactExtractor.parts(long)
         assertTrue(parts.size > 1)
-        assertEquals("nothing is lost", long.filterNot { it.isWhitespace() }, parts.joinToString("").filterNot { it.isWhitespace() })
+        assertEquals("nothing is lost", long.filterNot { it.isWhitespace() }, parts.joinToString("")
+            .filterNot { it.isWhitespace() })
         assertTrue(parts.dropLast(1).all { it.endsWith(".") })
         assertTrue("12 May" in FactExtractor.messages(parts.last(), emptyList(), "2027-01-01").toString())
         assertEquals(listOf("no, Tuesday"), FactExtractor.parts(" no, Tuesday "))
@@ -77,7 +84,8 @@ class FactExtractorTest {
 
     /** Dot D7-09: what stands in two parts of a long message is still one thing. */
     @Test fun eachPartKnowsWhereTheOneBeforeItEnded() {
-        val long = "We spoke about many things. ".repeat(210) + "My sister Rana moves to Paris in May. " + "She wants me to visit her there. ".repeat(20)
+        val long = "We spoke about many things. ".repeat(210) + "My sister Rana moves to Paris in May. " +
+            "She wants me to visit her there. ".repeat(20)
         val parts = FactExtractor.parts(long)
         val linked = FactExtractor.linked(long)
         assertEquals(parts.size, linked.size)

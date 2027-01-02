@@ -31,22 +31,26 @@ internal object LibraryKeeper {
 
     /** An answer in the chat that read the web. */
     suspend fun fromChat(context: Context, question: String, answer: AgentAnswer, from: ChatProject?) {
-        if (coroutineContext[TemporaryChat.Key] != null || MemorySwitch.off(context)) return
         val under = coroutineContext[Under]
-        val id = under?.id ?: answer.turn.ifEmpty { return }
+        val id = under?.id ?: answer.turn
+        if (coroutineContext[TemporaryChat.Key] != null || MemorySwitch.off(context) || id.isEmpty()) return
         val kept = runCatching {
             val written = written(answer.text)
-            entry(id, under?.question ?: question, written?.answer ?: answer.text, written?.citations.orEmpty(), answer, from?.name)
+            entry(Asked(id, under?.question ?: question, from?.name), written?.answer ?: answer.text,
+                written?.citations.orEmpty(), answer)
                 ?.let { (item, pages) -> item.copy(chat = from?.chat.orEmpty()) to pages }
         }.getOrNull() ?: return
         LibraryOwed.keep(context, kept)
     }
 
-    fun fromTask(context: Context, id: String, question: String, report: ResearchTaskReport, answer: AgentAnswer, project: String?) {
+    /** What was asked, the [id] it is kept under, and the project it belongs to. */
+    class Asked(val id: String, val question: String, val project: String?)
+
+    fun fromTask(context: Context, asked: Asked, report: ResearchTaskReport, answer: AgentAnswer) {
         if (MemorySwitch.off(context)) return
         val kept = runCatching {
-            entry(id, question, report.answer,
-                VerificationCodec.decode(report.verification)?.validCitations?.values.orEmpty(), answer, project)
+            entry(asked, report.answer,
+                VerificationCodec.decode(report.verification)?.validCitations?.values.orEmpty(), answer)
                 ?.let { (item, pages) -> item.copy(complete = report.assessedComplete) to pages }
         }.getOrNull() ?: return
         LibraryOwed.keep(context, kept)
@@ -54,9 +58,11 @@ internal object LibraryKeeper {
 
     /** Names the earlier researches that bear on his question; the model opens one when it needs it. */
     suspend fun hinted(context: Context, question: String, messages: JSONArray): JSONArray {
-        val project = coroutineContext[ChatProject]?.name   // projects do not mix: only what belongs to this one is brought up
+        // projects do not mix: only what belongs to this one is brought up
+        val project = coroutineContext[ChatProject]?.name
         val rows = if (MemorySwitch.off(context)) emptyList() else
-            runCatching { near(ResearchLibrary.of(context).find(question, NAMED, project), question) }.getOrDefault(emptyList())
+            runCatching { near(ResearchLibrary.of(context).find(question, NAMED, project), question) }.getOrDefault(
+                emptyList())
         val words = ResearchLibraryTool.hint(rows) ?: return messages
         return JSONArray(messages.toString()).put(JSONObject().put("role", "system").put("content", words))
     }
@@ -73,15 +79,15 @@ internal object LibraryKeeper {
     private const val NAMED = 3
 
     /** Null when nothing was read on the web, or his own question holds a secret. */
-    internal fun entry(id: String, question: String, report: String,
-                       quotes: Collection<CitedAnswerVerifier.Citation>, answer: AgentAnswer, project: String?,
+    internal fun entry(asked: Asked, report: String,
+                       quotes: Collection<CitedAnswerVerifier.Citation>, answer: AgentAnswer,
                        now: Long = System.currentTimeMillis()): Pair<LibraryItem, List<LibraryPage>>? {
         val pages = answer.toolResults.mapNotNull { record -> DeepResearchGate.page(record)?.let { page(it, now) } }
             .distinctBy { it.sourceId }
         val searched = answer.toolResults.any { it.name == "web_search" && it.success }
-        if ((pages.isEmpty() && !searched) || question.isBlank() || SecretFilter.isSecret(question)) return null
         val own = answer.toolResults.any(::readHisOwn)
-        if (own && pages.isEmpty()) return null
+        val nothing = pages.isEmpty() && (own || !searched)
+        if (nothing || asked.question.isBlank() || SecretFilter.isSecret(asked.question)) return null
         val urls = pages.associate { it.sourceId to it.url }
         val texts = pages.associate { it.sourceId to it.text }
         val checker = SourceSupportChecker()
@@ -93,7 +99,8 @@ internal object LibraryKeeper {
             if (url == null || checker.checkLiteralQuote(source, quote, texts).status != "SUPPORTED") null
             else LibraryFact(quote, source, url)
         }.distinct()
-        return LibraryItem(id, now, question, if (own) "" else report, facts, project = project.orEmpty(),
+        return LibraryItem(asked.id, now, asked.question, if (own) "" else report, facts,
+            project = asked.project.orEmpty(),
             personal = answer.toolResults.any(::readHisMemory)) to pages
     }
 
@@ -106,7 +113,8 @@ internal object LibraryKeeper {
 
     private val HIS_MEMORY = setOf("recall", "connect_dots", "forget", ResearchLibraryTool.NAME)
 
-    private fun written(text: String): AnswerEnvelope? = (AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope
+    private fun written(text: String): AnswerEnvelope? = (AnswerEnvelopeParser.parse(
+        text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope
 
     private fun page(o: JSONObject, now: Long) =
         LibraryPage(o.getString("sourceId"), o.getString("url"), o.getString("text"), now)

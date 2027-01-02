@@ -5,7 +5,8 @@ import org.ecangi.agent.iaaa.cite.MarkdownLite
 
 /** A flag is a short mark; its words are said once for the whole answer, not after every sentence. */
 internal object FlagNote {
-    fun text(flag: MarkdownLite.Flag, unverifiedLabel: String, derivedLabel: String, glyphOnly: Boolean): String = when {
+    fun text(flag: MarkdownLite.Flag, unverifiedLabel: String, derivedLabel: String, glyphOnly: Boolean): String =
+        when {
         flag.inferred -> if (glyphOnly) "◇" else "◇ " + own()
         flag.derived -> if (glyphOnly) "↑" else "↑ $derivedLabel"
         else -> if (glyphOnly) "⚠" else "⚠ $unverifiedLabel"

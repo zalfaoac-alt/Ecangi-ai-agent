@@ -9,8 +9,10 @@ import java.nio.file.Files
 import java.io.File
 class IndependentNoticeRound14 {
  private val key=javax.crypto.spec.SecretKeySpec(ByteArray(32){36},"AES")
- private fun ledger():Pair<File,NoticeLedger>{val f=File(Files.createTempDirectory("r14").toFile(),"notice.json");return f to NoticeLedger(f)}
- private fun row(n:Notice,at:Long=10,token:String=n.key)=NoticeLedger.Row(n.key,n.kind,n.id,NoticeRules.mark(n.title,n.body,n.occasion),
+ private fun ledger():Pair<File,NoticeLedger>{val f=File(Files.createTempDirectory("r14")
+     .toFile(),"notice.json");return f to NoticeLedger(f)}
+ private fun row(n:Notice,at:Long=10,token:String=n.key)=NoticeLedger.Row(
+     n.key,n.kind,n.id,NoticeRules.mark(n.title,n.body,n.occasion),
      NoticeState.POSTED,at,title=n.title,body=n.body,token=token)
  @Test fun differentNoticeKeysWithSameIdCannotMasqueradeAsAlreadyVisible(){
     val a=Notice(NoticeKind.TASKS,"task:Aa","A","First synthetic")
@@ -44,8 +46,10 @@ class IndependentNoticeRound14 {
        DeviceKey.override={key}
        val settled=l.settle();val reopened=NoticeLedger(file)
        val gap=NoticeGap.next(5,settled,here=true,now=200)
-       println("settled=$settled persisted A=${reopened.row(a.key)?.state} totalRows=${reopened.all().size} gapAfter=$gap")
-       assertTrue("Lost dismissal must remain recorded, or recovery must report gap",reopened.row(a.key)?.state==NoticeState.DISMISSED || gap!=0L)
+       println("settled=$settled persisted " +
+           "A=${reopened.row(a.key)?.state} totalRows=${reopened.all().size} gapAfter=$gap")
+       assertTrue("Lost dismissal must remain recorded, or recovery must report gap",reopened.row(a.key)
+           ?.state==NoticeState.DISMISSED || gap!=0L)
     }finally{DeviceKey.override=null}
  }
  @Test fun clockRollbackCannotClearIrrecoverableRecordGap(){

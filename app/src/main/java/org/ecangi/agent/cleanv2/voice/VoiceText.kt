@@ -97,11 +97,13 @@ object VoiceText {
     }
 
     /** Language tag for recognition: Lebanese Arabic, French (France), English (US). */
-    fun recognitionTag(lang: String): String = when (baseLanguage(lang)) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }
+    fun recognitionTag(lang: String): String = when (baseLanguage(lang)) { "ar" -> "ar-LB"; "fr" -> "fr-FR"
+        else -> "en-US" }
 
     /** Language of a text to read: Arabic letters win; otherwise French in a French app, else English. */
     fun speechTag(text: String, appLang: String): String {
-        val arabic = text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
+        val arabic = text.count { it.isLetter() && Character.UnicodeScript.of(
+            it.code) == Character.UnicodeScript.ARABIC }
         val latin = text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
         return when {
             arabic > latin -> "ar"

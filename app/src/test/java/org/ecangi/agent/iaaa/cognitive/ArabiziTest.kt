@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.cognitive
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArabiziTest {
@@ -14,7 +15,8 @@ class ArabiziTest {
     }
 
     @Test fun itIsRegisteredAsItsOwnWayOfWriting() {
-        assertTrue(TurnBrief.render(TurnBrief.of("kifak, shu 3am ta3mel?")).contains("Arabic in Latin letters gets the same"))
+        assertTrue(TurnBrief.render(TurnBrief.of("kifak, shu 3am ta3mel?")).contains(
+            "Arabic in Latin letters gets the same"))
     }
 
     @Test fun numbersAndShortWordsInEnglishOrFrenchAreNotArabizi() {

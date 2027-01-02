@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.mcp
 
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class McpClientTest {

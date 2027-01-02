@@ -17,7 +17,8 @@ data class AnswerEnvelope(
 )
 
 /**
- * Parses {"mode","answer","citations","confidence"}; a bare object or one ```json fence, nothing else. Each field must be
+ * Parses {"mode","answer","citations","confidence"}; a bare object or one ```json fence, nothing else. Each field must
+ * be
  * of its own type (COM-R01): org.json would turn an object into prose, 1.9 into 1, and stop reading at a second object.
  */
 object AnswerEnvelopeParser {
@@ -53,7 +54,8 @@ object AnswerEnvelopeParser {
             else -> return Parsed.Invalid("bad_mode")
         }
         // Android's org.json returns "null" from optString for JSON null, so check isNull first.
-        val written = if (obj.isNull("answer")) "" else obj.opt("answer") as? String ?: return Parsed.Invalid("bad_answer")
+        val written = if (obj.isNull("answer")) "" else obj.opt("answer") as? String ?:
+            return Parsed.Invalid("bad_answer")
         if (written.trim().isEmpty()) return Parsed.Invalid("empty_answer")
         val array: JSONArray = when {
             obj.isNull("citations") -> JSONArray()
@@ -69,7 +71,8 @@ object AnswerEnvelopeParser {
             citations += CitedAnswerVerifier.Citation(
                 n = n.toInt(),
                 sourceId = idKey?.let { c.opt(it) as? String ?: return Parsed.Invalid("bad_citation") },
-                quote = if (c.isNull("quote")) null else c.opt("quote") as? String ?: return Parsed.Invalid("bad_citation")
+                quote = if (c.isNull("quote")) null else c.opt("quote") as? String ?:
+                    return Parsed.Invalid("bad_citation")
             )
         }
         val declared = citations.mapTo(HashSet()) { it.n }

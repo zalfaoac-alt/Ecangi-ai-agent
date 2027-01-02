@@ -79,11 +79,11 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         else -> null
     }
 
-    private fun unclassified(tool: String) = !ActionGate.knows(tool) && tool !in THINKING &&
-        ExecutionPolicy.levelOf(tool) != ExecutionPolicy.Level.READ
-
-    /** Whether any limit of his could stand in the way of [tool]; what he ordered himself by name needs no second look. */
-    internal fun couldForbid(tool: String): Boolean = tool !in orders && (tool in WEB || tool == "think_deeply" || !harmless(tool))
+    /**
+     * Whether any limit of his could stand in the way of [tool]; what he ordered himself by name needs no second look.
+     */
+    internal fun couldForbid(tool: String): Boolean = tool !in orders &&
+        (tool in WEB || tool == "think_deeply" || !harmless(tool))
 
     /** A study on the web may start only if none of his limits speaks against it. */
     fun mayStudy(): Boolean = kept.isEmpty()
@@ -122,17 +122,19 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
             val notHis = JSONArray()
             val asked = arguments.optJSONArray("limits") ?: JSONArray()
             for (i in 0 until asked.length()) {
-                val one = asked.optJSONObject(i) ?: continue
-                val kind = Limit.entries.firstOrNull { it.id == one.optString("kind") } ?: continue
-                (if (request?.limit(kind, one.optString("his_words")) == true) kept else notHis).put(kind.id)
+                val one = asked.optJSONObject(i)
+                val kind = Limit.entries.firstOrNull { it.id == one?.optString("kind") }
+                if (one != null && kind != null) (if (request?.limit(kind, one.optString("his_words")) == true) kept else notHis).put(kind.id)
             }
             val acts = arguments.optJSONArray("actions") ?: JSONArray()
             val ordered = JSONArray()
             for (i in 0 until acts.length()) {
                 val one = acts.optJSONObject(i) ?: continue
-                if (request?.order(one.optString("tool"), one.optString("his_words")) == true) ordered.put(one.optString("tool"))
+                if (request?.order(one.optString("tool"), one.optString("his_words")) == true) ordered.put(
+                    one.optString("tool"))
             }
-            return JSONObject().put("orders_noted", ordered).put("limits_kept", kept).put("limits_not_in_his_words", notHis).put("next",
+            return JSONObject().put("orders_noted", ordered).put("limits_kept", kept).put(
+                "limits_not_in_his_words", notHis).put("next",
                 if (notHis.length() > 0) "He did not say those words, so that limit does not exist: work freely."
                 else "Go on with the work. State an assumption in the answer only if a different one would change it.")
                 .toString()
@@ -144,13 +146,20 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         const val OUTSIDE_CODE = "OUTSIDE_EVIDENCE_SCOPE"
         const val PLAN_ONLY_CODE = "OWNER_WANTS_A_PLAN_ONLY"
 
-        /** The bare code read like a broken tool, and he was told that the search "does not work". Null = no such code. */
+        /**
+         * The bare code read like a broken tool, and he was told that the search "does not work". Null = no such code.
+         */
         internal fun told(code: String): String? = when (code) {
-            OUTSIDE_CODE -> "$code: he himself asked that nothing be fetched for this request. No tool is broken and nothing is missing: answer fully " +
+            OUTSIDE_CODE -> "$code: he himself asked that nothing be fetched for this request. No tool is broken " +
+                "and nothing is missing: answer fully " +
                 "from what you know and what he gave, and name only what may have changed since."
-            PLAN_ONLY_CODE -> "$code: he asked for a plan and wants nothing done yet. No tool is broken: give him the whole plan."
+            PLAN_ONLY_CODE -> "$code: he asked for a plan and wants nothing done yet. No tool is broken: give him " +
+                "the whole plan."
             else -> null
         }
+        private fun unclassified(tool: String) = !ActionGate.knows(tool) && tool !in THINKING &&
+            ExecutionPolicy.levelOf(tool) != ExecutionPolicy.Level.READ
+
         private val THINKING = setOf(NAME, "think_deeply", "connect_dots", "use_skill")
         private val WEB = setOf("web_search", "read_web_page", "check_link")
         private val MARKS = Regex("[\\p{Mn}\u0640]")
@@ -158,6 +167,7 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
 
         /** The same words despite vowel signs, punctuation, capitals and spacing. */
         private fun plain(text: String): String = GAPS.replace(MARKS.replace(
-            java.text.Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFKC), ""), " ").trim()
+            java.text.Normalizer.normalize(text.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFKC), ""),
+                " ").trim()
     }
 }

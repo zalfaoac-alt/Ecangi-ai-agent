@@ -50,7 +50,8 @@ fun ToolApprovalDialog(
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = if (secure)
-            androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit),
+            androidx.compose.ui.window.SecureFlagPolicy.SecureOn else
+                androidx.compose.ui.window.SecureFlagPolicy.Inherit),
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,
@@ -62,20 +63,20 @@ fun ToolApprovalDialog(
                 ActionLogWords.after(request.after)?.let { Text(it, color = EaglePalette.Amber) }
                 approvalPreviewText(request, arabic)
                 connector?.accounts?.forEach { (id, label) ->
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = account == id, onClick = { account = id }, modifier = Modifier.named(accountName(label, id)))
-                        Text(accountName(label, id))
-                    }
+                    accountRow(accountName(label, id), account == id) { account = id }
                 }
                 if (connector?.strict == true) Text(tr("لا رجعة عن هذا بعد التنفيذ."), color = EaglePalette.Amber)
-                if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (connector?.allowRemember == true) Row(verticalAlignment =
+                    androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it },
                         modifier = Modifier.named(tr("اسمح دائمًا بهذه الأداة لهذا الحساب")))
                     Text(tr("اسمح دائمًا بهذه الأداة لهذا الحساب"))
                 }
-                spokenAnswer(request.id, ready = connector == null || account != null, aloud = listOfNotNull(titleText, bodyText,
+                spokenAnswer(request.id, ready = connector == null || account != null, aloud =
+                    listOfNotNull(titleText, bodyText,
                     ActionLogWords.after(request.after), ApprovalText.of(request, arabic).whole,
-                    tr("لا رجعة عن هذا بعد التنفيذ.").takeIf { connector?.strict == true }).joinToString("\n")) { yes -> if (yes) approve() else onDecision(request.id, false) }
+                    tr("لا رجعة عن هذا بعد التنفيذ.").takeIf { connector?.strict == true }).joinToString("\n")) {
+                        yes -> if (yes) approve() else onDecision(request.id, false) }
             }
         },
         confirmButton = {
@@ -86,7 +87,8 @@ fun ToolApprovalDialog(
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(label(R.string.wa_deny_stop, tr("لا، وأوقف الطلب"))) }
+                TextButton(onClick = { onDecision(request.id, false); onStop() }) {
+                    Text(label(R.string.wa_deny_stop, tr("لا، وأوقف الطلب"))) }
                 TextButton(onClick = { onDecision(request.id, false) }) { Text(label(R.string.wa_deny, tr("لا"))) }
             }
         }
@@ -106,7 +108,8 @@ internal fun ComposioConnectCard(
         TextButton(onClick = {
             val url = org.ecangi.agent.iaaa.composio.ComposioModule.takeConnection(pending)
             if (url != null) runCatching {
-                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                context.startActivity(android.content.Intent(
+                    android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }) { Text(tr("اربط %s", pending.toolkit)) }
@@ -128,3 +131,10 @@ internal fun accountName(label: String?, id: String): String {
     return usable?.let { "$it ($id)" }
         ?: tr("حسابك المرتبط") + " ($id)"
 }
+
+@Composable
+private fun accountRow(name: String, chosen: Boolean, choose: () -> Unit) =
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        RadioButton(selected = chosen, onClick = choose, modifier = Modifier.named(name))
+        Text(name)
+    }

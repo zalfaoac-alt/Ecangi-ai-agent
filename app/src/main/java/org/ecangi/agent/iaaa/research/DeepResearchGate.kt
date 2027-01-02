@@ -24,7 +24,9 @@ object DeepResearchGate {
         internal var plan: Coverage? = null
         /** Sites of which only a part could be read, although something was taken from them. */
         internal var partlyRead: List<String> = emptyList()
-        /** Complete = every part of the plan is answered from pages that were read. No count of pages stands for that. */
+        /**
+         * Complete = every part of the plan is answered from pages that were read. No count of pages stands for that.
+         */
         val status: Status get() = when {
             distinctPages == 0 -> Status.INSUFFICIENT_EVIDENCE
             plan?.let { it.parts > 0 && it.short.isEmpty() && it.unsure.isEmpty() } == true -> Status.COMPLETE
@@ -47,9 +49,12 @@ object DeepResearchGate {
     }
 
     internal fun receipt(record: ToolExecutionRecord): JSONObject? =
-        if (!record.success || !record.transportSuccess) null else org.ecangi.agent.iaaa.StrictJson.objectOrNull(record.output)
+        if (!record.success || !record.transportSuccess) null else
+            org.ecangi.agent.iaaa.StrictJson.objectOrNull(record.output)
 
-    /** What of a page was not read: its end, or the pages of a file that hold only pictures. Empty when all of it was. */
+    /**
+     * What of a page was not read: its end, or the pages of a file that hold only pictures. Empty when all of it was.
+     */
     internal fun unread(page: JSONObject): String = listOfNotNull(
         "its end, because it is too long".takeIf { page.optBoolean("truncated") },
         WebPdf.scanned(page.optString("text"))?.let { "pages without readable words: $it" }).joinToString("; ")

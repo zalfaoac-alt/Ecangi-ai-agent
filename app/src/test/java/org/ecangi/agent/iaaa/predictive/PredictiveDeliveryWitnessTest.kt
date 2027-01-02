@@ -4,7 +4,9 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.predictive.PredictiveFixture.Companion.signal
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

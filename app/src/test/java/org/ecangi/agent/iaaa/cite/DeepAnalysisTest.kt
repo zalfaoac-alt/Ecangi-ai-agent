@@ -4,7 +4,10 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeepAnalysisTest {
@@ -26,7 +29,8 @@ class DeepAnalysisTest {
     }
 
     @Test fun criticPointsBecomeARevisionRequest() = runBlocking {
-        val provider = Fixed("Here is my review:\n- The growth claim ignores the 2020 base effect.\n- No counter-evidence.\nThanks")
+        val provider = Fixed("Here is my review:\n- The growth claim ignores the 2020 base effect.\n- No " +
+            "counter-evidence.\nThanks")
         val message = DeepAnalysis.critique(provider, "Report text")!!
         assertTrue(message.contains("- The growth claim ignores the 2020 base effect."))
         assertTrue(message.contains("- No counter-evidence."))

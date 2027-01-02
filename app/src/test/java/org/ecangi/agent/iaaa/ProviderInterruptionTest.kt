@@ -123,7 +123,8 @@ class ProviderInterruptionTest {
     @Test fun `a reply nested too deep to read is a failed reply and not an endless wait`() = runBlocking {
         server.enqueue(whole("x"))
         val asked = okhttp3.Request.Builder().url(server.url("/")).build()
-        try { kotlinx.coroutines.withTimeout(5_000) { client.awaitCancellable(asked) { throw StackOverflowError() } }; fail() }
+        try { kotlinx.coroutines.withTimeout(5_000) { client.awaitCancellable(asked) { throw StackOverflowError() } }
+            fail() }
         catch (_: IOException) { }
     }
 

@@ -23,14 +23,16 @@ class IndependentVoiceRound13 {
     val r=Reading("r","m",listOf("first","second"),s,{shown+=it},{fails++})
     r.start();r.ended("r#0#0",true)
     println("terminal first event without start, enqueued=${s.said}, failure=$fails, visible=${shown.lastOrNull()}")
-    assertTrue("Successful end must queue next sentence or explicitly terminate", "r#0#1" in s.said || fails>0 || s.stops>0)
+    assertTrue("Successful end must queue next sentence or explicitly terminate", "r#0#1" in s.said || fails>0 ||
+        s.stops>0)
  }
  @Test fun invalidRangeCannotCrashAReadingSpeedChange(){
     val s=Recorder();var fails=0
     val r=Reading("r","m",listOf("one two","three"),s,{}, {fails++})
     r.start();r.started("r#0#0");r.range("r#0#0",-3,2)
     val reaction=runCatching{r.again()}
-    println("negative range then speed change exception=${reaction.exceptionOrNull()?.javaClass?.simpleName}, reportedFailure=$fails")
+    println("negative range then speed change " +
+        "exception=${reaction.exceptionOrNull()?.javaClass?.simpleName}, reportedFailure=$fails")
     assertTrue("Invalid platform event may not throw from UI rate change",reaction.isSuccess)
  }
  @Test fun enginePreparationFailureMustNotLeaveBrokenEngineMarkedReady(){
@@ -41,7 +43,8 @@ class IndependentVoiceRound13 {
     var nextCreate=0
     engine.with({tell->nextCreate++;tell(true);"next"}){delivered=it}
     println("prepare exception=${prepared.exceptionOrNull()?.javaClass?.simpleName}, prepare=$prepare shutdown=$shut nextCreate=$nextCreate delivered=$delivered")
-    assertTrue("Preparation error must be contained and broken engine not reused",prepared.isSuccess && shut>=1 && delivered!="first")
+    assertTrue("Preparation error must be contained and broken engine not reused",prepared.isSuccess && shut>=1 &&
+        delivered!="first")
  }
  @Test fun controlStopIgnoresLatePriorPass(){
     val s=Recorder();val shown=mutableListOf<ReadingNow?>()

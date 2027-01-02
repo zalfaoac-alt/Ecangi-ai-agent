@@ -39,8 +39,10 @@ class ArithmeticReceiptsTest {
         for ((op, a, result) in values) {
             val receipt = org.json.JSONObject().put("operation", op).put("a", a).put("b", 4).put("result", result)
             assertNotNull(op, ArithmeticReceipts.parse(receipt.toString()))
-            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("result", result + 1).toString()))
-            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("extra", true).toString()))
+            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("result", result + 1)
+                .toString()))
+            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("extra", true)
+                .toString()))
         }
     }
 

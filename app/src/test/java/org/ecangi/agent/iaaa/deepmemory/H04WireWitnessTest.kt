@@ -22,7 +22,8 @@ class H04WireWitnessTest {
     private enum class Timing { KEEP, BEFORE_GATE, IN_KEY_CALLBACK }
     @Test fun controlCurrentPermissionPreservesMarker() { runBlocking { checkCase(Timing.KEEP) } }
     @Test fun controlRevokedBeforeGateWithholdsMarker() { runBlocking { checkCase(Timing.BEFORE_GATE) } }
-    @Test fun revokedAfterProjectionBeforeAdapterBodyMustNotLeave() { runBlocking { checkCase(Timing.IN_KEY_CALLBACK) } }
+    @Test fun revokedAfterProjectionBeforeAdapterBodyMustNotLeave() {
+        runBlocking { checkCase(Timing.IN_KEY_CALLBACK) } }
     private suspend fun checkCase(timing:Timing) {
         val enabled=AtomicBoolean(true)
         val permit=MemorySwitch.Permit{enabled.get()}
@@ -30,11 +31,14 @@ class H04WireWitnessTest {
         val marker="synthetic ORCHID project preference"
         val memory=JSONObject().put("role","system").put("content",marker)
         fence.initial(memory)
-        val messages=JSONArray().put(JSONObject().put("role","user").put("content","normal synthetic question")).put(memory)
+        val messages=JSONArray().put(JSONObject().put("role","user").put("content","normal synthetic question")).put(
+            memory)
         val sent=java.util.concurrent.CopyOnWriteArrayList<String>()
         val reply="""{"choices":[{"finish_reason":"stop","message":{"content":"synthetic answer"}}]}"""
         val keyRequested=AtomicBoolean(false)
-        val client=OkHttpClient.Builder().dns(object:okhttp3.Dns { override fun lookup(hostname:String):List<java.net.InetAddress> = throw AssertionError("Unexpected real DNS call") })
+        val client=OkHttpClient.Builder().dns(object:okhttp3.Dns {
+            override fun lookup(hostname:String):List<java.net.InetAddress> = throw AssertionError(
+            "Unexpected real DNS call") })
             .addInterceptor(Interceptor{chain->
                 // Returning interceptor, never proceeds to DNS or wire.
                 sent+=Buffer().also{chain.request().body!!.writeTo(it)}.readUtf8()

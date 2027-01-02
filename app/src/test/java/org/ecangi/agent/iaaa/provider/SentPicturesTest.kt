@@ -37,7 +37,8 @@ class SentPicturesTest {
         }.build())
     }
 
-    private fun turn(last: String = "User question: كم المبلغ؟\nImage file: bill.jpg\n" + SentPictures.MARK) = JSONArray()
+    private fun turn(last: String = "User question: كم المبلغ؟\nImage file: bill.jpg\n" + SentPictures.MARK) =
+        JSONArray()
         .put(JSONObject().put("role", "system").put("content", "rules"))
         .put(JSONObject().put("role", "user").put("content", last))
         .put(JSONObject().put("role", "user").put("content", "a later correction"))

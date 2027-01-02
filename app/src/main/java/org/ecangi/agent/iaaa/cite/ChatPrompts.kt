@@ -65,7 +65,8 @@ current: yes, when a correct answer depends on facts that change over time; then
 unread: yes, when the answer states a fact of the world that came from your memory: not from a page of this reply, not from him and not from his phone"""
 
     /** Ends every request to revise: the same way of answering, whether free text or the research report's own form. */
-    const val SAME_FORM = "He has seen neither your last reply nor this message. Write only the answer itself, to him and " +
+    const val SAME_FORM = "He has seen neither your last reply nor this message. Write only the answer itself, to " +
+        "him and " +
         "in his language: no apology, no word about a check, a correction or an earlier version. Answer in the same form as your last reply, whole."
 
     fun formatRetry(reason: String): String =

@@ -6,7 +6,9 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 
-/** A provider that only watches another one; what it stands for stays reachable, so that a rule about it still holds. */
+/**
+ * A provider that only watches another one; what it stands for stays reachable, so that a rule about it still holds.
+ */
 interface WatchedProvider : LLMProvider { val watched: LLMProvider }
 
 /**

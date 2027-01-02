@@ -4,7 +4,7 @@ package org.ecangi.agent.iaaa.composio
 internal object AccountList {
     /** [state]: null = not known at this moment, so nothing is said about it. */
     data class Entry(val id: String, val rule: AccountRules.Rule, val state: String?) {
-        val direct: Boolean get() = AccountRulesText.direct(id)
+        val direct: Boolean get() = directMailbox(id)
         val ended: Boolean get() = state == ComposioLinkState.EXPIRED || state == ComposioLinkState.REVOKED
     }
 
@@ -16,7 +16,7 @@ internal object AccountList {
         val now = live?.associateBy { it.id }
         val known = rules.map { (id, rule) ->
             Entry(id, rule.copy(label = ComposioOffers.accountLabel(now?.get(id)?.label ?: rule.label, id)), when {
-                AccountRulesText.direct(id) || now == null -> null
+                directMailbox(id) || now == null -> null
                 else -> now[id]?.state ?: GONE
             })
         }

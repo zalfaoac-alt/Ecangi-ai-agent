@@ -78,8 +78,10 @@ class UsageLedgerTest {
         reopened.mergeDays(parsed.usage)
         assertFalse(reopened.measuredDay(today).complete)
         assertTrue(reopened.recordedDay(today)!!.partial)
-        assertEquals("Usage count incomplete", org.ecangi.agent.cleanv2.speaking("en") { UsageLedger.line(reopened.recordedDay(today)) })
-        assertEquals("Comptage d’utilisation incomplet", org.ecangi.agent.cleanv2.speaking("fr") { UsageLedger.line(reopened.recordedDay(today)) })
+        assertEquals("Usage count incomplete", org.ecangi.agent.cleanv2.speaking("en") {
+            UsageLedger.line(reopened.recordedDay(today)) })
+        assertEquals("Comptage d’utilisation incomplet", org.ecangi.agent.cleanv2.speaking("fr") {
+            UsageLedger.line(reopened.recordedDay(today)) })
     }
 
     /** GPT-USAGE-PARTIAL-PERSIST-01: an accepted transport may fail while the durable meter is unavailable. */

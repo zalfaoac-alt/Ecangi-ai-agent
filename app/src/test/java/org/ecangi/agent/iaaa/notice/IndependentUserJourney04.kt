@@ -8,7 +8,8 @@ import org.junit.Test
 import java.nio.file.Files
 import java.io.File
 class IndependentUserJourney04 {
- private fun row(i:Int,state:NoticeState=NoticeState.POSTED)=NoticeLedger.Row("a$i",NoticeKind.TASKS,i,"mark$i",state,i.toLong(),
+ private fun row(i:Int,state:NoticeState=NoticeState.POSTED)=NoticeLedger.Row(
+     "a$i",NoticeKind.TASKS,i,"mark$i",state,i.toLong(),
      title=if(state==NoticeState.POSTED)"t" else "",body=if(state==NoticeState.POSTED)"b" else "",token="$i")
  @Test fun activeUnseenNotificationEvictionCannotBeReportedAsComplete(){
   val key=javax.crypto.spec.SecretKeySpec(ByteArray(32){41},"AES")

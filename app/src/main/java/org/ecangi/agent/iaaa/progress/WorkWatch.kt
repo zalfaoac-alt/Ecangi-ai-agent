@@ -28,7 +28,8 @@ internal class LoggedWatch(
     override fun planned(goal: String) { log.note(Kind.PLANNED, goal) }
     override fun looking(goal: String) { log.note(Kind.LOOKING, goal) }
     override fun reading(site: String) { log.note(Kind.READING, site) }
-    override fun found(goal: String, news: String, major: Boolean) { if (news.isNotBlank()) log.note(Kind.FOUND, goal, news, major) }
+    override fun found(goal: String, news: String, major: Boolean) {
+        if (news.isNotBlank()) log.note(Kind.FOUND, goal, news, major) }
     override fun closed(goal: String) { log.note(Kind.CLOSED, goal) }
     override fun blocked(what: String) { log.note(Kind.BLOCKED, what) }
     override fun changed(words: String) { log.note(Kind.CHANGED, words) }

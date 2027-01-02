@@ -18,12 +18,15 @@ internal fun likesLine(f: FactStore.Fact): Boolean = Preferences.isOne(f)
 
 /** How he likes Eagle to work: what he said and what Eagle noticed, each to confirm, edit or remove. */
 @Composable
-internal fun preferencesCard(facts: List<FactStore.Fact>, store: FactStore, applied: (Boolean) -> Boolean, row: @Composable (FactStore.Fact) -> Unit) {
+internal fun preferencesCard(facts: List<FactStore.Fact>, store: FactStore, applied: (Boolean) -> Boolean,
+    row: @Composable (FactStore.Fact) -> Unit) {
     var line by remember { mutableStateOf("") }
     Text(tr("كيف تحب أن يعمل Eagle"), style = MaterialTheme.typography.titleSmall)
-    Text(tr("ما قلته أنت يُطبَّق فوراً، وما لاحظه Eagle مكتوب بجانبه «غير مؤكَّد» حتى تؤكده."), style = MaterialTheme.typography.bodySmall)
+    Text(tr("ما قلته أنت يُطبَّق فوراً، وما لاحظه Eagle مكتوب بجانبه «غير مؤكَّد» حتى تؤكده."), style =
+        MaterialTheme.typography.bodySmall)
     facts.filter { !it.trashed && it.status != FactStore.Status.SUPERSEDED && likesLine(it) }.forEach { row(it) }
     OutlinedTextField(line, { line = it }, Modifier.fillMaxWidth(), label = { Text(tr("أضف تفضيلاً")) })
-    TextButton(onClick = { if (line.isNotBlank() && applied(Preferences.said(store, line, line) != null)) line = "" }) { Text(tr("إضافة")) }
+    TextButton(onClick = { if (line.isNotBlank() && applied(Preferences.said(store, line, line) != null)) line =
+        "" }) { Text(tr("إضافة")) }
     Spacer(Modifier.height(12.dp))
 }

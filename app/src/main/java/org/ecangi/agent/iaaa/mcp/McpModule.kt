@@ -28,7 +28,8 @@ internal class McpModule(
 
     override val id = ID
     override val name = "Tools from other servers (MCP)"
-    override val description = "Find and use tools offered by remote MCP servers, with a colour for how far each is trusted."
+    override val description =
+        "Find and use tools offered by remote MCP servers, with a colour for how far each is trusted."
     override val risk = ModuleRisk.MEDIUM
     override val androidPermissions = emptyList<String>()
     override fun start() = Unit
@@ -47,10 +48,12 @@ internal class McpModule(
     private val discovered: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
     override val tools: List<NativeTool> = listOf(
-        tool("mcp_servers", "List the MCP servers Eagle knows, with counts of green, yellow and red tools.", obj()) { _ ->
+        tool("mcp_servers", "List the MCP servers Eagle knows, with counts of green, yellow and red tools.", obj()) {
+            _ ->
             val servers = store.all()
             JSONObject().put("servers", JSONArray().apply { servers.forEach { put(views.summary(it)) } })
-                .put("best_tools", views.best(servers)).put("weekly", JSONArray(McpWeeklyLine.lines(servers, hub))).toString()
+                .put("best_tools", views.best(servers)).put("weekly", JSONArray(McpWeeklyLine.lines(servers, hub)))
+                    .toString()
         },
         tool("mcp_tools",
             "List the tools of one known MCP server a page at a time, or with `tool` give that tool's exact " +
@@ -60,23 +63,29 @@ internal class McpModule(
             if (wanted.isNotEmpty()) views.inspect(server, wanted) else views.listPage(server, a.optInt("offset",
                 0).coerceAtLeast(0))
         },
-        tool("mcp_read", "Call a GREEN read-only MCP tool. Refused for any other colour.", obj("server", "tool", "contract", "arguments")) { a ->
+        tool("mcp_read", "Call a GREEN read-only MCP tool. Refused for any other colour.",
+            obj("server", "tool", "contract", "arguments")) { a ->
             call(a, McpHub.Mode.READ)
         },
-        tool("mcp_act", "Call a YELLOW or GREEN MCP tool that may act, pay, delete or cost. The owner approves each exact call. Never for RED tools.",
+        tool("mcp_act", "Call a YELLOW or GREEN MCP tool that may act, pay, delete or cost. The owner approves each " +
+            "exact call. Never for RED tools.",
             obj("server", "tool", "contract", "arguments")) { a -> call(a, McpHub.Mode.ACT) },
-        tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are not added.",
+        tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are " +
+            "not added.",
             obj("query")) { a ->
-            val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(a.optString("query")).trim().take(QUERY_CHARS)
+            val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(a.optString("query")).trim().take(
+                QUERY_CHARS)
             val page = stoppable { registry.search(query) }
             val found = page.candidates
             found.forEach { c ->
                 runCatching { McpTransport.canonicalUrl(c.url) }.getOrNull()?.let { discovered += it } }
             JSONObject().put("complete", !page.more).put("pages_read", 1)
                 .put("candidates", JSONArray().apply { found.forEach { c ->
-                put(JSONObject().put("name", c.name).put("untrusted_description", c.description).put("url", c.url)) } }).toString()
+                put(JSONObject().put("name", c.name).put("untrusted_description", c.description).put("url", c.url)) } })
+                    .toString()
         },
-        tool("mcp_add_server", "Add one remote MCP server by https URL. The owner approves. It starts YELLOW: nothing runs unasked.",
+        tool("mcp_add_server", "Add one remote MCP server by https URL. The owner approves. It starts YELLOW: " +
+            "nothing runs unasked.",
             obj("name", "url")) { a ->
             val url = a.optString("url")
             val added = hub.add(a.optString("name"), url, originOf(url), McpCost.UNKNOWN)
@@ -103,7 +112,8 @@ internal class McpModule(
             raw is JSONObject -> raw
             else -> return McpResults.named(McpResults.denied("INVALID_ARGUMENTS", "NOT_SENT_OR_REFUSED"), a)
         }
-        val outcome = stoppable { hub.call(a.optString("server"), a.optString("tool"), args, mode, a.optString("contract")) }
+        val outcome = stoppable { hub.call(a.optString("server"), a.optString("tool"), args, mode,
+            a.optString("contract")) }
         return McpResults.render(outcome, a, mode)
     }
 
@@ -133,11 +143,13 @@ internal class McpModule(
         .put("required", JSONArray().put("server"))
 
     private fun obj(vararg fields: String) = JSONObject().put("type", "object").put("additionalProperties", false)
-        .put("properties", JSONObject().apply { fields.forEach { put(it, JSONObject().put("type", if (it == "arguments") "object" else "string")) } })
+        .put("properties", JSONObject().apply {
+            fields.forEach { put(it, JSONObject().put("type", if (it == "arguments") "object" else "string")) } })
         .put("required", JSONArray(fields.toList().filter { it != "arguments" }))
 
 
-    private fun tool(name: String, description: String, schema: JSONObject, action: suspend (JSONObject) -> String) = object : NativeTool {
+    private fun tool(name: String, description: String, schema: JSONObject, action: suspend (JSONObject) -> String) =
+        object : NativeTool {
         override val definition = ToolDefinition(name, description, schema)
         override suspend fun execute(arguments: JSONObject): String = try {
             action(arguments)

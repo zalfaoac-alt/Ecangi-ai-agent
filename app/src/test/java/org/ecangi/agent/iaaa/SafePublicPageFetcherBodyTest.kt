@@ -36,7 +36,8 @@ class SafePublicPageFetcherBodyTest {
 
     @Test fun readsArticleFollowingLargeHeadThroughHttpFetcher() = runBlocking {
         val oversizedHead = "<script>const config='" + "x".repeat(35_000) + "';</script>"
-        val html = "<html><head>$oversizedHead</head><body><article><p>Final article body is present</p></article></body></html>"
+        val html = "<html><head>$oversizedHead</head><body><article><p>Final article body is " +
+            "present</p></article></body></html>"
         val page = fetcher(html.toResponseBody("text/html".toMediaType())).fetch(url)
         assertTrue(page.success)
         assertEquals("Final article body is present", page.text)

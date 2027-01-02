@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.projects
 
 import org.ecangi.agent.iaaa.phone.PhoneIntents
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectToolsTest {

@@ -13,7 +13,8 @@ import java.nio.file.Files
 
 class ConversationIdentityTest {
     private fun chat(id: String, project: String) = ChatSession(id, id,
-        (0..19).map { ChatMessage(if (it%2==0) "user" else "assistant", "synthetic shared $it", it.toLong()) }, 20, project = project)
+        (0..19).map { ChatMessage(if (it%2==0) "user" else "assistant", "synthetic shared $it", it.toLong()) }, 20,
+            project = project)
 
     @Test fun identicalClockAndTextRequireTheSelectedUniqueSessionAndProject() {
         val a=chat("A", "private"); val b=chat("B", "other")
@@ -34,7 +35,8 @@ class ConversationIdentityTest {
         val edited=a.copy(messages=a.messages.mapIndexed{n,m-> if(n==2)m.copy(content="synthetic changed") else m})
         assertNull(store.getVerified(key,edited.messages))
         assertTrue(MemorySearch.summaryItems(store.toJson(),listOf(b,edited)).isEmpty())
-        assertEquals(listOf("synthetic private summary"),MemorySearch.summaryItems(store.toJson(),listOf(a)).map{it.text})
+        assertEquals(listOf("synthetic private summary"),MemorySearch.summaryItems(store.toJson(),listOf(a))
+            .map{it.text})
         assertTrue(MemorySearch.summaryItems(store.toJson(),listOf(a.copy(trashed=true))).isEmpty())
         assertTrue(MemorySearch.summaryItems(store.toJson(),listOf(a.copy(project="moved"))).isEmpty())
     }

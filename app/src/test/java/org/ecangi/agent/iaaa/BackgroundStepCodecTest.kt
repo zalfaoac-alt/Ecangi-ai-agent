@@ -10,7 +10,8 @@ class BackgroundStepCodecTest {
     @Test fun whatIsSavedIsReadBackWhole() {
         val quote = BackgroundTaskStore.Citation("A quote.", "A quote.", "source")
         val steps = listOf(
-            BackgroundTaskStore.Step("a", "one", BackgroundTaskStore.StepState.COMPLETED, listOf(quote), 2, 7, "Found.", "{}"),
+            BackgroundTaskStore.Step("a", "one", BackgroundTaskStore.StepState.COMPLETED, listOf(quote), 2, 7,
+                "Found.", "{}"),
             BackgroundTaskStore.Step("b", "two", own = false))
         assertEquals(steps, BackgroundStepCodec.decode(JSONArray(BackgroundStepCodec.encode(steps).toString())))
     }

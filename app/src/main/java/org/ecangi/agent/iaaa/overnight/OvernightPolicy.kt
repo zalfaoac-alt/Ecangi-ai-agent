@@ -11,7 +11,8 @@ import java.time.temporal.ChronoUnit
  * The night is 12:00 AM to [END_HOUR] in the phone's own zone. The phone adds two conditions itself (WorkManager):
  * plugged in, and on an unmetered network. Inside the night Eagle prefers DeepSeek's off-peak price: during a peak
  * hour it waits for the next off-peak hour, but only while that still leaves time to work before the night ends.
- * The owner's Stop and switching the module off end the night at once; his budget ends it too. There is no limit of steps.
+ * The owner's Stop and switching the module off end the night at once; his budget ends it too. There is no limit of
+ * steps.
  *
  * Peak hours come from SpendMeter.isPeak, which follows DeepSeek's published schedule: Monday to Friday, 01:00-04:00
  * and 06:00-10:00 UTC, weekends off-peak (api-docs.deepseek.com/quick_start/pricing, checked 2026-12-21). Chinese

@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.iaaa.UsageLedger
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -92,7 +94,8 @@ class UsagePeriodWitnessTest {
         assertFalse(ledger.measuredDay(date.minusDays(1), zone).complete)
         val month = ledger.month(date)
         assertEquals("synthetic prior record", marker!!.readText())
-        assertEquals("available counts are retained, but the month's history is incomplete", prior.copy(partial = true), month)
+        assertEquals("available counts are retained, but the month's history is incomplete",
+            prior.copy(partial = true), month)
     }
 
     @Test fun lossBeforeThisMonthOrNoLossMarkerDoesNotPoisonTheCurrentMonth() {

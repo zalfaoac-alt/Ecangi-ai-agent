@@ -2,7 +2,11 @@ package org.ecangi.agent.iaaa.live
 
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveToolReceiptsTest {
@@ -170,6 +174,7 @@ class LiveToolReceiptsTest {
         val good = JSONObject().put("status", "ok").put("filename", "report.txt").put("size", 20).put("text", "words")
         assertEquals(LivePhase.OBSERVED, parsed(LiveTool.READ_DOCUMENT, good).phase)
         listOf("partial", "").forEach {
-            assertNotEquals(it, LivePhase.OBSERVED, parsed(LiveTool.READ_DOCUMENT, JSONObject(good.toString()).put("status", it)).phase) }
+            assertNotEquals(it, LivePhase.OBSERVED, parsed(LiveTool.READ_DOCUMENT, JSONObject(good.toString())
+                .put("status", it)).phase) }
     }
 }

@@ -4,7 +4,10 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Result
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Segment
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RevisionRoundTest {

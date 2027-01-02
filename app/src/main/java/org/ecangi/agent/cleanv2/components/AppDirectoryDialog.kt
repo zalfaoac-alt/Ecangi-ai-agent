@@ -36,33 +36,6 @@ import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.ComposioKey
 import org.ecangi.agent.iaaa.governance.StrictLocal
 
-/** What the directory says instead of a list, and about one app. */
-internal object AppDirectoryWords {
-    fun cut(found: AppDirectory.Found): String = if (found.total <= found.apps.size) "" else
-        tr("يظهر %s من %s. اطلب المزيد، أو اكتب اسماً لتضييق القائمة.", found.apps.size, found.total)
-
-    fun none(strict: Boolean, key: Boolean): String = when {
-        strict -> tr("الوضع المحلي الصارم مشغّل، فلا يسأل Eagle أي خدمة خارجية.")
-        !key -> tr("أضف مفتاح Composio من «مفاتيح الخدمات» أولاً، ثم اختر التطبيقات هنا.")
-        else -> tr("لا تطبيق بهذا الاسم. جرّب اسمه بالإنكليزية.")
-    }
-
-    /** The state of his link to this app, or what connecting it asks of him. */
-    fun state(app: AppDirectory.App, live: List<ComposioAccounts.Row>?): String {
-        val mine = live.orEmpty().filter { it.toolkit == app.slug }
-        return when {
-            app.noSignIn -> tr("يعمل بلا تسجيل دخول.")
-            mine.any { it.state == "connected" } -> tr("موصول.")
-            mine.isNotEmpty() -> mine.firstNotNullOfOrNull { AccountLinkWords.state(it.state) } ?: tr("حالة الربط غير معروفة الآن.")
-            app.ready -> tr("غير موصول. يُوصل بضغطة ثم تسجيل دخولك في صفحة التطبيق.")
-            else -> tr("يطلب هذا التطبيق مفتاحاً خاصاً بك من موقعه قبل وصله.")
-        }
-    }
-
-    fun connected(app: AppDirectory.App, live: List<ComposioAccounts.Row>?): Boolean =
-        app.noSignIn || live.orEmpty().any { it.toolkit == app.slug && it.state == "connected" }
-}
-
 /**
  * The directory of apps: search, what each one is, its own page, its state, and connecting it by his own press. The
  * sign-in happens on the app's page in his browser; Eagle never sees the password.
@@ -97,11 +70,15 @@ internal fun appDirectory(live: List<ComposioAccounts.Row>?, onClose: () -> Unit
                         }
                     }
                     found?.takeIf { it.next != null }?.let { shown -> item {
-                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)).testTag("app-directory-more"), onClick = {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy))
+                            .testTag("app-directory-more"), onClick = {
                             busy = true
                             scope.launch { try {
                                 val (list, words) = ask(context, search, shown)
-                                if (found === shown) { if (list != null) found = list; said = words }
+                                if (found === shown) {
+                                    if (list != null) found = list
+                                    said = words
+                                }
                             } finally { busy = false } }
                         }) { Text(tr("أظهر المزيد")) }
                     } }
@@ -113,7 +90,8 @@ internal fun appDirectory(live: List<ComposioAccounts.Row>?, onClose: () -> Unit
 private const val TYPING_MS = 500L
 
 @Composable
-private fun appRow(context: Context, app: AppDirectory.App, live: List<ComposioAccounts.Row>?, busy: Boolean, connect: () -> Unit) {
+private fun appRow(context: Context, app: AppDirectory.App, live: List<ComposioAccounts.Row>?, busy: Boolean,
+    connect: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(app.name, style = MaterialTheme.typography.titleSmall)
         if (app.about.isNotEmpty()) Text(app.about, style = MaterialTheme.typography.bodySmall)
@@ -122,7 +100,8 @@ private fun appRow(context: Context, app: AppDirectory.App, live: List<ComposioA
             if (!AppDirectoryWords.connected(app, live) && app.ready) TextButton(enabled = !busy, onClick = connect,
                 modifier = Modifier.why(WhyNot.working(busy)).testTag("app-connect-${app.slug}")) { Text(tr("صِل")) }
             app.page?.let { page -> TextButton(onClick = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }) { Text(tr("الصفحة الرسمية")) } }
         }
         HorizontalDivider()
@@ -130,7 +109,8 @@ private fun appRow(context: Context, app: AppDirectory.App, live: List<ComposioA
 }
 
 /** The list and the words beside it; a failure is said as one, never as "no such app". */
-private suspend fun ask(context: Context, search: String, before: AppDirectory.Found? = null): Pair<AppDirectory.Found?, String> = offMain {
+private suspend fun ask(context: Context, search: String, before: AppDirectory.Found? =
+    null): Pair<AppDirectory.Found?, String> = offMain {
     if (StrictLocal.on()) return@offMain null to AppDirectoryWords.none(strict = true, key = true)
     try {
         val found = ComposioKey(context).directory(search, before?.next)?.let { before?.with(it) ?: it }

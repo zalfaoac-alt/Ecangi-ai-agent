@@ -361,7 +361,8 @@ class DynamicProviderRouteTest {
         full = true
         assertEquals("b", use(r)?.content)
         full = false
-        assertTrue(runCatching { reviewer.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(runCatching { reviewer.complete(JSONArray(), JSONArray(), "none") }
+            .exceptionOrNull() is ProviderFailure.Unavailable)
         assertEquals("b", r.pinnedProvider()!!.complete(JSONArray(), JSONArray(), "none").content)
     }
 }

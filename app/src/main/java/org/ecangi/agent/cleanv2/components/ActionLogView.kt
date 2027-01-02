@@ -40,7 +40,8 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
     var chats by remember(log) { mutableStateOf<List<org.ecangi.agent.cleanv2.ChatSession>>(emptyList()) }
     LaunchedEffect(log, changes) {
         read = offMain { runCatching { log?.all().orEmpty() } }
-        chats = offMain { runCatching { org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context) }.getOrDefault(emptyList()) }
+        chats = offMain { runCatching { org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context) }
+            .getOrDefault(emptyList()) }
     }
     val entries = read ?: return
     Column(Modifier.testTag("action-log")) {
@@ -51,7 +52,8 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
                     style = MaterialTheme.typography.bodyMedium)
                 Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
                 ActionLogWords.order(e, chats)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                if (!e.reads) ActionLogWords.after(e.after)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (!e.reads) ActionLogWords.after(e.after)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (undo.possible(e)) TextButton({
                     scope.launch {
                         said = e to offMain { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
@@ -63,7 +65,8 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
-        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) })
+        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error, modifier =
+            Modifier.announced()) })
     }
 }
 
@@ -99,15 +102,19 @@ internal object ActionLogWords {
     fun order(e: ActionEntry, chats: List<org.ecangi.agent.cleanv2.ChatSession>): String? =
         chats.firstOrNull { it.id == e.chat && e.chat.isNotEmpty() }?.messages
             ?.lastOrNull { it.role == "user" && it.timestamp <= e.at }?.content?.trim()?.takeIf { it.isNotEmpty() }
-            ?.let { tr("جاء من قولك: «%s»", org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(it).take(MOST_WORDS)) }
+            ?.let { tr("جاء من قولك: «%s»", org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(it)
+                .take(MOST_WORDS)) }
 
     /** The act was not ordered before something from outside was read: he sees what it came after. */
     fun after(tools: List<String>): String? = if (tools.isEmpty()) null else
-        tr("جاء هذا بعد قراءة محتوى لم تكتبه أنت (%s). وافق فقط إن كنت تريده.", tools.map(::where).distinct().joinToString(" · "))
+        tr("جاء هذا بعد قراءة محتوى لم تكتبه أنت (%s). وافق فقط إن كنت تريده.", tools.map(::where).distinct()
+            .joinToString(" · "))
 
     private fun where(tool: String) = when {
-        tool == "web_search" || tool == "read_web_page" || tool == "youtube_video" || tool == "research_library" -> tr("الإنترنت")
-        tool == "attachment" || tool == "read_document" || tool == "open_document" || tool == "read_saved_file" -> tr("ملف")
+        tool == "web_search" || tool == "read_web_page" || tool == "youtube_video" || tool == "research_library" ->
+            tr("الإنترنت")
+        tool == "attachment" || tool == "read_document" || tool == "open_document" || tool == "read_saved_file" ->
+            tr("ملف")
         tool == "screen_read" || tool == "read_notifications" -> tr("شاشة الهاتف")
         else -> tr("تطبيق أو خادم متصل")
     }

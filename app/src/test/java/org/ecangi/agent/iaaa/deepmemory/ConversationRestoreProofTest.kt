@@ -12,7 +12,8 @@ import org.junit.Test
 class ConversationRestoreProofTest {
     private fun chat(id: String, vararg messages: ChatMessage) = ChatSession(id, "Synthetic $id", messages.toList(), 10,
         trashed = true, trashRevision = 3, project = "Private")
-    private fun baseline(vararg sessions: ChatSession) = JSONObject().also { ConversationRestoreProof.capture(it, sessions.toList()) }
+    private fun baseline(vararg sessions: ChatSession) = JSONObject().also {
+        ConversationRestoreProof.capture(it, sessions.toList()) }
 
     @Test fun metadataAndLocalOnlyConversationCannotDisappearUndetected() {
         val old = chat("local", ChatMessage("user", "local message", 1))

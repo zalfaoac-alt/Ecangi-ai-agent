@@ -25,8 +25,10 @@ class ExecutionModule(context: Context) : AgentModule {
         const val TAG = "ignacio-module:$ID"
 
         /** Pure: what the chat says after a plan is saved (levels from ExecutionPolicy, never from the model). */
-        fun summary(task: ExecutionStore.Task): String = JSONObject().put("taskId", task.id).put("state", task.state.name)
-            .put("steps", JSONArray().apply { task.steps.forEach { s -> put(JSONObject().put("title", s.title).put("tool", s.tool)
+        fun summary(task: ExecutionStore.Task): String = JSONObject().put("taskId", task.id).put(
+            "state", task.state.name)
+            .put("steps", JSONArray().apply { task.steps.forEach { s -> put(JSONObject().put("title", s.title)
+                .put("tool", s.tool)
                 .put("approval", when (ExecutionPolicy.levelOf(s.tool)) { ExecutionPolicy.Level.READ -> "none"
                     ExecutionPolicy.Level.REVERSIBLE -> "once for the task"; else -> "each time" })) } })
             .put("note", if (task.state == TaskMachine.State.WAITING_FOR_APPROVAL)
@@ -37,11 +39,13 @@ class ExecutionModule(context: Context) : AgentModule {
     private val app = context.applicationContext
     override val id = ID
     override val name = "المهام الطويلة / Long tasks"
-    override val description = "Plans a multi-step task, runs it step by step in the background, verifies each step and reports."
+    override val description =
+        "Plans a multi-step task, runs it step by step in the background, verifies each step and reports."
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
 
-    private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
+    private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) =
+        object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = runCatching { run(arguments) }
             .getOrElse { failure ->
@@ -51,7 +55,8 @@ class ExecutionModule(context: Context) : AgentModule {
     }
 
     override val tools: List<NativeTool> = listOf(
-        tool("task_start", "Start a long multi-step task the owner asked for (research then save a report, several lookups…). " +
+        tool("task_start", "Start a long multi-step task the owner asked for (research then save a report, several " +
+            "lookups…). " +
             "Give the plan: {\"goal\",\"steps\":[{\"title\",\"tool\",\"args\",\"check\"}]}, each step one tool call, at most 20. " +
             "Steps that change something wait for the owner's approval.",
             """{"type":"object","properties":{"goal":{"type":"string"},"steps":{"type":"array","items":{"type":"object"}}},"required":["goal","steps"]}""") { a ->
@@ -82,35 +87,50 @@ class ExecutionModule(context: Context) : AgentModule {
                         ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
                     val store = ExecutionTasks.store(app); val goals = ExecutionTasks.goals(app)
                     val old = goals.get(plan.goalId)
-                    val version = maxOf(old?.version ?: 0, store.all().filter { it.goalId == plan.goalId }.maxOfOrNull { it.planVersion } ?: 0) + 1
+                    val version = maxOf(old?.version ?: 0, store.all().filter { it.goalId == plan.goalId }
+                        .maxOfOrNull { it.planVersion } ?: 0) + 1
                     val reason = a.optString("reason").trim().take(300)
                     val criteria = a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() }
-                    val reasons = (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10)
-                    val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put("criteria", ExecutionStore.clean(criteria, 500)).put("reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put("created", old?.created ?: 0).toString()
+                    val reasons = (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let {
+                        "v$version: $it" })).takeLast(10)
+                    val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put(
+                        "criteria", ExecutionStore.clean(criteria, 500)).put(
+                        "reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put(
+                        "created", old?.created ?: 0).toString()
                     val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
-                    val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
-                        owner, plan.goalId, version, plan.deadline ?: old?.deadline, goalMetadata = metadata, project = project) {
+                    val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority,
+                        it.after) },
+                        owner, plan.goalId, version, plan.deadline ?: old?.deadline, goalMetadata = metadata, project =
+                            project) {
                         t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
                         // A step that may be acting now is settled first — never two plans at once, never a repeat.
-                        ?: return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
+                        ?: return@tool ScreenPolicy.error("SETTLE_FIRST",
+                            "A step of this goal is running or its outcome is unknown. " +
                             "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")
-                    goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() },
-                        GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
+                    goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500)
+                        .ifBlank { old?.criteria.orEmpty() },
+                        GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(
+                            reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
                         plan.deadline ?: old?.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
                     ExecutionTasks.schedule(app)
-                    JSONObject().put("goalId", plan.goalId).put("planVersion", version).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
+                    JSONObject().put("goalId", plan.goalId).put("planVersion", version).put(
+                        "tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
                         .put("note", "Saved as ${saved.size} tasks (plan v$version${if (version > 1) ", the previous plan's waiting tasks were cancelled" else ""}). " +
                             "Tasks with actions wait for the owner's approval in the Tasks panel (المهام); each task starts only after the tasks it " +
-                            "waits for are done and proven (or confirmed by him). Tell him that, in his language.").toString()
+                            "waits for are done and proven (or confirmed by him). Tell him that, in his language.")
+                                .toString()
                 }
             }
         },
-        tool("task_status", "Progress of the owner's long tasks: state and a per-step report (✓ verified, ✗ failed, … pending).",
+        tool("task_status", "Progress of the owner's long tasks: state and a per-step report (✓ verified, ✗ failed, " +
+            "… pending).",
             """{"type":"object","properties":{}}""") { _ ->
             val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
-            JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().filter { it.project == project }.takeLast(10).forEach { t ->
+            JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().filter {
+                it.project == project }.takeLast(10).forEach { t ->
                 put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))
-                    .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } }).toString()
+                    .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } })
+                        .toString()
         },
         ActionUndo.Tool { UndoWays.forApp(app) })
     /** A saved plan with any action waits for his approval; a reading-only plan is queued. */

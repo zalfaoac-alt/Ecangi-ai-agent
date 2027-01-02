@@ -39,8 +39,6 @@ class InsightEngine(
         var goal: GoalModel? = null
         val env: InsightEngine get() = this@InsightEngine
 
-        fun stage(name: String) { trace.add(TraceEvent(name, "start")) }
-        fun note(stage: String, what: String) { trace.add(TraceEvent(stage, what)) }
 
         fun outcome(status: Status, quick: Boolean, items: List<InsightItem> = emptyList()): InsightOutcome {
             guard.exhausted().forEach { limits.add("Budget reached for $it: that work stopped.") }
@@ -55,42 +53,42 @@ class InsightEngine(
                                       timeoutMs: Long? = config.callTimeoutMs, block: suspend () -> T?): T? {
             if (!guard.tryUse(kind)) {
                 val stopped = guard.stopped()
-                note(label, if (stopped) "not called: owner stopped" else "not called: budget reached ($kind)")
+                trace.note(label, if (stopped) "not called: owner stopped" else "not called: budget reached ($kind)")
                 why(if (stopped) "stopped" else "budget")
                 return null
             }
             return try {
                 val result = if (timeoutMs == null) block() else withTimeoutOrNull(timeoutMs) { block() }
                 when {
-                    result == null -> { note(label, "no result (failed, timed out or empty)"); why("timeout"); null }
-                    guard.stopped() -> { note(label, "result discarded: owner stopped"); why("stopped"); null }
+                    result == null -> { trace.note(label, "no result (failed, timed out or empty)"); why("timeout"); null }
+                    guard.stopped() -> { trace.note(label, "result discarded: owner stopped"); why("stopped"); null }
                     else -> result
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 (e as? org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached)?.let { limits.add(it.text) }   // his money
-                note(label, "failed: ${e.javaClass.simpleName}"); why("failed"); null
+                trace.note(label, "failed: ${e.javaClass.simpleName}"); why("failed"); null
             }
         }
 
         suspend fun execute(): InsightOutcome {
-            stage("intent")
+            trace.note("intent", "start")
             val intent = attempt(Guard.Kind.REASONER, "intent") { reasoner.assessIntent(request) }
             if (guard.stopped()) return stoppedAt("intent")
             if (intent == null) limits.add("The request type could not be judged; it was treated as analytic because the caller asked for insight.")
-            if (intent?.route == Route.DIRECT) { note("intent", "direct question: no analysis path"); return outcome(Status.DIRECT, false) }
+            if (intent?.route == Route.DIRECT) { trace.note("intent", "direct question: no analysis path"); return outcome(Status.DIRECT, false) }
             val depth = if (request.depth != Depth.AUTO) request.depth else intent?.depth ?: Depth.AUTO
             val quick = depth == Depth.QUICK
 
-            stage("goal")
+            trace.note("goal", "start")
             val g = understand()
             goal = g
             if (guard.stopped()) return stoppedAt("goal")
 
             var conventional = emptyList<String>()
             if (!quick) {
-                stage("conventional")
+                trace.note("conventional", "start")
                 conventional = attempt(Guard.Kind.REASONER, "conventional") { reasoner.conventionalMechanisms(g.copy(successCriteria = emptyList(), confirmedFacts = emptyList(), inferredConstraints = emptyList(), assumptions = emptyList(), missingInfo = emptyList())) }
                     ?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(12) ?: emptyList<String>().also {
                         limits.add("The conventional-solution map is missing; common ideas were caught only by the search check.")
@@ -98,21 +96,21 @@ class InsightEngine(
                 if (guard.stopped()) return stoppedAt("conventional")
             }
 
-            stage("generate")
+            trace.note("generate", "start")
             val raw = generate(g, conventional, quick)
             if (guard.stopped()) return stoppedAt("generate")
             if (raw.isEmpty()) {
                 return limits.add("No provider returned a valid idea.").let { outcome(Status.NONE, quick) }
             }
 
-            stage("group")
+            trace.note("group", "start")
             val survivors = group(raw, conventional, quick)
             if (guard.stopped()) return stoppedAt("group")
             if (survivors.isEmpty()) return outcome(Status.NONE, quick)
 
             if (quick) return quickResult(survivors)
 
-            stage("verify")
+            trace.note("verify", "start")
             val chosen = Rules.interleave(survivors).let { all ->
                 all.drop(config.maxVerified).forEach { rejected.add(Rejection(it.head.id, it.head.raw.title, "NOT_VERIFIED_LIMIT", "Not checked: more than ${config.maxVerified} distinct ideas.")) }
                 all.take(config.maxVerified)
@@ -120,16 +118,16 @@ class InsightEngine(
             val checks = coroutineScope { chosen.map { c -> async { verify(c) } }.awaitAll() }
             if (guard.stopped()) return stoppedAt("verify")
 
-            stage("feasibility")
+            trace.note("feasibility", "start")
             val judged = coroutineScope { checks.map { v -> async { feasibility(g, v) } }.awaitAll() }
             if (guard.stopped()) return stoppedAt("feasibility")
 
-            stage("select")
+            trace.note("select", "start")
             return select(g, judged)
         }
 
         fun stoppedAt(stage: String): InsightOutcome {
-            note(stage, "owner stopped: no further calls")
+            trace.note(stage, "owner stopped: no further calls")
             return outcome(Status.STOPPED, false)
         }
 
@@ -298,3 +296,5 @@ class InsightEngine(
     }
 
 }
+
+internal fun MutableList<TraceEvent>.note(stage: String, what: String) { add(TraceEvent(stage, what)) }

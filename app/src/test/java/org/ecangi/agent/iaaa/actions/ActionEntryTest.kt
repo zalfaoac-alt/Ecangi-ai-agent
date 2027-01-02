@@ -13,7 +13,8 @@ import org.junit.Test
 class ActionEntryTest {
     private fun entry(tool: String, ok: Boolean, output: String, args: String = "{}",
                       trail: ActionTrail = ActionTrail(attended = true)) =
-        ActionEntry.of(ToolExecutionRecord("1", tool, ok, output), JSONObject(args), null, trail, ActionEntry.Companion.Time(10, 2_000))
+        ActionEntry.of(ToolExecutionRecord("1", tool, ok, output), JSONObject(args), null, trail,
+            ActionEntry.Companion.Time(10, 2_000))
 
     @Test fun `actions and looks at private data are kept, public reading is not`() {
         listOf("set_alarm", "photos_trash", "composio_execute", "mcp_act", "read_calendar", "gmail_open", "mcp_read",

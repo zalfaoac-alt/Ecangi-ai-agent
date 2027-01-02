@@ -5,7 +5,10 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.RunPolicy
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -33,12 +36,14 @@ class ResearchLibraryToolTest {
     @Test fun anOpenedPageCanBeCitedLikeOneReadNow() {
         library.keep(LibraryFixture.item("a"), listOf(LibraryFixture.page()))
         val record = LibraryFixture.record("research_library", run("id" to "a"))
-        assertEquals(mapOf(LibraryFixture.SOURCE to LibraryFixture.page().text), AnswerSourceFlow().sessionSources(listOf(record)))
+        assertEquals(mapOf(LibraryFixture.SOURCE to LibraryFixture.page().text), AnswerSourceFlow()
+            .sessionSources(listOf(record)))
     }
 
     @Test fun aPublicResearchLetsTheNextSearchGoAndAPersonalOneAsks() {
         fun asks(personal: Boolean): Boolean {
-            library.keep(LibraryFixture.item("a", report = "Clinic Hamra treats diabetes", personal = personal), emptyList())
+            library.keep(LibraryFixture.item("a", report = "Clinic Hamra treats diabetes", personal = personal),
+                emptyList())
             val rules = RunPolicy("what changed since then?")
             rules.observe("research_library", LibraryFixture.record("research_library", run("id" to "a")))
             return rules.searchNeedsApproval("web_search", JSONObject().put("query", "Hamra diabetes"))
@@ -50,7 +55,8 @@ class ResearchLibraryToolTest {
     @Test fun itOnlyReads() {
         assertEquals(ExecutionPolicy.Level.READ, ExecutionPolicy.levelOf(ResearchLibraryTool.NAME))
         assertNull(ResearchLibraryTool.hint(emptyList()))
-        assertTrue("id a" in checkNotNull(ResearchLibraryTool.hint(listOf(ResearchLibrary.row(LibraryFixture.item("a"), 1, 1)))))
+        assertTrue("id a" in checkNotNull(ResearchLibraryTool.hint(listOf(ResearchLibrary.row(LibraryFixture.item("a"),
+            1, 1)))))
     }
 
     /** D2-08: whatever its length, everything can be read to its last character. */
@@ -58,11 +64,13 @@ class ResearchLibraryToolTest {
         val report = (1..9000).joinToString(" ") { "r$it" }
         val page = (1..20000).joinToString(" ") { "p$it" }
         library.keep(LibraryFixture.item("a", report = report), (0..5).map { LibraryFixture.page(page, "s$it") })
-        fun open(vararg args: Pair<String, Any>) = runBlocking { JSONObject(tool.execute(JSONObject(mapOf<String, Any>("id" to "a") + args))) }
+        fun open(vararg args: Pair<String, Any>) = runBlocking {
+            JSONObject(tool.execute(JSONObject(mapOf<String, Any>("id" to "a") + args))) }
         val first = open()
         var text = first.getString("report")
         var next = first.optInt("report_next_from")
-        while (next > 0) open("from" to next).let { text += it.getString("report"); next = it.optInt("report_next_from") }
+        while (next > 0) open("from" to next).let { text += it.getString("report")
+            next = it.optInt("report_next_from") }
         assertEquals(report, text)
         val later = first.getJSONArray("more_pages").getJSONObject(0).getString("sourceId")
         text = ""; next = 0
@@ -74,7 +82,8 @@ class ResearchLibraryToolTest {
         val seen = HashSet<String>()
         var skip = 0
         do { val rows = runBlocking { JSONObject(tool.execute(JSONObject().put("skip", skip))) }
-            rows.getJSONArray("researches").let { all -> (0 until all.length()).forEach { seen += all.getJSONObject(it).getString("id") } }
+            rows.getJSONArray("researches").let { all -> (0 until all.length()).forEach { seen += all.getJSONObject(it)
+                .getString("id") } }
             skip = rows.optInt("next_skip") } while (skip > 0)
         assertEquals(14, seen.size)
     }

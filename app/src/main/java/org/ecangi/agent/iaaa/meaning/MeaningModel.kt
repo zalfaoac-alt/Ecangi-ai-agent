@@ -17,7 +17,8 @@ internal interface Meaning : AutoCloseable {
 internal class MeaningModel(model: File, pieces: File) : Meaning {
     private val cut = PieceTokenizer(pieces.readBytes())
     private val env = OrtEnvironment.getEnvironment()
-    private val session = OrtSession.SessionOptions().use { o -> o.setIntraOpNumThreads(THREADS); env.createSession(model.path, o) }
+    private val session = OrtSession.SessionOptions().use { o -> o.setIntraOpNumThreads(THREADS)
+        env.createSession(model.path, o) }
 
     @Synchronized override fun of(text: String, question: Boolean): FloatArray {
         val ids = cut.encode((if (question) ASKED else KEPT) + text)
@@ -25,7 +26,8 @@ internal class MeaningModel(model: File, pieces: File) : Meaning {
         return OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { 1 }), shape).use { all ->
                 session.run(mapOf("input_ids" to input, "attention_mask" to all), setOf(OUT)).use { out ->
-                    short((out.get(OUT).get() as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) }) } } }
+                    short((out.get(OUT).get() as OnnxTensor).floatBuffer.let {
+                        b -> FloatArray(b.remaining()).also(b::get) }) } } }
     }
 
     @Synchronized override fun close() = session.close()

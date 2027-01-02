@@ -9,7 +9,8 @@ class NoticeRedressTest {
 
     @Test fun onlyWhatWasOnTheScreenAndStillWaitsComesBack() {
         val rows = listOf(row(1), row(2), row(3, NoticeState.OPENED))
-        assertEquals(setOf("t1"), NoticeRedress.waiting(rows, setOf(1, 3, 9).map { NoticeIdentity.of("k$it", it) }.toSet()))
+        assertEquals(setOf("t1"), NoticeRedress.waiting(rows, setOf(1, 3, 9).map { NoticeIdentity.of("k$it", it) }
+            .toSet()))
         assertEquals(emptySet<String>(), NoticeRedress.waiting(rows, emptySet()))
     }
 }

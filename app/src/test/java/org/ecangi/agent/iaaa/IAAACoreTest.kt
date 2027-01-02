@@ -241,7 +241,8 @@ class IAAACoreTest {
             val tool = recordingTool("arithmetic", "synthetic receipt", calls)
             val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
                 NativeToolCall("same", "arithmetic", "{}"), NativeToolCall(bad, "arithmetic", "{}")))))
-            val failure = runCatching { core(provider, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY)).run("test") }
+            val failure = runCatching { core(provider, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY))
+                .run("test") }
             assertTrue(failure.isFailure)
             assertTrue("the entire malformed batch must be refused before any call: $bad", calls.isEmpty())
         }

@@ -8,7 +8,8 @@ import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Deterministic cut points in actual orchestrator/model gate, with no real network, storage, or provider. */
@@ -52,7 +53,8 @@ class LeaseDispatchInterleavingTest {
                     ToolPermission.APPROVAL_REQUIRED else ToolPermission.READ_ONLY
             }, approval, allowModules = false).run(words)
         }
-    private fun cancelled(end: Throwable?) { assertTrue("Expected cancellation, got $end", end is CancellationException) }
+    private fun cancelled(end: Throwable?) { assertTrue("Expected cancellation, got $end",
+        end is CancellationException) }
 
     @Test fun revokedBeforeModelDoesNotDispatch() = runBlocking {
         val c = Counter().apply { lease = false }
@@ -61,19 +63,22 @@ class LeaseDispatchInterleavingTest {
     }
     @Test fun revokedDuringModelReplyCannotDispatchArithmetic() = runBlocking {
         val c = Counter()
-        val end = runCatching { c.run(c.model(arithmetic, revokeOnReply = true), listOf(c.port("arithmetic"))) }.exceptionOrNull()
+        val end = runCatching { c.run(c.model(arithmetic, revokeOnReply = true), listOf(c.port("arithmetic"))) }
+            .exceptionOrNull()
         assertEquals("port after revocation", emptyList<String>(), c.portCalls)
         cancelled(end); assertEquals(1, c.modelCalls)
     }
     @Test fun revokedDuringModelReplyCannotDispatchGuardedWeb() = runBlocking {
         val c = Counter()
-        val end = runCatching { c.run(c.model(web, revokeOnReply = true), listOf(c.port("web_search"))) }.exceptionOrNull()
+        val end = runCatching { c.run(c.model(web, revokeOnReply = true), listOf(c.port("web_search"))) }
+            .exceptionOrNull()
         assertEquals("guarded port after revocation", emptyList<String>(), c.portCalls)
         cancelled(end); assertEquals(1, c.modelCalls)
     }
     @Test fun revocationWithinFirstBatchEffectPreventsSecond() = runBlocking {
         val c = Counter()
-        val end = runCatching { c.run(c.model(arithmetic, web), listOf(c.port("arithmetic", true), c.port("web_search"))) }.exceptionOrNull()
+        val end = runCatching { c.run(c.model(arithmetic, web), listOf(c.port("arithmetic", true),
+            c.port("web_search"))) }.exceptionOrNull()
         assertEquals(listOf("arithmetic"), c.portCalls)
         cancelled(end); assertEquals(1, c.modelCalls)
     }
@@ -84,7 +89,8 @@ class LeaseDispatchInterleavingTest {
                 c.approvals++; c.lease = false; return true
             }
         }
-        val end = runCatching { c.run(c.model(approvalCall), listOf(c.port("fixture_approval")), approval) }.exceptionOrNull()
+        val end = runCatching { c.run(c.model(approvalCall), listOf(c.port("fixture_approval")), approval) }
+            .exceptionOrNull()
         assertEquals("approval must have been exercised", 1, c.approvals)
         assertEquals(emptyList<String>(), c.portCalls)
         cancelled(end)

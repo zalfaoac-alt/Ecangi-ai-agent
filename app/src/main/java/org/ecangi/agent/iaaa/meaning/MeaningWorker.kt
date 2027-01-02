@@ -18,7 +18,10 @@ import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.deepmemory.MemorySearch
 import org.ecangi.agent.iaaa.library.ResearchLibrary
 
-/** Brings the model once, then learns by itself, each night and after it arrives, the meaning of all that is remembered. */
+/**
+ * Brings the model once, then learns by itself, each night and after it arrives, the meaning of all that is
+ * remembered.
+ */
 class MeaningWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext
@@ -54,20 +57,29 @@ class MeaningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         fun plan(context: Context, now: Boolean = false) {
             val work = WorkManager.getInstance(context)
-            val net = Constraints.Builder().setRequiredNetworkType(network(MeaningMemory.files(context).ready, MeaningMemory.anyNetwork(context))).build()
-            if (now || !MeaningMemory.files(context).ready) work.enqueueUniqueWork(NAME, if (now) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<MeaningWorker>().setConstraints(net).setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, WAIT, TimeUnit.MINUTES).build())
-            work.enqueueUniquePeriodicWork(NIGHTLY, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<MeaningWorker>(1, TimeUnit.DAYS)
-                .setConstraints(Constraints.Builder().setRequiresCharging(true).build()).setInitialDelay(1, TimeUnit.DAYS).build())
+            val net = Constraints.Builder().setRequiredNetworkType(
+                network(MeaningMemory.files(context).ready, MeaningMemory.anyNetwork(context))).build()
+            if (now || !MeaningMemory.files(context).ready) work.enqueueUniqueWork(
+                NAME, if (now) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<MeaningWorker>().setConstraints(net).setBackoffCriteria(
+                    androidx.work.BackoffPolicy.EXPONENTIAL, WAIT, TimeUnit.MINUTES).build())
+            work.enqueueUniquePeriodicWork(NIGHTLY, ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<MeaningWorker>(1, TimeUnit.DAYS)
+                .setConstraints(Constraints.Builder().setRequiresCharging(true).build()).setInitialDelay(
+                    1, TimeUnit.DAYS).build())
         }
 
-        /** Pure: what is here needs no network; what must be brought waits for one that costs him nothing, unless he said otherwise. */
+        /**
+         * Pure: what is here needs no network; what must be brought waits for one that costs him nothing, unless he
+         * said otherwise.
+         */
         internal fun network(here: Boolean, anyAllowed: Boolean): NetworkType = when {
             here -> NetworkType.NOT_REQUIRED
             anyAllowed -> NetworkType.CONNECTED
             else -> NetworkType.UNMETERED
         }
 
-        fun cancel(context: Context) { WorkManager.getInstance(context).let { it.cancelUniqueWork(NAME); it.cancelUniqueWork(NIGHTLY) } }
+        fun cancel(context: Context) { WorkManager.getInstance(context).let { it.cancelUniqueWork(NAME)
+            it.cancelUniqueWork(NIGHTLY) } }
     }
 }

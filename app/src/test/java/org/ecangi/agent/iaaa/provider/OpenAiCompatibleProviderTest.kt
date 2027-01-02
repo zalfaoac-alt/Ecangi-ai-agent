@@ -74,7 +74,8 @@ class OpenAiCompatibleProviderTest {
             override fun source(): okio.BufferedSource = buffered
         }
         val client = OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(
+                body).build()
         }.build()
         assertTrue(runCatching { OpenAiCompatibleProvider(model, "fixture", meter, client)
             .complete(JSONArray(), JSONArray(), "none") }.isFailure)

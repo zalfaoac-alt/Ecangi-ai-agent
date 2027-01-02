@@ -136,7 +136,8 @@ class BackgroundTaskController(
         override fun enqueueResearch(taskId: String): Boolean = runCatching {
             val request = request(taskId) ?: return@runCatching false
             notifier.clearEnd(taskId)
-            work.enqueueUniqueWork(key(taskId), ExistingWorkPolicy.KEEP, request).result.get(waitSeconds, TimeUnit.SECONDS)
+            work.enqueueUniqueWork(key(taskId), ExistingWorkPolicy.KEEP, request).result.get(
+                waitSeconds, TimeUnit.SECONDS)
             work.getWorkInfosForUniqueWork(key(taskId)).get(waitSeconds, TimeUnit.SECONDS)
                 .any { it.id == request.id || !it.state.isFinished }
         }.getOrDefault(false)

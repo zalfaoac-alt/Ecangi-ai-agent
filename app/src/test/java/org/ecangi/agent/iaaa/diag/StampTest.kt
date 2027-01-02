@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.diag
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId

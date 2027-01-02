@@ -21,7 +21,8 @@ class DeepResearchPromptsTest {
     }
 
     @Test fun twoFiguresForOneThingPointAtEachOtherOnce() {
-        fun said(id: String, text: String, quote: String) = DeepResearchEngine.Learning(text, id, "https://x.org/$id", quote)
+        fun said(id: String, text: String, quote: String) = DeepResearchEngine.Learning(
+            text, id, "https://x.org/$id", quote)
         val found = listOf(said("a", "The dam produces power", "produces 100 MW"),
             said("b", "The dam produces power", "produces 250 MW"), said("c", "Bread prices rose", "rose by 7 percent"))
         assertEquals(mapOf(0 to "[L2]", 1 to "[L1]"), DeepResearchPrompts.conflicts(found))
@@ -36,7 +37,8 @@ class DeepResearchPromptsTest {
     }
 
     @Test fun theWriterKnowsWhatOfAPageWasNotRead() {
-        val l = DeepResearchEngine.Learning("t", "s", "https://a.example/p", "q", unread = "its end, because it is too long")
+        val l = DeepResearchEngine.Learning("t", "s", "https://a.example/p", "q", unread =
+            "its end, because it is too long")
         assertTrue("not read of this page: its end" in DeepResearchPrompts.report("x", listOf(l)))
         assertTrue("Not read of this page: its end" in DeepResearchPrompts.extract("x", "q", "g",
             listOf(DeepResearchEngine.Page("s", "https://a.example/p", "text", unread = "its end"))))

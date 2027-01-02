@@ -14,7 +14,8 @@ import org.junit.Test
 /** A research asked for in a chat ends in that chat, once. */
 class ResearchReportsTest {
     private val id = "123e4567-e89b-12d3-a456-426614174000"
-    private val asked = listOf(ChatMessage("user", "Research jobs", 1), ChatMessage("assistant", "Scheduled", 2, research = id))
+    private val asked = listOf(ChatMessage("user", "Research jobs", 1), ChatMessage("assistant", "Scheduled", 2,
+        research = id))
     private val chat = ChatSession("chat", "Jobs", asked, 2)
     private val other = ChatSession("other", "Other", listOf(ChatMessage("user", "Hello", 5)), 5)
     private fun task(report: ResearchTaskReport? = ResearchTaskReport("The report", "proof", true)) =

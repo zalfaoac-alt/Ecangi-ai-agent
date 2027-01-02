@@ -23,8 +23,11 @@ internal class WaitingActions(private val file: File) {
     /** Throws when the list cannot be read: that is not "nothing waits". */
     fun all(): List<Item> = synchronized(lock) { read() }
 
-    /** The same call asked for again waits once, under its latest order. Returns it, or null when it could not be kept. */
-    fun add(tool: String, arguments: JSONObject, said: String, after: List<String>, now: Long = System.currentTimeMillis()): Item? = synchronized(lock) {
+    /**
+     * The same call asked for again waits once, under its latest order. Returns it, or null when it could not be kept.
+     */
+    fun add(tool: String, arguments: JSONObject, said: String, after: List<String>, now: Long =
+        System.currentTimeMillis()): Item? = synchronized(lock) {
         val rows = read()
         val text = arguments.toString()
         val item = Item(UUID.randomUUID().toString(), tool, text, said, now, after)
@@ -38,7 +41,8 @@ internal class WaitingActions(private val file: File) {
     }
 
     /** It did not start: it waits again as it was. */
-    fun putBack(item: Item): Boolean = synchronized(lock) { read().let { rows -> rows.any { it.id == item.id } || write(rows + item) } }
+    fun putBack(item: Item): Boolean = synchronized(lock) { read().let { rows -> rows.any { it.id == item.id } ||
+        write(rows + item) } }
 
     private fun read(): List<Item> {
         var out = emptyList<Item>()
@@ -47,7 +51,8 @@ internal class WaitingActions(private val file: File) {
             out = List(rows.length()) { i ->
                 val o = rows.getJSONObject(i)
                 val after = o.optJSONArray("after") ?: JSONArray()
-                Item(o.getString("id"), o.getString("tool"), o.getString("arguments"), o.optString("said"), o.getLong("at"),
+                Item(o.getString("id"), o.getString("tool"), o.getString("arguments"), o.optString("said"),
+                    o.getLong("at"),
                     List(after.length()) { after.getString(it) })
             }
         }
@@ -55,7 +60,8 @@ internal class WaitingActions(private val file: File) {
     }
 
     private fun write(rows: List<Item>): Boolean = runCatching {
-        SecureJson.write(file, JSONArray(rows.map { JSONObject().put("id", it.id).put("tool", it.tool).put("arguments", it.arguments)
+        SecureJson.write(file, JSONArray(rows.map { JSONObject().put("id", it.id).put("tool", it.tool).put("arguments",
+            it.arguments)
             .put("said", it.said).put("at", it.at).put("after", JSONArray(it.after)) }).toString())
     }.isSuccess
 

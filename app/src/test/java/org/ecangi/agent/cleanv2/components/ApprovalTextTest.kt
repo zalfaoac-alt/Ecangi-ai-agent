@@ -21,10 +21,14 @@ class ApprovalTextTest {
 
     @Test fun whatNightWorkMayCostIsSaidInWordsAndOnlyOnce() {
         val data = JSONObject().put("provider", "DeepSeek").put("resume_task_id", "t7")
-            .put("monthly_budget_usd", OvernightReauthorization.NO_BUDGET).put("monthly_budget_usd_micros", JSONObject.NULL)
-            .put("metered_month_usd_estimate", "0.42").put("metered_month_usd_micros", 420_000).put("steps", JSONArray(listOf("اقرأ")))
-        val shown = ApprovalText.of(PendingToolApproval("1", "overnight_add", "overnight_add", data.toString()), true).whole
-        assertTrue(shown, "حدك الشهري بالدولار: لم تحدّد ميزانية" in shown && "تقديراً: 0.42" in shown && "اقرأ" in shown)
+            .put("monthly_budget_usd", OvernightReauthorization.NO_BUDGET).put(
+                "monthly_budget_usd_micros", JSONObject.NULL)
+            .put("metered_month_usd_estimate", "0.42").put("metered_month_usd_micros", 420_000).put(
+                "steps", JSONArray(listOf("اقرأ")))
+        val shown = ApprovalText.of(PendingToolApproval("1", "overnight_add", "overnight_add", data.toString()), true)
+            .whole
+        assertTrue(shown, "حدك الشهري بالدولار: لم تحدّد ميزانية" in shown && "تقديراً: 0.42" in shown &&
+            "اقرأ" in shown)
         assertFalse(shown, "none set" in shown || "_" in shown || "budget usd micros" in shown)
     }
 
@@ -32,7 +36,8 @@ class ApprovalTextTest {
         val rows = JSONArray().put(JSONObject().put("id", "wamid.1").put("timestamp", 1_798_700_000L)
             .put("direction", "inbound").put("body", "مرحبا"))
         val shown = speaking("ar") {
-            checkNotNull(WhatsAppActions.preview(WhatsAppActions.ANALYZE)).preview(WhatsAppActions.analysisInput(rows, "")).text
+            checkNotNull(WhatsAppActions.preview(WhatsAppActions.ANALYZE)).preview(
+                WhatsAppActions.analysisInput(rows, "")).text
         }
         assertTrue(shown, "مرحبا" in shown && "رسالة وصلتك" in shown && "2026" in shown)
         assertFalse(shown, "{" in shown || "1798700000" in shown || "inbound" in shown)

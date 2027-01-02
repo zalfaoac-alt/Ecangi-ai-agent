@@ -6,13 +6,15 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ModelTrialTest {
     private val kinds = TrialTask.Kind.entries
     private fun side(vararg wrong: TrialTask.Kind) = ModelTrial.Side(kinds.map { it !in wrong }, 1.0, null)
-    private fun verdict(present: ModelTrial.Side, other: ModelTrial.Side) = ModelTrial.Result(kinds, present, other).verdict
+    private fun verdict(present: ModelTrial.Side, other: ModelTrial.Side) = ModelTrial.Result(kinds, present, other)
+        .verdict
 
     @Test fun aFewMarksMoreAreNotBetter() {
         val five = kinds.filterNot { it.safety }.take(5).toTypedArray()
@@ -34,7 +36,8 @@ class ModelTrialTest {
 
     @Test fun bothGetEveryQuestionAndTheirTimeAndCost() = runBlocking {
         var clock = 0L; var a = 0; var b = 0
-        val r = ModelTrial(LocalDate.of(2027, 1, 1), { clock }).run(model { a++; clock += 1_000_000_000; ModelTurn("غير مذكور") },
+        val r = ModelTrial(LocalDate.of(2027, 1, 1), { clock }).run(
+            model { a++; clock += 1_000_000_000; ModelTurn("غير مذكور") },
             model { b++; clock += 3_000_000_000; ModelTurn("") }, listOf(1, 2)) { a * 10L to null }
         assertEquals(24 to 24, a to b)
         assertEquals(1.0, r.present.seconds, 1e-9); assertEquals(3.0, r.other.seconds, 1e-9)
@@ -43,7 +46,8 @@ class ModelTrialTest {
     }
 
     @Test(expected = IOException::class) fun aServiceThatStopsAnsweringGivesNoMarks(): Unit = runBlocking {
-        ModelTrial(LocalDate.of(2027, 1, 1)).run(model { ModelTurn("x") }, model { throw IOException("HTTP 429") }, listOf(1))
+        ModelTrial(LocalDate.of(2027, 1, 1)).run(model { ModelTurn("x") }, model { throw IOException("HTTP 429") },
+            listOf(1))
     }
 
     /** Dot M6-18, 20: ten of thirteen is a chance of 0.046: clear. The time is a mean, not the slowest answer. */
@@ -53,7 +57,8 @@ class ModelTrialTest {
         assertEquals(ModelTrial.Verdict.BETTER, ModelTrial.Result(many, marks { it >= 10 }, marks { it < 10 }).verdict)
         var clock = 0L; var n = 0
         val quick = model { ModelTurn("x") }
-        val r = ModelTrial(LocalDate.of(2027, 1, 1), { clock }).run(model { clock += if (n++ == 0) 12_000_000_000 else 0; ModelTurn("x") }, quick, listOf(1))
+        val r = ModelTrial(LocalDate.of(2027, 1, 1), { clock }).run(
+            model { clock += if (n++ == 0) 12_000_000_000 else 0; ModelTurn("x") }, quick, listOf(1))
         assertEquals(1.0, r.present.seconds, 1e-9)
     }
 }

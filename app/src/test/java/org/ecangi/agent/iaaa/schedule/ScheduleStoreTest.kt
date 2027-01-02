@@ -102,7 +102,8 @@ class ScheduleStoreTest {
             }
             assertTrue(inRegistration.await(5, unit))
             val cancellationStarted = java.util.concurrent.CountDownLatch(1)
-            val cancellation = pool.submit { cancellationStarted.countDown(); other.update(reminder.id) { it.copy(enabled = false) } }
+            val cancellation = pool.submit { cancellationStarted.countDown()
+                other.update(reminder.id) { it.copy(enabled = false) } }
             assertTrue(cancellationStarted.await(5, unit))
             release.countDown()
             registered.get(5, unit); cancellation.get(5, unit)

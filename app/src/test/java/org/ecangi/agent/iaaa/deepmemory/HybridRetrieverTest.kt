@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -34,7 +35,8 @@ class HybridRetrieverTest {
     /** Dot M6-28, 30: the floor itself counts as near, and as many come back as were asked for. */
     @Test fun theFloorBelongsToWhatIsNear() {
         try {
-            HybridRetriever.near = HybridRetriever.Near { _, docs -> docs.map { if (it == "at") 0.22f else if (it == "under") 0.219f else null } }
+            HybridRetriever.near = HybridRetriever.Near { _, docs -> docs.map { if (it == "at") 0.22f else
+                if (it == "under") 0.219f else null } }
             assertEquals(listOf(1), HybridRetriever.meant("q", listOf("under", "at", "new")))
         } finally { HybridRetriever.near = null }
         assertEquals(listOf(0, 1), HybridRetriever.joined(listOf(listOf(0, 1, 2)), 2))

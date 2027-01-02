@@ -155,7 +155,8 @@ class SafePublicPageFetcher(
         return Hop(Page(
             original, extracted.text.isNotBlank(), code, extracted.text,
             if (extracted.text.isBlank()) "empty_body" else null,
-            extracted.contentLength, if (pdf) "pdf" else "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
+            extracted.contentLength, if (pdf) "pdf" else "jsoup", extracted.truncated, extracted.contentHash,
+                extracted.meta
         ), null)
     }
 

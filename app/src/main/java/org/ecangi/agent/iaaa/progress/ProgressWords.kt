@@ -8,14 +8,14 @@ internal object ProgressWords {
     const val MINUTE = 60_000L
     /** An obstacle or an important find is told at once, but two of them together are one message. */
     private const val APART = MINUTE
-    private const val LINE = 220
     /** Before two parts are finished there is nothing to reckon a remaining time from. */
     private const val ENOUGH_TO_RECKON = 2
 
     fun due(state: WorkLog.State, now: Long, every: Long): Boolean {
         if (state.events.isEmpty() || state.closed) return false
-        val last = state.said?.at ?: return state.events.any { it.kind == Kind.PLANNED } || now - state.started >= every
-        return now - last >= every || (now - last >= APART && state.events.any { it.at > last && urgent(it) })
+        val last = state.said?.at
+        return if (last == null) state.events.any { it.kind == Kind.PLANNED } || now - state.started >= every
+        else now - last >= every || (now - last >= APART && state.events.any { it.at > last && urgent(it) })
     }
 
     private fun urgent(e: WorkLog.Event) = e.kind == Kind.BLOCKED || e.kind == Kind.CHANGED ||
@@ -28,24 +28,17 @@ internal object ProgressWords {
         if (state.said == null && planned.isNotEmpty() && done == 0) return (listOf(head, tr("بدأتُ، وهذه خطتي:")) +
             planned.map { "• " + short(it.text) } + tr("غيّر فيها ما تريد، وأنا أكمل.")).joinToString("\n")
         val since = state.said?.at ?: 0
+        fun newest(kind: Kind) = state.events.lastOrNull { it.at > since && it.kind == kind }
         val found = state.events.filter { it.kind == Kind.FOUND && it.text.isNotBlank() }
         val best = found.lastOrNull { it.major } ?: found.lastOrNull()
-        return listOfNotNull(head, unread(state), if (state.unkept) tr("لم أستطع حفظ سجل هذا العمل على الهاتف، فقد لا يبقى ما وصلتُ إليه إن أُغلق Eagle.") else null,
+        return listOfNotNull(head, unread(state), unkept(state),
             if (planned.isEmpty()) null else searched(state, done, planned.size),
-            when {
-                best == null -> tr("لم أجد بعد ما يجيب عن سؤالك.")
-                found.none { it.at > since } && state.said != null ->
-                    tr("لا جديد منذ آخر رسالة. الأهم حتى الآن (لم يُراجع بعد): %s", short(best.text))
-                else -> tr("الأهم حتى الآن (لم يُراجع بعد): %s", short(best.text))
-            },
-            state.events.lastOrNull { it.at > since && it.kind == Kind.BLOCKED }?.let { tr("تعثّرتُ: %s", short(it.text)) },
-            state.events.lastOrNull { it.at > since && it.kind == Kind.CUT }?.let { tr("انقطع العمل ثم أكملتُه من حيث توقف.") },
-            state.events.lastOrNull { it.at > since && it.kind == Kind.CHANGED }?.let { tr("غيّرتُ الاتجاه كما طلبت: %s", short(it.text)) },
+            bestSoFar(best?.text, found.none { it.at > since } && state.said != null),
+            newest(Kind.BLOCKED)?.let { tr("تعثّرتُ: %s", short(it.text)) },
+            newest(Kind.CUT)?.let { tr("انقطع العمل ثم أكملتُه من حيث توقف.") },
+            newest(Kind.CHANGED)?.let { tr("غيّرتُ الاتجاه كما طلبت: %s", short(it.text)) },
             doing(state), remaining(state, now)).joinToString("\n")
     }
-
-    private fun unread(state: WorkLog.State): String? =
-        if (state.lost) tr("تعذّرت قراءة سجل ما سبق من هذا العمل، فهذه الأرقام لما بعده فقط.") else null
 
     /** One line for the lasting notice. */
     fun line(state: WorkLog.State): String {
@@ -92,7 +85,22 @@ internal object ProgressWords {
         else -> tr("%s دقيقة", m)
     }
 
-    private fun short(text: String): String = text.replace(Regex("\\s+"), " ").trim().let {
-        if (it.length <= LINE) it else it.take(LINE).substringBeforeLast(' ') + "…"
-    }
 }
+
+private const val LINE = 220
+
+private fun short(text: String): String = text.replace(Regex("\\s+"), " ").trim().let {
+    if (it.length <= LINE) it else it.take(LINE).substringBeforeLast(' ') + "…"
+}
+
+private fun bestSoFar(best: String?, old: Boolean): String = when {
+    best == null -> tr("لم أجد بعد ما يجيب عن سؤالك.")
+    old -> tr("لا جديد منذ آخر رسالة. الأهم حتى الآن (لم يُراجع بعد): %s", short(best))
+    else -> tr("الأهم حتى الآن (لم يُراجع بعد): %s", short(best))
+}
+
+private fun unkept(state: WorkLog.State): String? = if (!state.unkept) null else
+    tr("لم أستطع حفظ سجل هذا العمل على الهاتف، فقد لا يبقى ما وصلتُ إليه إن أُغلق Eagle.")
+
+private fun unread(state: WorkLog.State): String? =
+    if (state.lost) tr("تعذّرت قراءة سجل ما سبق من هذا العمل، فهذه الأرقام لما بعده فقط.") else null

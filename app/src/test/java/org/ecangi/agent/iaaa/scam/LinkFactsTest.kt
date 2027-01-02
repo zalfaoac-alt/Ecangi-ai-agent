@@ -13,7 +13,8 @@ class LinkFactsTest {
         assertEquals("paypal.com", l.looksLike)
         assertTrue(l.host.startsWith("xn--"))
         assertTrue(l.signs.any { "different alphabets" in it })
-        assertEquals("the same when it is written in its coded form", "paypal.com", one("https://${l.host}/x").looksLike)
+        assertEquals("the same when it is written in its coded form", "paypal.com", one("https://${l.host}/x")
+            .looksLike)
     }
 
     @Test fun theRealSiteStandsAfterTheAtAndBeforeThePath() {
@@ -31,12 +32,14 @@ class LinkFactsTest {
     @Test fun aNumberAndAManyPartedNameAreNamed() {
         assertTrue(one("http://185.12.9.4/pay").signs.any { "bare number" in it })
         assertTrue(one("https://dhl.com.track.parcel.info-pay.top/x").signs.any { "many parts" in it })
-        assertEquals(listOf("info-pay.top", "parcel.info-pay.top"), LinkFacts.registered("dhl.com.track.parcel.info-pay.top"))
+        assertEquals(listOf("info-pay.top", "parcel.info-pay.top"),
+            LinkFacts.registered("dhl.com.track.parcel.info-pay.top"))
         assertEquals(emptyList<String>(), LinkFacts.registered("185.12.9.4"))
     }
 
     @Test fun linksAreFoundWithoutHttpAndPlainWordsAreNot() {
-        assertEquals(listOf("bit.ly", "example.com"), LinkFacts.links("bit.ly/3xYz, ثم example.com. شكراً.").map { it.host })
+        assertEquals(listOf("bit.ly", "example.com"), LinkFacts.links("bit.ly/3xYz, ثم example.com. شكراً.")
+            .map { it.host })
         assertEquals(emptyList<LinkFacts.Link>(), LinkFacts.links("السعر 3.5 دولار. تمام"))
     }
 }

@@ -3,7 +3,9 @@ package org.ecangi.agent.cleanv2.components
 import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LongTasksPanelTest {

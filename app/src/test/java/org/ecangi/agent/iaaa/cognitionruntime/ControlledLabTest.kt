@@ -3,7 +3,10 @@ package org.ecangi.agent.iaaa.cognitionruntime
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.deepmemory.CommitGate
 import org.ecangi.agent.iaaa.improve.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
@@ -22,7 +25,8 @@ class ControlledLabTest {
         val history = requireNotNull(ImprovementHistory.restore(snapshot.records, snapshot.anchor))
         assertEquals(ControlledLab.baseline, history.active())
         assertTrue(snapshot.records.none { it.kind == ImprovementHistory.Kind.ACCEPTED })
-        assertEquals(ImprovementEngine.State.REFUSED, ControlledLab.review(reopened, weakness, StrategyKnob.entries.toSet()) { false }.state)
+        assertEquals(ImprovementEngine.State.REFUSED, ControlledLab.review(reopened, weakness,
+            StrategyKnob.entries.toSet()) { false }.state)
     }
 
     @Test fun discoveryUsesOnlyDeclaredSafeSandboxAndNeverRunsWhenStopped() = runBlocking {

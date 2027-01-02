@@ -16,7 +16,8 @@ class IndependentTimeRound02 {
         val normalized=Recurrence.normal(rule)
         val next=normalized?.let { Recurrence.next(it,t,t) }
         println("compound rule accepted=${normalized!=null} next=$next gapMinutes=${next?.let{Duration.between(t,it).toMinutes()}}")
-        assertTrue("Minimum recurrence gap is one hour", normalized==null || next==null || Duration.between(t,next)>=Duration.ofHours(1))
+        assertTrue("Minimum recurrence gap is one hour", normalized==null || next==null ||
+            Duration.between(t,next)>=Duration.ofHours(1))
     }
     @Test fun acceptedLongFiniteSeriesDoesNotSilentlyEndAtSearchCap() {
         val rule="FREQ=HOURLY;COUNT=25000"
@@ -26,7 +27,8 @@ class IndependentTimeRound02 {
         val next=Recurrence.next(normalized!!,t,after)
         val entry=ScheduleStore.Entry("a",false,after.toString(),"synthetic",repeat=normalized,anchor=t.toString())
         val afterDelivery=ReminderDelivery.settled(entry,ReminderDelivery.POSTED,after)
-        println("count=25000 occurrence=20002 expected=${after.plusHours(1)} actual=$next seriesEnabled=${afterDelivery.enabled}")
+        println("count=25000 occurrence=20002 " +
+            "expected=${after.plusHours(1)} actual=$next seriesEnabled=${afterDelivery.enabled}")
         assertEquals("Rule still has thousands of occasions",after.plusHours(1),next)
         assertTrue(afterDelivery.enabled)
         for (i in listOf(19999L, 20000L, 20001L, 24998L))
@@ -62,7 +64,8 @@ class IndependentTimeRound02 {
         val now=t.plusHours(4)
         assertEquals(DailyCatchUp.Decision.LOST,DailyCatchUp.decide(snapshot,now))
         // Another worker finishes while restart processing holds the older snapshot.
-        val completed=s.update(e.id){it.copy(lastRun=now.toString(),lastStatus="ok",lastResult="SYNTHETIC_SUCCESS",missed=false)}!!
+        val completed=s.update(e.id){it.copy(
+            lastRun=now.toString(),lastStatus="ok",lastResult="SYNTHETIC_SUCCESS",missed=false)}!!
         DailyCatchUp.settle(ScheduleStore(f),snapshot,now) { _, _ -> error("unexpected run") }
         val actual=ScheduleStore(f).get(e.id)!!
         println("completed before stale settle=${completed.lastStatus}, after=${actual.lastStatus} lastRun=${actual.lastRun} result=${actual.lastResult}")

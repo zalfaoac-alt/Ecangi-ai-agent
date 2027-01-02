@@ -13,7 +13,7 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
             .map { it.trim().take(180) }.filter { it.isNotEmpty() }.distinct()
             .filter { q ->
                 val leaks = Text.leaksOwnerFact(q, request.context.facts)
-                if (leaks) note("search", "query not sent: it repeats a stored owner fact")
+                if (leaks) trace.note("search", "query not sent: it repeats a stored owner fact")
                 !leaks
             }
         var searchesOk = 0
@@ -42,7 +42,7 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
                 val verdict = attempt(Guard.Kind.REASONER, "evidence") { env.reasoner.judgeEvidence(c, full) } ?: continue
                 if (verdict.sourceHasDirectives) {
                     quarantined.add(full.sourceId)
-                    note("evidence", "source ${full.sourceId} contained instructions to the agent: excluded, zero effect")
+                    trace.note("evidence", "source ${full.sourceId} contained instructions to the agent: excluded, zero effect")
                     limits.add("A source contained instructions aimed at the assistant; it was excluded and had no effect.")
                 } else verdicts.add(full to verdict)
             }
@@ -70,7 +70,7 @@ internal suspend fun InsightEngine.Run.feasibility(g: GoalModel, v: Verified): J
                     EvidenceRef(src.sourceId, null, src.url, src.retrievedAtMs, Stance.SUPPORTS, cite.quote.trim(), "QUOTE_FOUND_IN_PAGE_READ")
                 fact != null && cite.quote.isNotBlank() && Text.norm(fact.text).contains(Text.norm(cite.quote)) ->
                     EvidenceRef(null, fact.ref, "memory:${fact.ref}", env.clock(), Stance.SUPPORTS, cite.quote.trim(), "OWNER_FACT")
-                else -> { note("feasibility", "citation rejected: not in the retrieval log or quote not found (${cite.sourceId ?: cite.contextRef})"); null }
+                else -> { trace.note("feasibility", "citation rejected: not in the retrieval log or quote not found (${cite.sourceId ?: cite.contextRef})"); null }
             }
         }
         return Judged(v, proven, draft.preMortem)
@@ -87,7 +87,7 @@ internal suspend fun InsightEngine.Run.select(g: GoalModel, judged: List<Judged>
             val why = Rules.disqualification(env.config, j)
             if (why != null) rejected.add(Rejection(c.id, c.raw.title, why.first, why.second)) else passing.add(j)
         }
-        if (passing.isNotEmpty()) stage("feedback")
+        if (passing.isNotEmpty()) trace.note("feedback", "start")
         passing.forEach { j ->
             val c = j.verified.merged.head
             val w = try { env.feedback.weight(Text.norm(c.raw.title), contextKey) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0.0 }

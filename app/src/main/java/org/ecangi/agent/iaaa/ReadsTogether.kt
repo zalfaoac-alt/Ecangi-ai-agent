@@ -14,7 +14,8 @@ internal object ReadsTogether {
     private val READS = setOf("web_search", "read_web_page")
 
     /** The calls at the start of a batch that may go out together, each once; empty when there is nothing to gain. */
-    fun of(calls: List<NativeToolCall>, seen: Set<String>, policy: RunPolicy, permits: (String) -> Boolean): List<NativeToolCall> =
+    fun of(calls: List<NativeToolCall>, seen: Set<String>, policy: RunPolicy, permits: (String) ->
+        Boolean): List<NativeToolCall> =
         calls.takeWhile { call ->
             val arguments = StrictJson.objectOrNull(call.arguments) ?: JSONObject()
             call.name in READS && permits(call.name) && !policy.searchNeedsApproval(call.name, arguments) &&
@@ -22,6 +23,7 @@ internal object ReadsTogether {
         }.distinctBy { it.name + ":" + it.arguments }.filter { it.name + ":" + it.arguments !in seen }
             .takeIf { it.size > 1 }.orEmpty()
 
-    suspend fun run(calls: List<NativeToolCall>, execute: suspend (NativeToolCall) -> ToolExecutionRecord): Map<String, ToolExecutionRecord> =
+    suspend fun run(calls: List<NativeToolCall>, execute: suspend (NativeToolCall) -> ToolExecutionRecord): Map<String,
+        ToolExecutionRecord> =
         coroutineScope { calls.map { call -> async { call.id to execute(call) } }.awaitAll().toMap() }
 }

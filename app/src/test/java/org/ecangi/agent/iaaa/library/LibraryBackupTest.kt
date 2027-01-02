@@ -8,7 +8,11 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackupSlots
 import org.ecangi.agent.iaaa.deepmemory.PhonePlace
 import org.ecangi.agent.iaaa.deepmemory.RecoveryCode
 import org.ecangi.agent.iaaa.deepmemory.RecoveryKeyring
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -44,7 +48,8 @@ class LibraryBackupTest {
         assertEquals(LibraryBackup.Restored(3, 0, 0), LibraryBackup.restore(fresh, read))
         assertEquals(library.item("r1"), fresh.item("r1"))
         assertEquals(library.pages("r1"), fresh.pages("r1"))
-        assertEquals("a second time changes nothing", LibraryBackup.Restored(0, 3, 0), LibraryBackup.restore(fresh, read))
+        assertEquals("a second time changes nothing", LibraryBackup.Restored(0, 3, 0),
+            LibraryBackup.restore(fresh, read))
     }
 
     @Test fun aLargeLibraryIsManyFilesAndAChangeWritesOnlyItsOwn() {
@@ -65,7 +70,8 @@ class LibraryBackupTest {
         val good = files()
         library.keep(LibraryFixture.item("new", at = 99), emptyList())
         val cut = object : MemoryBackupSlots.Place by place {
-            override fun write(name: String, bytes: ByteArray) { place.write(name, bytes.copyOf(20)); throw IOException("cut") }
+            override fun write(name: String, bytes: ByteArray) { place.write(name, bytes.copyOf(20))
+                throw IOException("cut") }
         }
         assertThrows(IOException::class.java) { write(cut) }
         assertTrue(files().containsAll(good))
@@ -117,12 +123,16 @@ class LibraryBackupTest {
         assertEquals(0, LibraryBackup.restore(library, read).added)
     }
 
-    /** D2-04: cut at every single step of a copy of many parts, over an older one; each time both old and new are judged. */
+    /**
+     * D2-04: cut at every single step of a copy of many parts, over an older one; each time both old and new are
+     * judged.
+     */
     @Test fun aCutAtAnyStepOfManyPartsLosesNothingAndIsNeverCalledWholeWhenItIsNot() {
         fill(4, chars = 1_500_000); write()
         val before = library.all().map { it.id }.toSet()
         val start = dir.listFiles().orEmpty().associate { it.name to it.readBytes() }
-        library.keep(LibraryFixture.item("r0", at = 50, report = "renewed"), listOf(LibraryFixture.page("y".repeat(1_500_000))))
+        library.keep(LibraryFixture.item("r0", at = 50, report = "renewed"),
+            listOf(LibraryFixture.page("y".repeat(1_500_000))))
         library.keep(LibraryFixture.item("r9", at = 99), listOf(LibraryFixture.page("z".repeat(1_500_000))))
         var step = 0
         var finished = false

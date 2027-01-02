@@ -7,7 +7,8 @@ import java.net.URI
 import java.util.Locale
 
 /** Only bounded, local presentation data; not a second copy of arguments, content or tool output. */
-internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null, val identity: String? = null)
+internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null,
+    val identity: String? = null)
 
 internal object LiveToolReceipts {
     private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
@@ -25,7 +26,8 @@ internal object LiveToolReceipts {
             ?.takeIf(org.ecangi.agent.iaaa.SavedOutputName::isValid)?.let { LiveReceiptTarget(name = it) }
         LiveTool.READ_DOCUMENT -> args?.string("filename")?.trim()?.let(::documentReadLeaf)
             ?.let { LiveReceiptTarget(name = it) }
-        LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
+        LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let {
+            LiveReceiptTarget(format = it) }
         LiveTool.EDIT_DOCUMENT -> args?.string("file")?.substringAfterLast('.')?.lowercase()?.takeIf(formats::contains)
             ?.let { LiveReceiptTarget(format = it) }
         LiveTool.READ_WEB_PAGE -> null
@@ -34,14 +36,17 @@ internal object LiveToolReceipts {
         }
     }
 
-    fun classify(tool: LiveTool, started: Boolean, target: LiveReceiptTarget?, transportSuccess: Boolean, raw: String): Decision {
+    fun classify(tool: LiveTool, started: Boolean, target: LiveReceiptTarget?, transportSuccess: Boolean,
+        raw: String): Decision {
         if (!transportSuccess) return when (raw) {
             "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "URL_NOT_FROM_SEARCH_OR_USER_DENIED" ->
                 Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
             "WAITS_FOR_OWNER" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
             "APPROVAL_PREVIEW_TOO_LARGE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_PREVIEW_TOO_LARGE)
-            "OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY" -> Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
-            "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL", "FINANCIAL_ACTIONS_DISABLED", "OWNER_ABSOLUTE_BAN" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
+            "OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY" ->
+                Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
+            "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL", "FINANCIAL_ACTIONS_DISABLED", "OWNER_ABSOLUTE_BAN" ->
+                Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
             "INVALID_ARGUMENT_JSON" -> Decision(LivePhase.FAILED, reason = LiveReason.INVALID_INPUT)
             else -> if (started && tool.writes) Decision(LivePhase.UNVERIFIED, reason = LiveReason.OUTCOME_UNKNOWN)
                 else Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
@@ -55,7 +60,8 @@ internal object LiveToolReceipts {
         }
         if (tool == LiveTool.MOVE_PHOTOS && gateCode == "NOT_APPROVED")
             return Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
-        if (receipt.opt("ok") == false || receipt.has("error")) return Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
+        if (receipt.opt("ok") == false || receipt.has("error")) return Decision(
+            LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
         return when (tool) {
             LiveTool.SAVE_FILE -> saved(receipt, target)
             LiveTool.CREATE_DOCUMENT, LiveTool.EDIT_DOCUMENT -> created(receipt, target)
@@ -110,13 +116,15 @@ internal object LiveToolReceipts {
         val checks = receipt.optJSONArray("checks") ?: return missing()
         val first = checks.opt(0) as? String ?: return missing()
         val kind = when (format) {
-            "md", "html" -> if (checks.length() == 1 && first == "UTF-8 text read back") LiveEvidenceKind.TEXT_READ_BACK else return missing()
+            "md", "html" -> if (checks.length() == 1 &&
+                first == "UTF-8 text read back") LiveEvidenceKind.TEXT_READ_BACK else return missing()
             "pdf" -> if (checks.length() == 2 && first == "PDF header" &&
                 (checks.opt(1) as? String)?.matches(Regex("PDF: [1-9][0-9]{0,6} pages")) == true)
                 LiveEvidenceKind.PDF_STRUCTURE else return missing()
             "csv" -> if (checks.length() == 1 && first.matches(Regex("CSV: [0-9]{1,7} rows")))
                 LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
-            "json" -> if (checks.length() == 1 && first == "JSON parsed") LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
+            "json" -> if (checks.length() == 1 && first == "JSON parsed") LiveEvidenceKind.DOCUMENT_STRUCTURE else
+                return missing()
             "docx", "xlsx", "pptx" -> if (checks.length() == 2 && first == "Office ZIP opened" &&
                 (checks.opt(1) as? String)?.matches(OFFICE_READ_BACK) == true)
                 LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
@@ -128,10 +136,12 @@ internal object LiveToolReceipts {
 
     private fun read(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
         if (receipt.string("status") == "error") return failed()
-        val name = receipt.string("filename")?.takeIf(org.ecangi.agent.iaaa.SavedOutputName::isValid) ?: return missing()
+        val name = receipt.string("filename")?.takeIf(org.ecangi.agent.iaaa.SavedOutputName::isValid) ?:
+            return missing()
         if (target?.name != null && target.name != name) return missing()
         if (name.endsWith(".pdf")) {
-            if (target?.name != name || receipt.string("status") != "ok" || receipt.string("format") != "pdf") return missing()
+            if (target?.name != name || receipt.string("status") != "ok" ||
+                receipt.string("format") != "pdf") return missing()
             val bytes = receipt.count("size", maximumDocumentBytes)?.takeIf { it > 0 } ?: return missing()
             val text = receipt.string("content")?.takeIf { it.isNotBlank() && it.length <= 100_000 } ?: return missing()
             val coverage = receipt.optJSONObject("coverage") ?: return missing()

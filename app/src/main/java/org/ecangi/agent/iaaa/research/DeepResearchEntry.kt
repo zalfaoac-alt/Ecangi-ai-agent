@@ -23,7 +23,8 @@ internal object DeepResearchEntry {
             handoff?.invoke(question, subject)?.let { return it }
         return DeepResearchEngine(provider, search, read, dispatch = dispatch, maxToolCalls = budget,
             arithmetic = tools["arithmetic"] ?: ArithmeticNativeTool(),
-            library = { asked -> EarlierResearch.of(tools[org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME], asked) }).runAccepted(researchRequest(question, subject), lessons)
+            library = { asked -> EarlierResearch.of(tools[org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME],
+                asked) }).runAccepted(researchRequest(question, subject), lessons)
     }
 
     private fun unavailable() = AgentAnswer(

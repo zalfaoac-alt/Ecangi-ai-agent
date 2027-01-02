@@ -71,7 +71,8 @@ internal object ExecutionOutcomeGuard {
             val document = r.name == "create_document" || r.name == "edit_document"
             val proof = if (document) DocumentProof.parse(j) else null
             val name = (if (document) proof?.name else j?.opt("filename") as? String)?.takeIf { n ->
-                n.isNotBlank() && n.length <= 255 && n.none { it.isISOControl() || it == '/' || it == '\\' || it == '[' || it == ']' ||
+                n.isNotBlank() && n.length <= 255 && n.none { it.isISOControl() || it == '/' || it == '\\' ||
+                    it == '[' || it == ']' ||
                     Character.getType(it) == Character.FORMAT.toInt() }
             }
             val saved = name != null && j?.opt("saved") == true &&
@@ -117,13 +118,16 @@ internal object ExecutionOutcomeGuard {
         // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording
         // is not kept.
         val replace = failedish || nativeReminderReport || outcomes.any {
-            (it.record.name == "composio_execute" && !readWithData(it)) || it.status == Status.UNCONFIRMED || launch(it) != null
+            (it.record.name == "composio_execute" && !readWithData(it)) || it.status == Status.UNCONFIRMED ||
+                launch(it) != null
         }
         val declined = outcomes.isNotEmpty() && outcomes.all { it.record.output == ApprovalPolicy.DENIED_BY_OWNER }
         val header = when {
             !failedish -> null
-            outcomes.isEmpty() -> l("⚠️ لم يُنفَّذ شيء مما طُلب.", "⚠️ Rien de ce qui était demandé n’a été fait.", "⚠️ Nothing that was asked was done.")
-            declined -> l("✋ رفضتَ، فلم يُنفَّذ شيء.", "✋ Vous avez refusé, rien n’a été fait.", "✋ You declined, so nothing was done.")
+            outcomes.isEmpty() -> l("⚠️ لم يُنفَّذ شيء مما طُلب.", "⚠️ Rien de ce qui était demandé n’a été fait.",
+                "⚠️ Nothing that was asked was done.")
+            declined -> l("✋ رفضتَ، فلم يُنفَّذ شيء.", "✋ Vous avez refusé, rien n’a été fait.",
+                "✋ You declined, so nothing was done.")
             outcomes.all { it.status == Status.FAILED } -> l("⚠️ فشل التنفيذ.", "⚠️ L’exécution a échoué.", "⚠️ Execution failed.")
             else -> l("⚠️ لم يكتمل التنفيذ.", "⚠️ Exécution incomplète.", "⚠️ Execution incomplete.")
         }
