@@ -50,8 +50,8 @@ object ExecutionTools {
         return if (attended) owner else owner + PhoneIntents.Unattended
     }
 
-    /** Names and descriptions, for the planner. */
-    fun offered(context: Context): Map<String, String> = available(context).associate { it.definition.name to it.definition.description }
+    /** Names and contracts (the arguments each one takes), for the planner. */
+    fun offered(context: Context): Map<String, JSONObject> = available(context).associate { it.definition.name to it.definition.parameters }
 
     fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = { name, args: JSONObject ->
         val tool = pick(available(context), name)

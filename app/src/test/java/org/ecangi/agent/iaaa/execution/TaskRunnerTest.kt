@@ -67,6 +67,18 @@ class TaskRunnerTest {
             t.audit.map { it.event })
     }
 
+    /** GPT G29-01: a video sent to a paid service, or a search, never leaves alone for a task he did not ask for in words. */
+    @Test fun aTaskWithoutHisWordsDoesNotRunAloneInTheBackground() = runBlocking {
+        for (tool in listOf("youtube_video", "web_search")) {
+            val t = store.create("goal", "", listOf(step(tool))); store.apply(t.id, TaskMachine.Event.QUEUE)
+            val never: StepExecutor = { _, _ -> throw AssertionError("$tool left without his words") }
+            assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, t.id, "w", away, never))
+            val asked = queued(tool)
+            TaskRunner.advance(store, asked, "w", away, exec(searchOk))
+            assertEquals(tool, calls.last())
+        }
+    }
+
     @Test fun privateReadStepsCannotReachTheExecutorWhenUnattended() = runBlocking {
         val privateTools = listOf("recall", "read_saved_file", "read_document", "project_list", "list_schedules")
         for (tool in privateTools) {

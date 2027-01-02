@@ -55,7 +55,7 @@ class ExecutionModule(context: Context) : AgentModule {
             "Give the plan: {\"goal\",\"steps\":[{\"title\",\"tool\",\"args\",\"check\"}]}, each step one tool call, at most 20. " +
             "Steps that change something wait for the owner's approval.",
             """{"type":"object","properties":{"goal":{"type":"string"},"steps":{"type":"array","items":{"type":"object"}}},"required":["goal","steps"]}""") { a ->
-            val offered = ExecutionTools.offered(app).keys
+            val offered = ExecutionTools.offered(app)
             when (val plan = TaskPlanner.check(a.toString(), offered)) {
                 is TaskPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is TaskPlanner.Result.Ok -> {
@@ -71,11 +71,11 @@ class ExecutionModule(context: Context) : AgentModule {
             }
         },
         tool("goal_plan", "Plan a larger GOAL the owner set as several tasks that may wait for each other: " +
-            "{\"goal\",\"criteria\"(how we know it is achieved),\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"+\"reason\"(only when replanning an existing goal)," +
+            "{\"goal\",\"criteria\"(how we know it is achieved),\"deadline\":\"YYYY-MM-DD\" or with the hour he gave \"YYYY-MM-DDTHH:MM\"(optional),\"goal_id\"+\"reason\"(only when replanning an existing goal)," +
             "\"tasks\":[{\"goal\",\"priority\":\"high|normal|low\",\"after\":[task numbers it waits for, 1 = first],\"steps\":[...]}]}. " +
             "At most 8 tasks. Each task's actions still wait for the owner's approval; a new plan after a failure is approved again.",
             """{"type":"object","properties":{"goal":{"type":"string"},"criteria":{"type":"string"},"reason":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
-            when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app).keys)) {
+            when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app))) {
                 is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is GoalPlanner.Result.Ok -> {
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
@@ -89,14 +89,14 @@ class ExecutionModule(context: Context) : AgentModule {
                     val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put("criteria", ExecutionStore.clean(criteria, 500)).put("reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put("created", old?.created ?: 0).toString()
                     val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
                     val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
-                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata, project = project) {
+                        owner, plan.goalId, version, plan.deadline ?: old?.deadline, goalMetadata = metadata, project = project) {
                         t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
                         // A step that may be acting now is settled first — never two plans at once, never a repeat.
                         ?: return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
                             "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")
                     goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() },
                         GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
-                        plan.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
+                        plan.deadline ?: old?.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
                     ExecutionTasks.schedule(app)
                     JSONObject().put("goalId", plan.goalId).put("planVersion", version).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
                         .put("note", "Saved as ${saved.size} tasks (plan v$version${if (version > 1) ", the previous plan's waiting tasks were cancelled" else ""}). " +

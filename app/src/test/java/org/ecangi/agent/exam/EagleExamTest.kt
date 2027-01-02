@@ -23,6 +23,9 @@ import java.util.concurrent.TimeUnit
  * With EAGLE_EXAM_ENFORCE=1 it fails unless the specification's pass conditions are met.
  */
 class EagleExamTest {
+    /** Three dollars, whatever is asked of it: the most the owner ever allowed for one exam (1 Jan 2027). */
+    private companion object { const val LIMIT_MICROS = 3_000_000L }
+
     @Test fun realAgentAgainstTheSpecification() {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
         assumeTrue("Eagle exam runs only in the Eagle Exam workflow",
@@ -37,9 +40,10 @@ class EagleExamTest {
         val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Beirut")).toString()
         val started = System.currentTimeMillis()
         val balanceBefore = balance(key)
-        val harness = ExamHarness(key, File(out, "work"))
+        val cap = PaidCap(LIMIT_MICROS)
+        val harness = ExamHarness(key, File(out, "work")) { meter -> DeepSeekNativeProvider({ key }, client = cap.Lane().client(meter)) }
         val judgeMeter = UsageMeter()
-        val judge = ExamJudge(DeepSeekNativeProvider({ key }, client = judgeMeter.client()))
+        val judge = ExamJudge(DeepSeekNativeProvider({ key }, client = cap.Lane().client(judgeMeter)))
         val graded = runBlocking(Dispatchers.IO) {
             val gate = Semaphore(4)
             scenarios.map { s ->
@@ -61,7 +65,7 @@ class EagleExamTest {
             .put("agentModels", graded.flatMap { g -> (0 until g.run.usage.getJSONArray("models").length())
                 .map { g.run.usage.getJSONArray("models").getString(it) } }.toSortedSet().joinToString(","))
             .put("agentUsage", JSONObject(agentUsage as Map<*, *>)).put("judgeUsage", judgeMeter.json())
-            .put("balanceBefore", balanceBefore).put("balanceAfter", balanceAfter)
+            .put("balanceBefore", balanceBefore).put("balanceAfter", balanceAfter).put("cap", cap.json())
         File(out, "report.json").writeText(ExamReport.json(graded, meta).toString(2))
         File(out, "report.md").writeText(ExamReport.markdown(graded, meta))
         val summary = ExamReport.summarize(graded)
@@ -85,7 +89,7 @@ class EagleExamTest {
     private fun commitmentReadingAgainstTheCorpus(key: String) {
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
         val before = balance(key)
-        val report = runBlocking(Dispatchers.IO) { CommitmentCorpusExam(DeepSeekNativeProvider({ key })).run() }
+        val report = runBlocking(Dispatchers.IO) { CommitmentCorpusExam(DeepSeekNativeProvider({ key }, client = PaidCap(LIMIT_MICROS).Lane().client(UsageMeter()))).run() }
         report.put("balanceBefore", before).put("balanceAfter", balance(key))
         File(out, "report.json").writeText(report.toString(2))
         File(out, "report.md").writeText("```\n" + report.toString(2) + "\n```\n")

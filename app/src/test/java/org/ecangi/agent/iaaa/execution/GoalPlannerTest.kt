@@ -2,10 +2,12 @@ package org.ecangi.agent.iaaa.execution
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
+import java.time.Instant
 import java.time.ZoneId
 
 class GoalPlannerTest {
-    private val offered = setOf("web_search", "read_web_page", "save_to_file")
+    private val offered = listOf("web_search", "read_web_page", "save_to_file").associateWith { JSONObject() }
     private fun task(goal: String, after: String = "[]", priority: String = "normal", tool: String = "web_search") =
         """{"goal":"$goal","priority":"$priority","after":$after,"steps":[{"title":"t","tool":"$tool","args":{},"check":"c"}]}"""
     private fun plan(vararg tasks: String, extra: String = "") = """{"goal":"Finance file"$extra,"tasks":[${tasks.joinToString(",")}]}"""
@@ -44,5 +46,34 @@ class GoalPlannerTest {
     @Test fun replanningKeepsTheGoalId() {
         val r = GoalPlanner.check(plan(task("again"), extra = ""","goal_id":"abcd-1234-efgh""""), offered) as GoalPlanner.Result.Ok
         assertEquals("abcd-1234-efgh", r.goalId)
+    }
+
+    private fun deadline(value: String) = (GoalPlanner.check(plan(task("a"), extra = ""","deadline":$value"""), offered,
+        ZoneId.of("Asia/Beirut")) as? GoalPlanner.Result.Ok)?.let { it.deadline?.let(Instant::ofEpochMilli)?.toString() ?: "none" }
+
+    /** GPT G26-01: the hour and the zone he gave were cut off, and the goal ended hours later than he said. */
+    @Test fun theDeadlineKeepsTheHourAndZoneHeGave() {
+        assertEquals("2026-12-31T21:59:00Z", deadline("\"2026-12-31\""))
+        assertEquals("2026-12-31T07:30:00Z", deadline("\"2026-12-31T09:30\""))
+        assertEquals("2026-12-31T07:30:00Z", deadline("\"2026-12-31 09:30\""))
+        assertEquals("2026-12-31T09:30:00Z", deadline("\"2026-12-31T09:30:00Z\""))
+        assertEquals("2026-12-31T14:30:00Z", deadline("\"2026-12-31T09:30-05:00\""))
+        assertEquals("2026-12-31T14:30:00Z", deadline("\"2026-12-31T09:30-05:00[America/New_York]\""))
+        assertEquals("none", deadline("null")); assertEquals("none", deadline("\"\""))
+    }
+
+    @Test fun aDeadlineThatCannotBeReadWholeIsRefusedNotCut() {
+        listOf("\"2026-12-31 in the evening\"", "\"2026-12-31T25:00\"", "\"2026-12-31T09:30 Beirut\"", "\"2026-02-30\"", "20261231", "true")
+            .forEach { assertNull(it, deadline(it)) }
+    }
+
+    /** GPT G27-01: "2", 2.9 and true were read as a number, and the order of the tasks was guessed. */
+    @Test fun aLinkThatIsNotAWholeNumberIsRefused() {
+        listOf("[\"1\"]", "[1.9]", "[true]", "[null]", "1", "\"1\"", "{\"task\":1}", "[0]", "[-1]", "[9999999999]").forEach {
+            val r = GoalPlanner.check(plan(task("a"), task("b", it)), offered)
+            assertTrue(it, r is GoalPlanner.Result.Rejected && r.reasons.single().contains("whole numbers"))
+        }
+        val none = GoalPlanner.check(plan(task("a"), task("b", "null")), offered) as GoalPlanner.Result.Ok
+        assertEquals(emptyList<Int>(), none.items[1].after)
     }
 }

@@ -46,7 +46,8 @@ object TaskRunner {
 
         if (ExecutionPolicy.needsApproval(task, step, env.now))   // checked right before it runs, against exactly these arguments
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: ${level(step.tool)}")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
-        if (!env.attended && !ExecutionPolicy.backgroundAllowed(step.tool))
+        // Alone in the background only for what he asked in his own words: a task without them waits for him.
+        if (!env.attended && (task.ownerText.isBlank() || !ExecutionPolicy.backgroundAllowed(step.tool)))
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
         val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
