@@ -44,4 +44,13 @@ class PagePiecesTest {
         val text = "a".repeat(700) + "\n\n" + "b".repeat(200) + "\n" + "c".repeat(300)
         assertTrue(PagePieces.of(listOf(page("a", text)), size = 1_000).flatten().first().text.trimEnd().endsWith("a"))
     }
+
+    /** Dot M5-01, M5-02, M5-05. */
+    @Test fun theSizesHoldAtTheVeryLetterTheyName() {
+        assertEquals(1, PagePieces.of(listOf(page("a", "x".repeat(24_000)))).flatten().size)
+        assertEquals(2, PagePieces.of(listOf(page("a", "x".repeat(24_001)))).flatten().size)
+        val quote = "Five"
+        assertEquals("a".repeat(350) + quote, PagePieces.around("a".repeat(900) + quote, quote))
+        assertEquals("aaaaaa ", PagePieces.of(listOf(page("a", "aaaaaa bbbbbbbbb")), size = 10).flatten().first().text)
+    }
 }

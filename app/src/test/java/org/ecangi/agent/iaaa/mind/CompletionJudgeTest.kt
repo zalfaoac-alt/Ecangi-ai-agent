@@ -75,4 +75,12 @@ class CompletionJudgeTest {
         val asked = CompletionJudge.request(CompletionJudge.Finding(listOf("the price", "the date")))!!
         assertTrue(asked.indexOf("the price") in 0 until asked.indexOf("the date"))
     }
+
+    /** Dot M4-21, M4-25. */
+    @Test fun aLongAnswerIsCheckedAndBothSidesOfAContradictionAreQuoted() {
+        assertFalse(CompletionJudge.needed("x".repeat(1_200), emptyList()))
+        assertTrue(CompletionJudge.needed("x".repeat(1_201), emptyList()))
+        val said = CompletionJudge.request(CompletionJudge.Finding(contradictions = setOf(linkedSetOf("It is open.", "It is closed."))))!!
+        assertTrue(said, "- Cannot all be true: \"It is open.\" / \"It is closed.\"" in said)
+    }
 }

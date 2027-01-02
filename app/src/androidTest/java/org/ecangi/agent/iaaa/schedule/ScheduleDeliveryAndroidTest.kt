@@ -100,7 +100,10 @@ class ScheduleDeliveryAndroidTest {
     }
 
     @Test fun aTimeZoneChangeReplansTheAlarmAtTheSameLocalTime() {
-        val at = LocalDateTime.now().plusHours(5).withSecond(0).withNano(0)
+        // Run 53235881071 began at 3:00 sharp, and an alarm another test had left stood at 8:00 too: a time nobody holds.
+        val held = ourAlarms()
+        val at = generateSequence(LocalDateTime.now().plusHours(5).withSecond(0).withNano(0)) { it.plusMinutes(1) }
+            .first { millis(it, ZoneId.systemDefault()) !in held }
         ScheduledWorker.plan(ctx, entry(at))
         val before = millis(at, ZoneId.systemDefault())
         assertTrue(before in ourAlarms())

@@ -103,4 +103,13 @@ class ResearchPlanTest {
         while (p.state == State.OPEN) { p.dry++; looks++; endless.judged("""{"parts":[{"n":1,"state":"open","next":"way $looks"}]}""", endless.open) }
         assertEquals("even a judge that never tires comes to an end", 8, looks)
     }
+
+    /** Dot M5-09, M5-12. */
+    @Test fun theJudgeSeesEverySearchAndEveryIdeaApart() {
+        val plan = plan("who")
+        plan.parts.single().searches += listOf("first, old", "second")
+        plan.parts.single().ideas += listOf("the archive, in French", "the court")
+        val asked = ResearchPlanPrompts.judge("q", plan)
+        assertTrue(asked, "  searched: first, old; second\n" in asked && "  ideas: the archive, in French; the court\n" in asked)
+    }
 }

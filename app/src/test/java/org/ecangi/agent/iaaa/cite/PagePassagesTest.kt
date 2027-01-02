@@ -37,4 +37,30 @@ class PagePassagesTest {
         val near = PagePassages.adjacent("Exchange rates\n\nCentral bank\n\nEuro\n\n96,370.33 LBP", setOf("96370.33")).toList()
         assertTrue(near.toString(), near.any { it.startsWith("Exchange rates") })
     }
+
+    private fun near(claim: String, text: String) = PagePassages(mapOf("p" to text)).near(claim, "p", emptyList())
+
+    /** Dot M4-08, M4-09, M4-10: the limits hold at the very letter they name. */
+    @Test fun aPassageAtTheLimitStillCounts() {
+        val short = "The hotel is closed."
+        assertEquals(20 to listOf(short), short.length to near("hotel closed", short))
+        val long = "Cedar " + "hotel ".repeat(198) + "owns."
+        assertEquals(1_199 to listOf(long), long.length to near("cedar hotel owns", long))
+        val longest = long.dropLast(1) + "s."
+        assertEquals(1_200 to listOf(longest), longest.length to near("cedar hotel ownss", longest))
+        val cell = "Euro\n\n96,370.33 LBP"
+        val table = "words only.\n".repeat(9_000).take(100_000 - cell.length - 2) + "\n\n" + cell
+        assertEquals(100_000, table.length)
+        assertTrue(near("Euro 96,370.33", table + "\n\nAfter").single().endsWith("LBP"))
+    }
+
+    /** Dot M4-15, M4-16. */
+    @Test fun aTableReachesAsFarAsItSays() {
+        val rows = "Rate 11 here\n" + "word\n".repeat(14) + "Rate 22 there"
+        assertEquals(listOf(rows), PagePassages.adjacent(rows, setOf("11", "22")).toList())
+        fun wide(n: Int) = "Rate 11 " + "x".repeat(n - 8 - 1 - 13) + "\nRate 22 there"
+        assertEquals(700, wide(700).length)
+        assertEquals(1, PagePassages.adjacent(wide(700), setOf("11", "22")).count())
+        assertEquals(0, PagePassages.adjacent(wide(701), setOf("11", "22")).count())
+    }
 }

@@ -42,4 +42,11 @@ class WhatIfTest {
         assertEquals(5, out.getJSONArray("turning_points").length())
         assertEquals(6, out.getInt("turning_points_in_all"))
     }
+
+    /** Dot M6-09: four places after the point. */
+    @Test fun aThirdIsGivenWithFourPlaces() {
+        val out = run(WhatIf.SCENARIOS, JSONObject("""{"quantities":[{"name":"n","base":0},{"name":"part","base":0,"causes":{"n":0.33333333}}],
+            "outcome":"part","scenarios":{"one":{"n":1}}}"""))
+        assertEquals(0.3333, out.getJSONArray("ranked").getJSONObject(0).getDouble("part"), 1e-9)
+    }
 }

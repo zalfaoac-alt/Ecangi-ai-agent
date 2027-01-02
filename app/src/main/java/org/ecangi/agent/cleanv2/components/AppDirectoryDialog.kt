@@ -38,7 +38,8 @@ import org.ecangi.agent.iaaa.governance.StrictLocal
 
 /** What the directory says instead of a list, and about one app. */
 internal object AppDirectoryWords {
-    fun cut(shown: Int, total: Int): String = tr("يظهر %s من %s. اطلب المزيد، أو اكتب اسماً لتضييق القائمة.", shown, total)
+    fun cut(found: AppDirectory.Found): String = if (found.total <= found.apps.size) "" else
+        tr("يظهر %s من %s. اطلب المزيد، أو اكتب اسماً لتضييق القائمة.", found.apps.size, found.total)
 
     fun none(strict: Boolean, key: Boolean): String = when {
         strict -> tr("الوضع المحلي الصارم مشغّل، فلا يسأل Eagle أي خدمة خارجية.")
@@ -136,8 +137,7 @@ private suspend fun ask(context: Context, search: String, before: AppDirectory.F
         found to when {
             found == null -> AppDirectoryWords.none(strict = false, key = false)
             found.apps.isEmpty() -> AppDirectoryWords.none(strict = false, key = true)
-            found.total > found.apps.size -> AppDirectoryWords.cut(found.apps.size, found.total)
-            else -> ""
+            else -> AppDirectoryWords.cut(found)
         }
     } catch (_: ComposioFailure) {
         null to tr("تعذّر فتح الدليل الآن. تحقق من الإنترنت ومن مفتاح Composio.")

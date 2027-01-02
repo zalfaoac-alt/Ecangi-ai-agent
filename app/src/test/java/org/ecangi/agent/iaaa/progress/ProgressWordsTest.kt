@@ -79,4 +79,14 @@ class ProgressWordsTest {
         assertEquals(ProgressWords.minutes(2 * minute), ProgressWords.minutes(minute + minute / 2))
         assertEquals(ProgressWords.minutes(minute), ProgressWords.minutes(minute + minute / 2 - 1))
     }
+
+    /** Dot M7-27, M7-28. */
+    @Test fun theLastingNoticeIsOneLineAndALongWordIsCutWithOneSign() {
+        val reading = state(Event(at(1), Kind.READING, "a.example", "a.example"), said = 0)
+        val whole = ProgressWords.line(reading)
+        val doing = ProgressWords.line(WorkLog.State(listOf(Event(at(1), Kind.READING, "a.example", "a.example"))))
+        assertTrue(whole, whole.endsWith(" $doing") && !whole.contains("/"))
+        val long = ProgressWords.line(WorkLog.State(listOf(Event(at(1), Kind.READING, "x", "word ".repeat(80)))))
+        assertTrue(long, "word…" in long && "..." !in long)
+    }
 }

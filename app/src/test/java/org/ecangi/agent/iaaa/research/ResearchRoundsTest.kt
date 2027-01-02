@@ -34,6 +34,14 @@ class ResearchRoundsTest {
     private fun quote(url: String) = "The office ${id(url).take(8)} advertises a research analyst position."
 
     /** [step]: how long a fast reply takes; a deep one takes eight times as long and a page half of it. */
+    private val now = java.util.concurrent.atomic.AtomicInteger()
+    /** The most that waited at the same moment. */
+    private val together = java.util.concurrent.atomic.AtomicInteger()
+    private suspend fun waiting(time: Long) {
+        together.accumulateAndGet(now.incrementAndGet(), ::maxOf)
+        try { delay(time) } finally { now.decrementAndGet() }
+    }
+
     private inner class World(val step: Long, val failAt: Int = -1, val log: WorkLog? = null,
                               val meanwhile: (Int) -> Unit = {}) {
         val prompts = ConcurrentLinkedQueue<String>()
@@ -51,7 +59,7 @@ class ResearchRoundsTest {
                 prompts += prompt
                 meanwhile(asked.size)
                 if (asked.size == failAt) throw java.io.IOException("connection cut")
-                delay(if (deep) step * 8 else step)
+                waiting(if (deep) step * 8 else step)
                 return ModelTurn(reply(kind, prompt))
             }
         }
@@ -86,7 +94,7 @@ class ResearchRoundsTest {
             override val definition = ToolDefinition(name, name, JSONObject())
             override suspend fun execute(arguments: JSONObject): String {
                 tools += name
-                delay(step / 2)
+                waiting(step / 2)
                 return run(arguments)
             }
         }
@@ -97,7 +105,7 @@ class ResearchRoundsTest {
         val read = tool("read_web_page") { args ->
             val url = args.getString("url")
             JSONObject().put("success", true).put("httpCode", 200).put("url", url).put("sourceId", id(url))
-                .put("text", quote(url)).toString()
+                .put("declared", JSONObject().put("date", "2026").put("publisher", "An Office")).put("text", quote(url)).toString()
         }
 
         suspend fun run(lanes: Int, cursor: BackgroundResearchJournal.Cursor): AgentAnswer {
@@ -137,11 +145,13 @@ class ResearchRoundsTest {
             return (System.nanoTime() - from) / 1_000_000 to answer
         }
         val (strict, one) = timed("strict", 1)
+        assertEquals("one by one", 1, together.getAndSet(0))
         val (beside, other) = timed("beside", 4)
         println("RESEARCH TIME one by one $strict ms, together $beside ms")
         assertEquals(one.text, other.text)
         assertEquals(one.toolResults, other.toolResults)
-        assertTrue("$beside of $strict ms", beside < strict * 3 / 4)
+        // The clock of a busy machine decides nothing (run 53235890812): what counts is how many waited at the same moment.
+        assertTrue("${together.get()} together", together.get() in 3..4)
     }
 
     @Test fun aCutAnywhereIsRepairedByTheNextRunWithTheSameReport() {
@@ -226,5 +236,16 @@ class ResearchRoundsTest {
         assertEquals(expected.text, answer.text)
         assertEquals(expected.toolResults, answer.toolResults)
         assertEquals("nothing is searched twice", 0, again.tools.size)
+    }
+
+    /** Dot M5-15, M5-16: what he is told is being read, and what a page says about itself, stand apart and can be read. */
+    @Test fun sitesAndWhatAPageSaysOfItselfAreSeparated() {
+        val log = log("apart")
+        journal("apart").initialize()
+        val world = World(0, log = log)
+        research("apart", world)
+        val reading = log.state().events.filter { it.kind == WorkLog.Kind.READING }.map { it.text }
+        assertTrue(reading.toString(), reading.any { it.startsWith("s0.example, s1.example") })
+        assertTrue(world.prompts.any { "date: 2026; publisher: An Office" in it || "publisher: An Office; date: 2026" in it })
     }
 }

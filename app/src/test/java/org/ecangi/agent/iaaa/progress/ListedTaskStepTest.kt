@@ -92,4 +92,15 @@ class ListedTaskStepTest {
         ListedTaskStep.reviewed(model, task)
         assertTrue("- step 1" in JSONArray(model.asked).getJSONObject(0).getString("content"))
     }
+
+    /** Dot M5-29, M5-30. */
+    @Test fun theStepsToComeAreNumberedAndALongResultIsSeenToItsLimit() = runBlocking {
+        suspend fun asked(size: Int): String {
+            val long = task(1, true, true, true).let { t -> t.copy(steps = t.steps.mapIndexed { i, s -> if (i == 0) s.copy(text = "ok ".repeat(size).take(size - 1) + "Z") else s }) }
+            return says("no").also { ListedTaskStep.reviewed(it, long) }.asked
+        }
+        assertTrue("1. step 1\\n2. step 2" in asked(20))
+        assertTrue("Z>>>" in asked(20_000))
+        assertTrue(" 1 more characters]>>>" in asked(20_001))
+    }
 }

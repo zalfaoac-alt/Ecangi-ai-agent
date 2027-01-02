@@ -54,4 +54,14 @@ class EarlierResearchTest {
             override suspend fun execute(arguments: JSONObject): String = error("broken")
         }, question))
     }
+
+    /** Dot M5-18 to M5-20: what fits is told whole, and the three parts stand on their own lines. */
+    @Test fun aReportThatFitsIsToldWholeAndALongerOneSaysSo() = runBlocking {
+        suspend fun told(size: Int): List<String> {
+            val library = ResearchLibrary(temp.newFolder()).apply { keep(LibraryFixture.item("a", report = "x".repeat(size - 1) + "Z"), listOf(LibraryFixture.page())) }
+            return listOf(EarlierResearch.of(library, question, null), EarlierResearch.of(ResearchLibraryTool({ library }), question))
+        }
+        told(4_000).forEach { assertTrue(it, it.endsWith("?\nIt said: " + "x".repeat(3_999) + "Z\nIt stood on: https://a.example/p")) }
+        told(4_001).forEach { assertTrue(it, "xx [… the rest is in the library]\n" in it) }
+    }
 }

@@ -108,4 +108,8 @@ class FreeAnswerTest {
         val said = "First.\r\n\r\n- one\r\n- two\r\n===\r\ndone: remind_at"
         assertEquals("First.\n\n- one\n- two", JSONObject(FreeAnswer.form(said, emptyList())).getString("answer"))
     }
+
+    /** Dot M4-05: a note of one letter is a note, not a part of the answer. */
+    @Test fun aNoteOfOneLetterIsNotShownToHim() =
+        assertEquals("It is 7.", JSONObject(FreeAnswer.form("It is 7.\n===\n[1] 7", emptyList())).getString("answer"))
 }

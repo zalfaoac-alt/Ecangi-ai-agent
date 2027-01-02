@@ -119,4 +119,12 @@ class ResearchLibraryTest {
         listOf("a" to 5L, "b" to 9L, "c" to 1L).forEach { (id, at) -> library.keep(LibraryFixture.item(id, at = at), emptyList()) }
         assertEquals(listOf("b", "a", "c"), library.all().map { it.id })
     }
+
+    /** Dot M7-29: the list keeps the first 1500 letters, the item all of them. */
+    @Test fun theListKeepsTheBeginningAndTheItemEverything() {
+        val long = "x".repeat(1_499) + "YZ"
+        library.keep(LibraryFixture.item("a", report = long), emptyList())
+        assertEquals("x".repeat(1_499) + "Y", library.all().single().words)
+        assertEquals(long, library.item("a")!!.report)
+    }
 }

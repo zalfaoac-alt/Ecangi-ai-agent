@@ -184,4 +184,20 @@ class ResearchMeasurementsTest {
         for (unfair in listOf("It was 120 or 110.", "It was 110 [1]. Others say 120 [2].", "It was 120 [1]. Some say 110."))
             assertTrue(unfair, "Sources disagree" in shown(unfair) && "- port: Exports, 2026: 110 tonnes" in shown(unfair))
     }
+
+    /** Dot M5-23, M5-25, M5-26. */
+    @Test fun aThirdMoreIsCountedToEightPlacesAndTwoFiguresStandApart() = runBlocking {
+        fun row(publisher: String, year: String, value: String, id: String) = ResearchMeasurements.Row("Throughput", "tons", year, value,
+            java.math.BigDecimal(value), publisher, "https://$id.example/r", id, "Throughput for $year: $value tons.")
+        val (before, a, b) = Triple(row("Port", "2025", "3", "p1"), row("Port", "2026", "4", "p1"), row("Ministry", "2026", "5", "m1"))
+        val arithmetic = ArithmeticNativeTool()
+        val changes = ResearchMeasurements.changes(listOf(before, a)) { args ->
+            ReturnedToolResult.record(NativeToolCall("c", "arithmetic", args.toString()), arithmetic.execute(args)) }
+        assertEquals("33.33333333", changes.single().percent)
+        val told = ResearchMeasurements.told(listOf(listOf(a, b)))
+        assertTrue(told, told.endsWith("\nPort: Throughput, 2026: 4 tons (p1) | Ministry: Throughput, 2026: 5 tons (m1)"))
+        val shown = JSONObject(ResearchMeasurements.withBothSides("""{"answer":"Busy.","citations":[]}""", listOf(listOf(a, b)), changes, "en"))
+        assertTrue(shown.getString("answer"), shown.getString("answer").endsWith(
+            "period:\n- Port: Throughput, 2026: 4 tons (33.33333333 %) [1]\n- Ministry: Throughput, 2026: 5 tons [2]"))
+    }
 }

@@ -34,4 +34,11 @@ class WebPdfTest {
         assertEquals("unreadable_pdf", page.failureReason)
         assertEquals(0, ScratchCopies.folder().listFiles().orEmpty().count { it.name.startsWith("web") })
     }
+
+    /** Dot M5-27, M5-28. */
+    @Test fun pagesStandApartAndEveryEmptyOneIsNamed() {
+        val text = WebPdf.text(ByteArray(3)) { listOf("One", "", "Three", " ") }!!
+        assertEquals("One\n\nThree\n\n[Pages without readable words: 2, 4]", text)
+        assertEquals("2, 4", WebPdf.scanned(text))
+    }
 }

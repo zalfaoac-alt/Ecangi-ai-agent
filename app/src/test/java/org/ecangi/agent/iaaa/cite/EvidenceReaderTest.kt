@@ -56,4 +56,11 @@ class EvidenceReaderTest {
         assertTrue(EvidenceReader.find(none, lost, pages).isEmpty())
         assertEquals("two silences in a row: nobody is there", 2, none.asked.size)
     }
+
+    /** Dot M4-19, M4-20. */
+    @Test fun eachSentenceHasItsOwnLineAndAPassageOfOneLetterIsAPassage() {
+        val asked = EvidenceReader.prompt("page", listOf("a", "b")).getJSONObject(1).getString("content")
+        assertTrue(asked, asked.endsWith("\n\n[1] <<<a>>>\n[2] <<<b>>>"))
+        assertEquals(mapOf(0 to "7"), EvidenceReader.parse("""{"found":[{"i":1,"passage":"7"},{"i":2,"passage":" "}]}""", 2))
+    }
 }
