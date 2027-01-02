@@ -97,7 +97,8 @@ internal object ChatResearchReview {
         // What goes back may still be corrected; only what stays when nothing goes back is told to him.
         left(if (unfinished != null || evidence != null) emptyList() else
             WhatIsLeft.of(if (earlier != null) first else work))
-        unfinished?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence
+        (unfinished?.let { it + "\n" + (evidence ?: SAME_FORM) } ?: evidence).also {
+            println("FREE EXAM BACK said=" + said.replace("\n", " ").take(260) + " tools=" + records.map { r -> r.name } + " => " + it.orEmpty().replace("\n", " ").take(500)) }
     }
     }
 

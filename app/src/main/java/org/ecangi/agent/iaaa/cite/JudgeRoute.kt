@@ -26,7 +26,9 @@ internal object JudgeRoute {
 
     suspend fun ask(provider: LLMProvider, messages: JSONArray): String? {
         val second = (inside(provider) as? GeminiFallbackProvider)?.independent()
-        return second?.let { answer(it, messages) } ?: answer(own(provider), messages)
+        val r = second?.let { answer(it, messages) } ?: answer(own(provider), messages)
+        println("FREE EXAM ASK " + messages.optJSONObject(0)?.optString("content").orEmpty().take(60) + " => " + r.orEmpty().replace("\n", " ").take(420))
+        return r
     }
 
     private suspend fun answer(provider: LLMProvider, messages: JSONArray): String? =

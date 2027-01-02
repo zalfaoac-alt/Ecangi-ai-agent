@@ -2,7 +2,7 @@ name: Eagle free exam (open model, no key, no cost)
 # Nothing here reads a secret. Starts only on the request file, on the work branch.
 on:
   push:
-    branches: ["eagle-intelligence"]
+    branches: ["trial/trace-search"]
     paths: ['.github/eagle-free-exam-request.txt']
 permissions:
   contents: read
@@ -108,7 +108,7 @@ jobs:
         run: |
           [ -z "$APP" ] || git fetch -q --depth=1 origin "$APP"
           echo "PROVENANCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT app=$([ -n "$APP" ] && git rev-parse FETCH_HEAD || echo "$GITHUB_SHA") exam=$GITHUB_SHA questions=$(cat app/src/test/java/org/ecangi/agent/exam/*Scenarios.kt app/src/test/java/org/ecangi/agent/exam/ExamRules.kt | sha256sum | cut -d' ' -f1)"
-          gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.FreeExamTest' -i 2>&1 | grep -E "FREE EXAM|FAILED|BUILD|Exception" | cut -c1-600; test -s app/build/eagle-exam/free-${{ matrix.shard }}.json
+          gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.FreeExamTest' -i 2>&1 | grep -E "FREE EXAM|FAILED|BUILD|Exception" | cut -c1-1500; test -s app/build/eagle-exam/free-${{ matrix.shard }}.json
       - name: Speed of the model
         if: always()
         run: grep -E "eval time" ~/server.log | tail -40; echo "REFUSED BY THE MODEL SERVER:"; grep -iE "exceed|error" ~/server.log | cut -c1-300 | tail -20; tail -5 ~/server.log
