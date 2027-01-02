@@ -51,7 +51,8 @@ class MorningBriefTest {
         assertTrue("the scope of the figure is stated", text.contains("all Eagle use of DeepSeek during the night"))
         assertTrue(text.contains("web search and other providers not included"))
         assertFalse("never presented as a bill", text.contains("Cost tonight"))
-        assertTrue(text.contains("1. Done: Find grants for rural agro-food businesses. Verified findings with sources: 1."))
+        assertTrue(text.contains(
+            "1. Done: Find grants for rural agro-food businesses. Verified findings with sources: 1."))
         assertTrue(text.contains("Unsupported dropped: 1."))
         assertTrue(text.contains(finding))
         assertTrue(text.contains("2. Stopped: Compare logistics jobs"))
@@ -81,7 +82,8 @@ class MorningBriefTest {
             "backup:a.example/m#12345678")
         val text = speaking("en") { MorningBrief.build(last, { null }, java.time.ZoneOffset.UTC) }
         assertTrue(text, text.contains("Estimated a.example/m cost: $0.01 (estimate from token counts at the prices"))
-        assertTrue(text, text.contains("No budget is set for a.example/m or it is used up, and no free service was ready."))
+        assertTrue(text, text.contains(
+            "No budget is set for a.example/m or it is used up, and no free service was ready."))
         assertFalse(text, text.contains("DeepSeek"))
     }
 
@@ -89,9 +91,11 @@ class MorningBriefTest {
     @Test fun theWholeBriefIsInHisLanguage() {
         val done = completed("ابحث عن منح")
         val stopped = paused("قارن الوظائف")
-        val text = brief(listOf(done.id, stopped.id, "gone"), 40_000L, OvernightPolicy.BATTERY_LOW, "ar").replace(finding, "")
+        val text = brief(listOf(done.id, stopped.id, "gone"), 40_000L, OvernightPolicy.BATTERY_LOW, "ar").replace(
+            finding, "")
         assertTrue(text, "كانت البطارية منخفضة" in text && "اكتملت: ابحث عن منح" in text && "12:00 AM" in text)
-        assertEquals(text, emptyList<String>(), Regex("[A-Za-z]{3,}").findAll(text).map { it.value }.filter { it != "DeepSeek" }.toList())
+        assertEquals(text, emptyList<String>(), Regex("[A-Za-z]{3,}").findAll(text).map { it.value }
+            .filter { it != "DeepSeek" }.toList())
         assertTrue("Raison de l’arrêt" in brief(listOf(done.id), 1L, language = "fr"))
     }
 }

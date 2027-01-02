@@ -19,7 +19,8 @@ class AnswerEnvelopeParserTest {
     }
 
     @Test fun researchEnvelopeInJsonFenceParses() {
-        val e = ok("```json\n{\"mode\":\"research\",\"answer\":\"A [1].\",\"citations\":[{\"n\":1,\"sourceId\":\"x\",\"quote\":\"q\"}]}\n```")
+        val e = ok("```json\n{\"mode\":\"research\",\"answer\":\"A " +
+            "[1].\",\"citations\":[{\"n\":1,\"sourceId\":\"x\",\"quote\":\"q\"}]}\n```")
         assertEquals(CitedAnswerVerifier.Citation(1, "x", "q"), e.citations.single())
     }
 

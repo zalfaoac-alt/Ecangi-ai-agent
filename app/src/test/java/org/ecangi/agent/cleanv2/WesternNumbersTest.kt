@@ -11,7 +11,8 @@ class WesternNumbersTest {
     @Test fun noTextOfTheAppLetsTheLanguageChooseTheDigits() {
         val folders = File("src/main/res").listFiles { f -> f.name.startsWith("values") }.orEmpty()
         val found = folders.flatMap { it.listFiles().orEmpty().toList() }.flatMap { file ->
-            Regex("%(\\d+\\$)?[-+0, #]*\\d*(\\.\\d+)?[dfxe]\\b").findAll(file.readText()).map { file.path + ": " + it.value }.toList()
+            Regex("%(\\d+\\$)?[-+0, #]*\\d*(\\.\\d+)?[dfxe]\\b").findAll(file.readText()).map {
+                file.path + ": " + it.value }.toList()
         }
         assertEquals("write %1\$s instead", emptyList<String>(), found)
     }

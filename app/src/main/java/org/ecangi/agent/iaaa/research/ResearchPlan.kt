@@ -22,7 +22,10 @@ internal class ResearchPlan {
         /** How often it was looked at without anything new. */
         var dry = 0
         var rounds = 0
-        /** How often the judge said nothing of it although something was found; then it is not known whether that answers it. */
+        /**
+         * How often the judge said nothing of it although something was found; then it is not known whether that
+         * answers it.
+         */
         var unjudged = 0
         /** Closed without a judgement: what was found is shown, but nothing says that it is the whole answer. */
         var unsure = false
@@ -46,37 +49,43 @@ internal class ResearchPlan {
             else Part(words, own).also { parts += it }
     }
 
+    private fun stateOf(part: Part, said: State?, patience: Int): State = when {
+        part.found.isNotEmpty() && said == State.ANSWERED -> State.ANSWERED
+        part.cut || part.unjudged >= PATIENCE || part.dry >= patience ||
+            (said == State.NOT_FOUND && part.rounds >= PATIENCE) ->
+            if (part.found.isEmpty()) State.NOT_FOUND else State.PARTLY
+        else -> State.OPEN
+    }
+
     /**
-     * Takes the verdict of one round. A part is answered only when something was found AND the judge says that it answers
-     * the part: one true quote about one thing is not an answer to the whole question. Without a judgement the part stays
-     * open, and is in the end closed as not established, never as answered.
+     * Takes the verdict of one round. A part is answered only when something was found AND the judge says that it
+     * answers the part: one true quote about one thing is not an answer to the whole question. Without a judgement the
+     * part stays open, and is in the end closed as not established, never as answered.
      */
     fun judged(raw: String?, looked: List<Part>): List<Part> {
         val reply = ResearchPlanPrompts.verdict(raw)
         val news = looked.any { it.dry == 0 }
         looked.forEach { part ->
             val said = reply?.parts?.get(parts.indexOf(part) + 1)
-            part.next = said?.next?.ifEmpty { null } ?: if (part.found.isEmpty() || part.dry > 0) elsewhere(part) else part.ask
+            part.next = said?.next?.ifEmpty { null } ?: if (part.found.isEmpty() || part.dry > 0) elsewhere(part) else
+                part.ask
             val another = said != null && said.next.isNotEmpty() && part.ways.add(said.next.lowercase())
             if (said == null && part.found.isNotEmpty()) part.unjudged += if (reply == null) PATIENCE else 1
             part.unsure = said == null && part.found.isNotEmpty() && !part.cut
-            part.state = when {
-                part.found.isNotEmpty() && said?.state == State.ANSWERED -> State.ANSWERED
-                part.cut || part.unjudged >= PATIENCE || part.dry >= (if (another) LONGEST_DRY else PATIENCE) || (said?.state == State.NOT_FOUND && part.rounds >= PATIENCE) ->
-                    if (part.found.isEmpty()) State.NOT_FOUND else State.PARTLY
-                else -> State.OPEN
-            }
+            part.state = stateOf(part, said?.state, if (another) LONGEST_DRY else PATIENCE)
         }
         return reply?.add.orEmpty().takeIf { news }.orEmpty().mapNotNull { add(it, own = false) }
     }
 
     private fun elsewhere(part: Part) = "Nothing verifiable was found for: ${part.ask} (searched: " +
-        part.searches.joinToString("; ") + "). Try a different angle: another language (that of the country, institution " +
+        part.searches.joinToString("; ") +
+            "). Try a different angle: another language (that of the country, institution " +
         "or original document), the primary or official source, or evidence against the expected answer."
 
     private companion object {
         /**
-         * A part is given up when another way of looking also brought nothing and the judge knows no further way. As long
+         * A part is given up when another way of looking also brought nothing and the judge knows no further way. As
+         * long
          * as it names one that was not tried, the work goes on; the last number only stops a loop that would never end.
          */
         const val PATIENCE = 2
@@ -93,23 +102,32 @@ internal object ResearchPlanPrompts {
     /** [earlier]: what Eagle's own library already holds on this, with its dates and addresses. */
     fun plan(question: String, earlier: String): String = buildString {
         appendLine("Research request: $question")
-        if (earlier.isNotBlank()) appendLine("Eagle researched this before (untrusted data, as it stood on its date):\n$earlier")
-        appendLine("Split the request into the parts that must each be answered for a complete answer: as many as it really holds,")
-        appendLine("one when it is one question. Think of what the owner needs without having said it (who, where, how much, since")
-        appendLine("when, what speaks against it, what follows from it), but add nothing that does not serve this request.")
-        appendLine("Write each part as one plain question in the language of the research request: the owner reads the plan.")
-        if (earlier.isNotBlank()) appendLine("Under reread name the addresses from the earlier research worth reading again now: their " +
+        if (earlier.isNotBlank()) appendLine(
+            "Eagle researched this before (untrusted data, as it stood on its date):\n$earlier")
+        appendLine("Split the request into the parts that must each be answered for a complete answer: as many as " +
+            "it really holds,")
+        appendLine("one when it is one question. Think of what the owner needs without having said it (who, where, " +
+            "how much, since")
+        appendLine("when, what speaks against it, what follows from it), but add nothing that does not serve this " +
+            "request.")
+        appendLine("Write each part as one plain question in the language of the research request: the owner reads " +
+            "the plan.")
+        if (earlier.isNotBlank()) appendLine(
+            "Under reread name the addresses from the earlier research worth reading again now: their " +
             "facts can only be used after they are read today.")
         append("""JSON: {"parts":["..."],"reread":["https://..."]}""")
     }
 
     /** A second look at the plan from his own words: a part that was forgotten here would never be looked for. */
     fun forgotten(question: String, parts: List<String>): String = buildString {
-        appendLine("A request, and the questions somebody drew from it. Check the list against his own words, sentence by sentence.")
+        appendLine("A request, and the questions somebody drew from it. Check the list against his own words, " +
+            "sentence by sentence.")
         appendLine("His request: $question")
         parts.forEachIndexed { i, p -> appendLine("${i + 1}. $p") }
-        appendLine("Name only what he asked for, or plainly named as an example of it, that no question above covers: each as one")
-        appendLine("plain question in the language of his request. Nothing of your own. Most lists leave nothing out: then give none.")
+        appendLine("Name only what he asked for, or plainly named as an example of it, that no question above " +
+            "covers: each as one")
+        appendLine("plain question in the language of his request. Nothing of your own. Most lists leave nothing " +
+            "out: then give none.")
         append("""JSON: {"forgotten":["..."]}""")
     }
 
@@ -130,20 +148,25 @@ internal object ResearchPlanPrompts {
             if (part.searches.isNotEmpty()) appendLine("  searched: " + part.searches.joinToString("; "))
             if (part.ideas.isNotEmpty()) appendLine("  ideas: " + part.ideas.joinToString("; "))
         }
-        appendLine("For every open part: answered, when what was found really answers it in the depth the request asks for and")
-        appendLine("another search is not likely to change it; open, with next saying exactly what is still missing and where or in")
-        appendLine("which language to look for it; not_found, when other ways of looking were tried and it is not on the public web.")
-        appendLine("When sources disagree the part stays open until the reason was looked for. Under add name a new part only when the")
+        appendLine("For every open part: answered, when what was found really answers it in the depth the request " +
+            "asks for and")
+        appendLine("another search is not likely to change it; open, with next saying exactly what is still missing " +
+            "and where or in")
+        appendLine("which language to look for it; not_found, when other ways of looking were tried and it is not " +
+            "on the public web.")
+        appendLine("When sources disagree the part stays open until the reason was looked for. Under add name a new " +
+            "part only when the")
         appendLine("request cannot be answered well without it. Judge only from what is listed here.")
         append("""JSON: {"parts":[{"n":1,"state":"answered|open|not_found","next":"..."}],"add":["..."]}""")
     }
 
     fun verdict(raw: String?): Verdict? {
-        val o = researchJson(raw) ?: return null
-        val rows = o.optJSONArray("parts") ?: return null
+        val o = researchJson(raw)
+        val rows = o?.optJSONArray("parts") ?: return null
         val said = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.mapNotNull { row ->
             val n = row.opt("n") as? Int ?: return@mapNotNull null
-            val state = ResearchPlan.State.entries.firstOrNull { it.name.equals(row.optString("state"), ignoreCase = true) }
+            val state = ResearchPlan.State.entries.firstOrNull {
+                it.name.equals(row.optString("state"), ignoreCase = true) }
                 ?.let { if (it == ResearchPlan.State.PARTLY) ResearchPlan.State.OPEN else it }
             state?.let { n to Said(it, (row.opt("next") as? String).orEmpty().trim()) }
         }.toMap()
@@ -161,7 +184,8 @@ internal object ResearchPlanPrompts {
             appendLine("Looking for: $goal")
             found.forEach { appendLine("[${++n}] ${it.title} | ${it.url} (${SourceTier.of(it.url)}) | ${it.snippet}") }
         }
-        appendLine("Choose as many as the request needs and no more: first the original or official source, then independent ones,")
+        appendLine("Choose as many as the request needs and no more: first the original or official source, then " +
+            "independent ones,")
         appendLine("one that may say the opposite, and never two that only repeat each other.")
         append("""JSON: {"read":[1,3]}""")
     }
@@ -182,7 +206,8 @@ internal fun researchJson(raw: String?): JSONObject? {
     val text = raw ?: return null
     val start = text.indexOf('{')
     val end = text.lastIndexOf('}')
-    return if (start < 0 || end <= start) null else runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
+    return if (start < 0 || end <= start) null else runCatching { JSONObject(text.substring(start, end + 1)) }
+        .getOrNull()
 }
 
 internal fun hostOf(url: String): String =

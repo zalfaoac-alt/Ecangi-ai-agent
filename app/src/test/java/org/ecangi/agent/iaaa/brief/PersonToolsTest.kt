@@ -4,7 +4,9 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -17,7 +19,8 @@ class PersonToolsTest {
     }
 
     @Test fun onePersonWithTwoSpellingsHasOnePage() {
-        run(PersonTools.WRITE, JSONObject().put("name", "Karim Haddad").put("other_names", JSONArray(listOf("كريم حداد"))).put("page", "first"))
+        run(PersonTools.WRITE, JSONObject().put("name", "Karim Haddad").put(
+            "other_names", JSONArray(listOf("كريم حداد"))).put("page", "first"))
         run(PersonTools.WRITE, JSONObject().put("name", "كريم  حداد ").put("page", "second"))
         assertEquals("second", run(PersonTools.READ, JSONObject().put("name", "karim haddad")).getString("page"))
         assertEquals("""["Karim Haddad"]""", run(PersonTools.READ, JSONObject()).getJSONArray("names").toString())
@@ -39,7 +42,8 @@ class PersonToolsTest {
         assertEquals("""["Ahmad the lawyer"]""", read.getJSONArray("others_of_this_name").toString())
         assertTrue("whom he means" in read.getString("note"))
         assertEquals("has my file", write("Ahmad the lawyer", "gave it back").getString("before"))
-        assertEquals("the same page again loses nothing", "has my file", write("Ahmad the lawyer", "gave it back").getString("before"))
+        assertEquals("the same page again loses nothing", "has my file", write("Ahmad the lawyer", "gave it back")
+            .getString("before"))
         assertEquals(pages.all(), PersonPages.decode(JSONArray(PersonPages.encode(pages.all()).toString())))
         assertFalse(run(PersonTools.READ, JSONObject().put("name", "Ahmad the plumber")).has("others_of_this_name"))
     }

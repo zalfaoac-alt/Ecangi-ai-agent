@@ -8,7 +8,8 @@ import org.junit.Test
 /** Phase 5A fault 17/27: secrets never reach a stored or exported report. */
 class SanitizeTest {
     @Test fun secretsAreMasked() {
-        val raw = "HTTP 401 for https://api.x.com/v1/chat?key=sk-abc123def456ghi789jkl Bearer eyJhbGciOiJIUzI1NiJ9.abc " +
+        val raw = "HTTP 401 for https://api.x.com/v1/chat?key=sk-abc123def456ghi789jkl Bearer " +
+            "eyJhbGciOiJIUzI1NiJ9.abc " +
             "api_key=AIzaSyA1234567890abcdefghijklmnop mail me at owner@example.com card 4111 1111 1111 1111 password: hunter2"
         val out = Sanitize.text(raw)
         listOf("sk-abc123", "eyJhbGci", "AIzaSyA", "owner@example.com", "4111 1111", "hunter2", "key=sk").forEach {

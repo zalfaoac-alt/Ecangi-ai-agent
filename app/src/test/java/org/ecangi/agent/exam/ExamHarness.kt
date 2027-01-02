@@ -63,7 +63,8 @@ class UsageMeter : Interceptor {
             val url = chain.request().url.newBuilder().scheme(base.scheme).host(base.host).port(base.port).build()
             val sent = okio.Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()
             val body = oneSystemMessage(sent).toRequestBody("application/json".toMediaType())
-            chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").post(body).build())
+            chain.proceed(chain.request().newBuilder().url(url).header("Authorization", "Bearer local").post(body)
+                .build())
         }.readTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).callTimeout(LOCAL_MINUTES, TimeUnit.MINUTES).build()
 
     private companion object { const val LOCAL_MINUTES = 60L }
@@ -79,9 +80,11 @@ internal fun oneSystemMessage(request: String): String {
     val messages = (0 until all.length()).map { all.getJSONObject(it) }
     val first = messages.takeWhile { it.optString("role") == "system" }
     val rest = messages.drop(first.size).map { if (it.optString("role") != "system") it else
-        JSONObject().put("role", "user").put("content", "[System note, not from the owner]\n" + it.optString("content")) }
+        JSONObject().put("role", "user").put("content", "[System note, not from the owner]\n" + it.optString(
+            "content")) }
     val head = if (first.isEmpty()) emptyList() else
-        listOf(JSONObject().put("role", "system").put("content", first.joinToString("\n\n") { it.optString("content") }))
+        listOf(JSONObject().put("role", "system").put("content", first.joinToString("\n\n") {
+            it.optString("content") }))
     return body.put("messages", org.json.JSONArray(head + rest)).toString()
 }
 
@@ -161,7 +164,8 @@ class ExamHarness(
             val (outcome, detail) = try {
                 // Mirrors ChatTurn: the owner's own words of this turn are in the context (lessons record them).
                 val response = withTimeout(turnTimeoutMs) {
-                    kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text) + limitsReading(provider)) {
+                    kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text) +
+                        limitsReading(provider)) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
@@ -178,7 +182,8 @@ class ExamHarness(
                 history += "assistant" to reply.message.content
                 outcomeOf(turn, response, reply, approvals.requested, started)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(turn, "TIMEOUT after ${turnTimeoutMs / 60_000} minutes",
+                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(
+                    turn, "TIMEOUT after ${turnTimeoutMs / 60_000} minutes",
                     approvals, started)
                 else throw e
             } catch (e: Exception) {
@@ -210,12 +215,14 @@ class ExamHarness(
     }
 
     /** Core tools added after the version the exam compares with: taken by name, so the same exam runs on both. */
-    private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool", "org.ecangi.agent.iaaa.scam.LinkTool").mapNotNull {
+    private fun sinceBaseline(): List<NativeTool> = listOf("org.ecangi.agent.iaaa.mind.OwnerRequest\$Tool",
+        "org.ecangi.agent.iaaa.scam.LinkTool").mapNotNull {
         runCatching { Class.forName(it).getDeclaredConstructor().newInstance() as NativeTool }.getOrNull() }
 
     /** The second reading of his limits, in the versions that have it. */
     private fun limitsReading(provider: LLMProvider): kotlin.coroutines.CoroutineContext = runCatching {
-        Class.forName("org.ecangi.agent.iaaa.mind.LimitsReading").getDeclaredConstructor(LLMProvider::class.java).newInstance(provider)
+        Class.forName("org.ecangi.agent.iaaa.mind.LimitsReading").getDeclaredConstructor(LLMProvider::class.java)
+            .newInstance(provider)
             as kotlin.coroutines.CoroutineContext }.getOrDefault(kotlin.coroutines.EmptyCoroutineContext)
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,

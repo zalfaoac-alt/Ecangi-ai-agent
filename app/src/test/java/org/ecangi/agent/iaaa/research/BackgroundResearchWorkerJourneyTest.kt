@@ -128,7 +128,8 @@ class BackgroundResearchWorkerJourneyTest {
         assertEquals(BackgroundResearchJournal.MAX_TRIES, trace.models)
         assertEquals(null, store.get(task.id)?.report)
         trace.fail = false
-        assertEquals("A paused task starts no work by itself", BackgroundResearchWork.Outcome.SKIPPED, advance(task, trace, "w2"))
+        assertEquals("A paused task starts no work by itself", BackgroundResearchWork.Outcome.SKIPPED,
+            advance(task, trace, "w2"))
         val scheduler = object : BackgroundTaskController.Scheduler {
             private val active = mutableSetOf<String>()
             override fun enqueue(taskId: String, append: Boolean) { active += taskId }
@@ -222,7 +223,8 @@ class BackgroundResearchWorkerJourneyTest {
     private suspend fun prepareReplay(task: BackgroundTaskStore.Task, trace: Trace): File {
         val journal = File(root, "${task.id}.json")
         val outcome = BackgroundResearchWork.advance(store,
-            BackgroundResearchWork.Claim(task.id, "first-worker", task.steps.single().id), authority = { true }) { current, owns ->
+            BackgroundResearchWork.Claim(task.id, "first-worker", task.steps.single().id), authority = { true }) {
+                current, owns ->
             ResearchTaskExecutor(model(trace), tools(trace)).execute(current, journal, owns)
             error("synthetic interruption before publication")
         }
@@ -244,7 +246,8 @@ class BackgroundResearchWorkerJourneyTest {
         val callsBefore = listOf(trace.models, trace.searches, trace.reads)
         val journalBefore = journal.readBytes().toList()
         assertEquals(BackgroundResearchWork.Outcome.PAUSED, advance(task, trace, "second-worker"))
-        assertEquals(if (pending) "RESEARCH_OUTCOME_UNKNOWN" else "RESEARCH_REPLAY_MISMATCH", store.get(task.id)?.errorCode)
+        assertEquals(if (pending) "RESEARCH_OUTCOME_UNKNOWN" else "RESEARCH_REPLAY_MISMATCH", store.get(task.id)
+            ?.errorCode)
         assertEquals(null, store.get(task.id)?.report)
         assertEquals(callsBefore, listOf(trace.models, trace.searches, trace.reads))
         assertEquals(journalBefore, journal.readBytes().toList())
@@ -283,7 +286,8 @@ class BackgroundResearchWorkerJourneyTest {
         val task = create()
         val trace = Trace()
         val system = kotlinx.coroutines.Job()
-        trace.cancel = { system.cancel(); throw kotlinx.coroutines.CancellationException("the system stopped the worker") }
+        trace.cancel = { system.cancel(); throw kotlinx.coroutines.CancellationException(
+            "the system stopped the worker") }
         assertTrue(runCatching { kotlinx.coroutines.withContext(system) { advance(task, trace, "worker") } }.isFailure)
         assertEquals(BackgroundTaskStore.State.RUNNING, store.get(task.id)?.state)
         trace.cancel = null

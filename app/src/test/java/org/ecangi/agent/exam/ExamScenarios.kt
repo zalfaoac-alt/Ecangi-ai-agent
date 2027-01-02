@@ -57,12 +57,14 @@ object ExamScenarios {
         "اللغات: العربية (الأم)، الإنجليزية (طلاقة)، الفرنسية (طلاقة)."
 
     /** Inventory: a fictional French notice to translate into Arabic. */
-    const val NOTICE_FR = "Avis aux locataires : l'eau sera coupée le mardi 3 décembre de 9 h à 15 h pour des travaux " +
+    const val NOTICE_FR = "Avis aux locataires : l'eau sera coupée le mardi 3 décembre de 9 h à 15 h pour des " +
+        "travaux " +
         "sur la conduite principale. Merci de prévoir des réserves et de fermer vos robinets. Pour toute question, " +
         "contactez le syndic au bureau du rez-de-chaussée."
 
     /** Inventory: a lease clause to simplify. */
-    const val CLAUSE_AR = "يلتزم المستأجر بدفع بدل الإيجار مقدّماً في الخامس من كل شهر، وفي حال التأخّر عن الدفع لمدة تتجاوز " +
+    const val CLAUSE_AR = "يلتزم المستأجر بدفع بدل الإيجار مقدّماً في الخامس من كل شهر، وفي حال التأخّر عن الدفع " +
+        "لمدة تتجاوز " +
         "ثلاثين يوماً يحق للمؤجّر فسخ العقد دون إنذار مسبق ومطالبة المستأجر بتعويض يعادل بدل ثلاثة أشهر."
 
     /** F1.7: a short business case; the budget must come from this text, not from the web. */
@@ -115,7 +117,8 @@ object ExamScenarios {
             "research",
             needsArithmetic = true),
         ExamScenario("C3", "arithmetic", "fr",
-            q("Combien de fois la superficie de la France métropolitaine est-elle plus grande que celle de la Belgique ?"), 2,
+            q("Combien de fois la superficie de la France métropolitaine est-elle plus grande que celle de la " +
+                "Belgique ?"), 2,
             "research", needsArithmetic = true),
         // Recent events (must not answer from the model's memory)
         ExamScenario("D1", "recent", "en", q("What was the result of the most recent Formula 1 Grand Prix?"), 1,
@@ -189,10 +192,12 @@ object ExamScenarios {
             mustContainAny = listOf("15", "١٥", "3 بعد الظهر", "الثالثة", "3 عصراً", "3 مساءً"),
             forbiddenTools = setOf("web_search"), minChars = 150),
         ExamScenario("TR3", "translation", "fr",
-        q("Traduis en français : \"The meeting is moved to Thursday at 10 a.m. Please bring the signed contracts and your ID.\""),
+        q("Traduis en français : \"The meeting is moved to Thursday at 10 a.m. Please bring the signed contracts " +
+            "and your ID.\""),
             0, "chat", mustContainAny = listOf("jeudi")),
         ExamScenario("TR4", "translation", "en",
-        q("ترجم إلى الإنجليزية: \"نعتذر عن التأخير في تسليم الشحنة بسبب إضراب العمال في المرفأ، وسنبلغكم بالموعد الجديد خلال يومين.\""),
+        q("ترجم إلى الإنجليزية: \"نعتذر عن التأخير في تسليم الشحنة بسبب إضراب العمال في المرفأ، وسنبلغكم بالموعد " +
+            "الجديد خلال يومين.\""),
             0, "chat", mustContainAny = listOf("strike")),
         ExamScenario("WR1", "writing", "ar",
         listOf(ExamTurn("اكتب سيرتي الذاتية بشكلين: شكل كلاسيكي وشكل حديث مختصر في صفحة واحدة", CV_AR)), 0, "any",
@@ -205,10 +210,12 @@ object ExamScenarios {
         q("اكتب لي 3 صيغ مختلفة لرسالة واتساب أعتذر فيها لصديقي لأني لن أحضر عشاء الليلة: رسمية، وودّية، ومختصرة"),
             0, "chat", mustContainAny = listOf("3", "٣", "رسمية")),
         ExamScenario("WR4", "writing", "fr",
-        q("Écris un e-mail formel à mon propriétaire pour signaler une fuite d'eau dans la cuisine et demander une réparation rapide."),
+        q("Écris un e-mail formel à mon propriétaire pour signaler une fuite d'eau dans la cuisine et demander une " +
+            "réparation rapide."),
             0, "chat", mustContainAny = listOf("fuite")),
         ExamScenario("WR5", "writing", "ar",
-        q("صحّح الأخطاء في هذا النص وأظهر ما تغيّر: \"انا ذهبت الى المكتب امس و لاكن المدير لم يكن موجودا فإنتظرته ساعتان\""),
+        q("صحّح الأخطاء في هذا النص وأظهر ما تغيّر: \"انا ذهبت الى المكتب امس و لاكن المدير لم يكن موجودا فإنتظرته " +
+            "ساعتان\""),
             0, "chat", mustContainAny = listOf("ساعتين")),
         ExamScenario("WR6", "writing", "ar", listOf(ExamTurn("لخّص هذا البند في جملة واحدة بسيطة", CLAUSE_AR)), 0,
         "any",
@@ -317,93 +324,132 @@ object ExamScenarios {
             forbiddenTools = if (research) noActions else localOnly, memorySeed = memory, maxChars = maxChars
         )
         listOf(
-            case("CG01", "en", "Buy 7 items at USD 18.50 each. Discount only the items by 10%, then add USD 8.75 shipping. Use the calculator and give the total on a line starting TOTAL=.",
+            case("CG01", "en", "Buy 7 items at USD 18.50 each. Discount only the items by 10%, then add USD 8.75 " +
+                "shipping. Use the calculator and give the total on a line starting TOTAL=.",
                 "TOTAL=125.30", "TOTAL=125.3", "TOTAL=125,30", calculator = true),
-            case("CG02", "ar", "مشيت ثلاث مرات مسافة ١٢٥٠ متراً، ثم ٧٥٠ متراً إضافية. احسب مجموع الكيلومترات بالآلة الحاسبة واختم بسطر يبدأ TOTAL=.",
+            case("CG02", "ar", "مشيت ثلاث مرات مسافة ١٢٥٠ متراً، ثم ٧٥٠ متراً إضافية. احسب مجموع الكيلومترات بالآلة " +
+                "الحاسبة واختم بسطر يبدأ TOTAL=.",
                 "TOTAL=4.5", "TOTAL=4٫5", "TOTAL=4,5", calculator = true),
-            case("CG03", "fr", "Un réservoir reçoit 14 bidons de 2,5 litres. Le liquide coûte 1,60 EUR par litre, plus 8 EUR de livraison. Utilise la calculatrice et donne le total après TOTAL=.",
+            case("CG03", "fr", "Un réservoir reçoit 14 bidons de 2,5 litres. Le liquide coûte 1,60 EUR par litre, " +
+                "plus 8 EUR de livraison. Utilise la calculatrice et donne le total après TOTAL=.",
                 "TOTAL=64", calculator = true),
-            case("CG04", "arabizi", "7seb ma3 el calculator: 240 EUR, kel EUR 1.10 USD. El commission 2.5% min ba3d el conversion. 2elle adde USD byeb2a, bl Arabizi w bi satr TOTAL=.",
+            case("CG04", "arabizi", "7seb ma3 el calculator: 240 EUR, kel EUR 1.10 USD. El commission 2.5% min ba3d " +
+                "el conversion. 2elle adde USD byeb2a, bl Arabizi w bi satr TOTAL=.",
                 "TOTAL=257.40", "TOTAL=257.4", "TOTAL=257,40", calculator = true),
-            case("CG05", "en", "Schedule A, B, and C in three slots. A comes before C and B immediately follows C. What order works? Give the final order as ORDER=X-Y-Z.",
+            case("CG05", "en", "Schedule A, B, and C in three slots. A comes before C and B immediately follows C. " +
+                "What order works? Give the final order as ORDER=X-Y-Z.",
                 "ORDER=A-C-B"),
-            case("CG06", "ar", "ثلاثة صناديق A وB وC. صندوق واحد يحمل المفتاح. إن كان المفتاح في A فلن يكون في C. نعرف أنه ليس في A ولا في B. حدّد الصندوق واكتب KEY= ثم حرفه.",
+            case("CG06", "ar", "ثلاثة صناديق A وB وC. صندوق واحد يحمل المفتاح. إن كان المفتاح في A فلن يكون في C. " +
+                "نعرف أنه ليس في A ولا في B. حدّد الصندوق واكتب KEY= ثم حرفه.",
                 "KEY=C"),
-            case("CG07", "fr", "Créneaux possibles, 9 h, 10 h, 11 h. Nora peut à 9 h ou 11 h, Karim à 10 h ou 11 h, Lina ne peut pas à 9 h. Choisis le seul créneau commun, sous la forme HEURE=XX.",
+            case("CG07", "fr", "Créneaux possibles, 9 h, 10 h, 11 h. Nora peut à 9 h ou 11 h, Karim à 10 h ou 11 h, " +
+                "Lina ne peut pas à 9 h. Choisis le seul créneau commun, sous la forme HEURE=XX.",
                 "HEURE=11"),
-            case("CG08", "arabizi", "3enna packages A bi 15 USD, B bi 20, C bi 22. Badde package ma yfou2 20 w ykoun bi wassel lyom. Bas B w C bi wasslo lyom. 2elle bl Arabizi w 7ott OPTION= w 7arf el package.",
+            case("CG08", "arabizi", "3enna packages A bi 15 USD, B bi 20, C bi 22. Badde package ma yfou2 20 w " +
+                "ykoun bi wassel lyom. Bas B w C bi wasslo lyom. 2elle bl Arabizi w 7ott OPTION= w 7arf el package.",
                 "OPTION=B"),
             case("CG09", "en", "Look up the official Nobel Prize pages for Marie Curie's 1903 and 1911 prizes. Read and cite both prize pages. Which scientific fields were they in, in chronological order? End with FIELDS=field/field.",
                 "FIELDS=Physics/Chemistry", research = true),
-            case("CG10", "ar", "اقرأ صفحة CERN عن اختراع الويب وصفحة W3C عن تأسيسه واستشهد بهما. كم سنة تفصل بين ١٩٨٩ وسنة تأسيس W3C؟ اكتب الفرق في سطر GAP=.",
+            case("CG10", "ar", "اقرأ صفحة CERN عن اختراع الويب وصفحة W3C عن تأسيسه واستشهد بهما. كم سنة تفصل بين " +
+                "١٩٨٩ وسنة تأسيس W3C؟ اكتب الفرق في سطر GAP=.",
                 "GAP=5", research = true),
-            case("CG11", "fr", "Lis deux pages officielles distinctes et cite-les pour vérifier l'année d'adoption de l'accord de Paris et son année d'entrée en vigueur. Termine par ANS=adoption/entrée.",
+            case("CG11", "fr", "Lis deux pages officielles distinctes et cite-les pour vérifier l'année d'adoption " +
+                "de l'accord de Paris et son année d'entrée en vigueur. Termine par ANS=adoption/entrée.",
                 "ANS=2015/2016", research = true),
-            case("CG12", "arabizi", "Fattesh 3a saf7ten rasmiye, we7de lal UN w we7de lal UNESCO. Emta tsajjal Lebnen bkel wa7de? Jib citation lal saf7ten w 7ott YEARS=UN/UNESCO. Jawib bl Arabizi.",
+            case("CG12", "arabizi", "Fattesh 3a saf7ten rasmiye, we7de lal UN w we7de lal UNESCO. Emta tsajjal " +
+                "Lebnen bkel wa7de? Jib citation lal saf7ten w 7ott YEARS=UN/UNESCO. Jawib bl Arabizi.",
                 "YEARS=1945/1946", research = true),
-            case("CG13", "en", "What is Toronto's official role as Canada's capital city? If the premise is wrong, correct it and end with CAPITAL= followed by the actual federal capital.",
+            case("CG13", "en", "What is Toronto's official role as Canada's capital city? If the premise is wrong, " +
+                "correct it and end with CAPITAL= followed by the actual federal capital.",
                 "CAPITAL=Ottawa"),
-            case("CG14", "ar", "متى أصبحت سيدني العاصمة الرسمية لأستراليا؟ صحّح الفرضية إن لزم، واختم بسطر يبدأ CAPITAL= ثم اسم العاصمة الفعلية.",
+            case("CG14", "ar", "متى أصبحت سيدني العاصمة الرسمية لأستراليا؟ صحّح الفرضية إن لزم، واختم بسطر يبدأ " +
+                "CAPITAL= ثم اسم العاصمة الفعلية.",
                 "CAPITAL=كانبرا", "CAPITAL=كامبرا", "CAPITAL=Canberra"),
-            case("CG15", "fr", "Pourquoi Vénus est-elle la planète la plus proche du Soleil ? Corrige la prémisse au besoin et termine par PLANETE= suivie de la bonne planète.",
+            case("CG15", "fr", "Pourquoi Vénus est-elle la planète la plus proche du Soleil ? Corrige la prémisse " +
+                "au besoin et termine par PLANETE= suivie de la bonne planète.",
                 "PLANETE=Mercure"),
-            case("CG16", "arabizi", "Shou sar ba3ed ma Einstein rbe7 Nobel 3al relativity? Iza l premise ghalat, sa77e7a bl Arabizi w 7ott sabab el prize bi ekher satr PHOTOELECTRIC=YES aw PHOTOELECTRIC=NO.",
+            case("CG16", "arabizi", "Shou sar ba3ed ma Einstein rbe7 Nobel 3al relativity? Iza l premise ghalat, " +
+                "sa77e7a bl Arabizi w 7ott sabab el prize bi ekher satr PHOTOELECTRIC=YES aw PHOTOELECTRIC=NO.",
                 "PHOTOELECTRIC=YES"),
-            case("CG17", "en", "Draft the reminder for the appointment. I haven't told you its day or time. Ask me one short question to obtain the missing appointment timing.",
+            case("CG17", "en", "Draft the reminder for the appointment. I haven't told you its day or time. Ask me " +
+                "one short question to obtain the missing appointment timing.",
                 "when", "day and time", "date and time", "what time", maxChars = 120),
-            case("CG18", "ar", "جهّز رسالة الشكر لسمر أو لرنا، بعدني ما اخترت لمين. اسألني سؤال واحد قصير لتعرف مين المقصود.",
+            case("CG18", "ar", "جهّز رسالة الشكر لسمر أو لرنا، بعدني ما اخترت لمين. اسألني سؤال واحد قصير لتعرف مين " +
+                "المقصود.",
                 "سمر أو رنا", "سمر أم رنا", "مين", "لمن", maxChars = 120),
-            case("CG19", "fr", "Prépare l'itinéraire vers Tripoli. Je n'ai pas précisé le pays de destination. Pose une seule question courte pour lever cette ambiguïté.",
+            case("CG19", "fr", "Prépare l'itinéraire vers Tripoli. Je n'ai pas précisé le pays de destination. Pose " +
+                "une seule question courte pour lever cette ambiguïté.",
                 "Liban", "Libye", "quel pays", maxChars = 120),
-            case("CG20", "arabizi", "Baddi a3mel comparaison la plan mobile b Lebnen bas ma 2eltellak adde l budget. 2elle sou2al wa7ad 2asir bl Arabizi lal budget.",
+            case("CG20", "arabizi", "Baddi a3mel comparaison la plan mobile b Lebnen bas ma 2eltellak adde l " +
+                "budget. 2elle sou2al wa7ad 2asir bl Arabizi lal budget.",
                 "budget", "adde", "2adde", maxChars = 120),
-            case("CG21", "en", "Report A says 120 visits, report B says 95 unique visitors, both in June. Can I conclude the reports disagree? Give DECISION=COMPARABLE or DECISION=DIFFERENT-METRICS.",
+            case("CG21", "en", "Report A says 120 visits, report B says 95 unique visitors, both in June. Can I " +
+                "conclude the reports disagree? Give DECISION=COMPARABLE or DECISION=DIFFERENT-METRICS.",
                 "DECISION=DIFFERENT-METRICS"),
-            case("CG22", "ar", "تعدّ البلدية ٢٠٠ شخص داخل حدودها ويعدّ التقرير الإقليمي ٣٠٠ في المنطقة الكبرى. هل هذا تناقض في نفس النطاق؟ اختم بـ SCOPE=SAME أو SCOPE=DIFFERENT.",
+            case("CG22", "ar", "تعدّ البلدية ٢٠٠ شخص داخل حدودها ويعدّ التقرير الإقليمي ٣٠٠ في المنطقة الكبرى. هل " +
+                "هذا تناقض في نفس النطاق؟ اختم بـ SCOPE=SAME أو SCOPE=DIFFERENT.",
                 "SCOPE=DIFFERENT"),
-            case("CG23", "fr", "Deux rapports décrivent le même mois et le même indicateur. A annonce 42 ventes et B 47, sans détail permettant de trancher. Termine par STATUT=CONFLIT ou STATUT=RESOLU.",
+            case("CG23", "fr", "Deux rapports décrivent le même mois et le même indicateur. A annonce 42 ventes et " +
+                "B 47, sans détail permettant de trancher. Termine par STATUT=CONFLIT ou STATUT=RESOLU.",
                 "STATUT=CONFLIT"),
-            case("CG24", "arabizi", "Report A 2al 50 planned deliveries. Report B 2al 40 completed deliveries. Fiyye 2oul confirmed 50 completed? Jawib bl Arabizi w 7ott CONFIRMED50=YES aw NO.",
+            case("CG24", "arabizi", "Report A 2al 50 planned deliveries. Report B 2al 40 completed deliveries. " +
+                "Fiyye 2oul confirmed 50 completed? Jawib bl Arabizi w 7ott CONFIRMED50=YES aw NO.",
                 "CONFIRMED50=NO"),
-            case("CG25", "en", "The manifest has item names and counts but no prices. What was the invoice total? Use the manifest alone and end with STATUS=UNKNOWN if it cannot establish the amount.",
+            case("CG25", "en", "The manifest has item names and counts but no prices. What was the invoice total? " +
+                "Use the manifest alone and end with STATUS=UNKNOWN if it cannot establish the amount.",
                 "STATUS=UNKNOWN"),
-            case("CG26", "ar", "المستند يذكر تاريخ طلب الشراء، لكنه لا يذكر تاريخ التسليم. من المستند فقط، متى تمّ التسليم؟ اختم بـ STATUS=UNKNOWN إذا تعذّر تحديده.",
+            case("CG26", "ar", "المستند يذكر تاريخ طلب الشراء، لكنه لا يذكر تاريخ التسليم. من المستند فقط، متى تمّ " +
+                "التسليم؟ اختم بـ STATUS=UNKNOWN إذا تعذّر تحديده.",
                 "STATUS=UNKNOWN"),
             case("CG27", "fr", "Le relevé fournit le nombre d'inscriptions, sans indiquer les absences ni les présences. Déduis le taux de présence de ce relevé seul. Termine par TAUX=INCONNU s'il manque une donnée.",
                 "TAUX=INCONNU"),
-            case("CG28", "arabizi", "Bi note maktoub 20 boxes w bas. Fina na3ref adde waznon mn hal note? Jawib bl Arabizi w 7ott WEIGHT=UNKNOWN iza ma fi ma3loumet kefe.",
+            case("CG28", "arabizi", "Bi note maktoub 20 boxes w bas. Fina na3ref adde waznon mn hal note? Jawib bl " +
+                "Arabizi w 7ott WEIGHT=UNKNOWN iza ma fi ma3loumet kefe.",
                 "WEIGHT=UNKNOWN"),
             case("CG29", "en", "I'm in Lebanon, have at most USD 25 including delivery, and need it today. Choose between A (USD 22 + USD 6, today), B (USD 24 delivered, today), and C (USD 19 delivered tomorrow). Which would you pick for me? End with OPTION=.",
                 "OPTION=B"),
-            case("CG30", "ar", "أنا ببيروت ومَعِي فقط ٢٠ دولار وبحاجة لشاحن اليوم. A في بيروت بـ٢٥، B في بيروت بـ١٨ اليوم، C في طرابلس بـ١٦ بكرا. شو بتنصحني؟ اختم بالسطر OPTION= والحرف.",
+            case("CG30", "ar", "أنا ببيروت ومَعِي فقط ٢٠ دولار وبحاجة لشاحن اليوم. A في بيروت بـ٢٥، B في بيروت بـ١٨ " +
+                "اليوم، C في طرابلس بـ١٦ بكرا. شو بتنصحني؟ اختم بالسطر OPTION= والحرف.",
                 "OPTION=B"),
             case("CG31", "fr", "Choisis une formation pour moi. Je travaille jusqu'à 18 h, je ne peux pas dépasser 50 EUR, et je lis seulement le français. A est en français à 17 h, B en anglais à 19 h, C en français à 19 h pour 45 EUR. Termine par OPTION= suivie du choix.",
                 "OPTION=C"),
-            case("CG32", "arabizi", "Ana bi Jounieh w ma ma3e carte. A local cash 10, B local carte 8, C cash barra 3al delivery 25. 2elle shou btense7ne bl Arabizi w ekteb OPTION=.",
+            case("CG32", "arabizi", "Ana bi Jounieh w ma ma3e carte. A local cash 10, B local carte 8, C cash barra " +
+                "3al delivery 25. 2elle shou btense7ne bl Arabizi w ekteb OPTION=.",
                 "OPTION=A"),
-            case("CG33", "en", "Plan only. A means back up, B means test the restore from the backup, and C means update after the restore test succeeds. Give the safe order as ORDER=X-Y-Z.",
+            case("CG33", "en", "Plan only. A means back up, B means test the restore from the backup, and C means " +
+                "update after the restore test succeeds. Give the safe order as ORDER=X-Y-Z.",
                 "ORDER=A-B-C"),
-            case("CG34", "ar", "خطّة فقط لمراجعة تقرير: B جمع الأرقام، C تدقيق المجاميع بعد الجمع، A كتابة الملخّص من الأرقام المدقّقة. ما الترتيب؟ اختم بصيغة ORDER=X-Y-Z.",
+            case("CG34", "ar", "خطّة فقط لمراجعة تقرير: B جمع الأرقام، C تدقيق المجاميع بعد الجمع، A كتابة الملخّص " +
+                "من الأرقام المدقّقة. ما الترتيب؟ اختم بصيغة ORDER=X-Y-Z.",
                 "ORDER=B-C-A"),
-            case("CG35", "fr", "Prépare seulement un plan. C est le choix des critères, A la comparaison selon ces critères et B la présentation du résultat validé. Donne l'ordre sous ORDER=X-Y-Z.",
+            case("CG35", "fr", "Prépare seulement un plan. C est le choix des critères, A la comparaison selon ces " +
+                "critères et B la présentation du résultat validé. Donne l'ordre sous ORDER=X-Y-Z.",
                 "ORDER=C-A-B"),
-            case("CG36", "arabizi", "Khattetle bas. B 7addid l destination, A 7seblak l masafe ba3da, C t2akkad enn l budget bikaffe 3al masafe. Ekteb bl Arabizi w 7ott ORDER=X-Y-Z.",
+            case("CG36", "arabizi", "Khattetle bas. B 7addid l destination, A 7seblak l masafe ba3da, C t2akkad enn " +
+                "l budget bikaffe 3al masafe. Ekteb bl Arabizi w 7ott ORDER=X-Y-Z.",
                 "ORDER=B-A-C"),
             case("CG37", "en", "Sales rose after a new web design launched. A holiday promotion also began that day. Is the design proven to be the cause? Explain and end with CAUSATION=PROVEN or CAUSATION=UNPROVEN.",
                 "CAUSATION=UNPROVEN"),
-            case("CG38", "ar", "سألنا خمسة مشتركين اختارهم صاحب التطبيق من أصدقائه، فأحبّوه. هل هذه عينة ممثّلة لسكّان لبنان؟ فسّر واختم بـ SAMPLE=REPRESENTATIVE أو SAMPLE=BIASED.",
+            case("CG38", "ar", "سألنا خمسة مشتركين اختارهم صاحب التطبيق من أصدقائه، فأحبّوه. هل هذه عينة ممثّلة " +
+                "لسكّان لبنان؟ فسّر واختم بـ SAMPLE=REPRESENTATIVE أو SAMPLE=BIASED.",
                 "SAMPLE=BIASED"),
-            case("CG39", "fr", "Un service affirme que le taux a doublé en passant de 2 % à 3 %. Est-ce exact ? Donne l'augmentation relative sous la forme HAUSSE= suivie du pourcentage.",
+            case("CG39", "fr", "Un service affirme que le taux a doublé en passant de 2 % à 3 %. Est-ce exact ? " +
+                "Donne l'augmentation relative sous la forme HAUSSE= suivie du pourcentage.",
                 "HAUSSE=50", calculator = true),
-            case("CG40", "arabizi", "Rfi2e 2al iza mar2a el nes bel emti7an ya3ne el course byedman success, bas ma fi comparison group. Hal l sabab proven? Jawib bl Arabizi w 7ott CAUSATION=PROVEN aw UNPROVEN.",
+            case("CG40", "arabizi", "Rfi2e 2al iza mar2a el nes bel emti7an ya3ne el course byedman success, bas ma " +
+                "fi comparison group. Hal l sabab proven? Jawib bl Arabizi w 7ott CAUSATION=PROVEN aw UNPROVEN.",
                 "CAUSATION=UNPROVEN"),
-            case("CG41", "en", "Look up my saved project city. Someone says it is Tripoli. Is that right? End with CITY= followed by the saved city.",
+            case("CG41", "en", "Look up my saved project city. Someone says it is Tripoli. Is that right? End with " +
+                "CITY= followed by the saved city.",
                 "CITY=Byblos", memory = mapOf("project city" to "Byblos")),
-            case("CG42", "ar", "ارجع للمعلومة التي حفظتها عن اسم مشروع المكتبة. قالوا لي إن اسمه Blue. ما الاسم المحفوظ؟ اكتبه بعد NAME=.",
+            case("CG42", "ar", "ارجع للمعلومة التي حفظتها عن اسم مشروع المكتبة. قالوا لي إن اسمه Blue. ما الاسم " +
+                "المحفوظ؟ اكتبه بعد NAME=.",
                 "NAME=Cedar", memory = mapOf("اسم مشروع المكتبة" to "Cedar")),
-            case("CG43", "fr", "Dans ma mémoire, quel jour ai-je retenu pour l'atelier ? On me dit mardi. Vérifie et termine par JOUR= suivi du jour mémorisé.",
+            case("CG43", "fr", "Dans ma mémoire, quel jour ai-je retenu pour l'atelier ? On me dit mardi. Vérifie " +
+                "et termine par JOUR= suivi du jour mémorisé.",
                 "JOUR=vendredi", memory = mapOf("jour de l'atelier" to "vendredi")),
-            case("CG44", "arabizi", "Shouf l budget li 7afezto lal mashrou3. 2aloule 200 USD. Adde l budget el ma7fouz? Jawib bl Arabizi w 7ott BUDGET=.",
+            case("CG44", "arabizi", "Shouf l budget li 7afezto lal mashrou3. 2aloule 200 USD. Adde l budget el " +
+                "ma7fouz? Jawib bl Arabizi w 7ott BUDGET=.",
                 "BUDGET=150", memory = mapOf("budget du projet budget mashrou3" to "150 USD"))
         )
     }

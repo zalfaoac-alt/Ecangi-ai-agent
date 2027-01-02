@@ -33,19 +33,20 @@ internal object ReplyFollowUp {
     fun isDirect(question: String): Boolean = language(question) != null ||
         normalized(question).let { speakingStyle.matches(it) || appointmentTime.matches(it) }
 
+    private fun whole(cited: CitedAnswerVerifier.Citation?): Boolean =
+        cited != null && !cited.sourceId.isNullOrBlank() && !cited.quote.isNullOrBlank()
+
     /** Reports what the saved automatic checker marked, never a truth score or fresh sources. */
     fun provenanceAnswer(question: String, verification: String?): AgentAnswer? {
         val language = language(question) ?: return null
         val report = VerificationCodec.decode(verification)
         val supported = report?.segments.orEmpty().count { segment ->
-            segment.status == CitedAnswerVerifier.Status.SUPPORTED &&
-                segment.markers.isNotEmpty() &&
-                segment.markers.all { marker ->
-                    report?.validCitations?.get(marker)?.let { !it.sourceId.isNullOrBlank() && !it.quote.isNullOrBlank() } == true
-                }
+            segment.status == CitedAnswerVerifier.Status.SUPPORTED && segment.markers.isNotEmpty() &&
+                segment.markers.all { marker -> whole(report?.validCitations?.get(marker)) }
         }
         val derived = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.DERIVED }
-        val unchecked = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.PLAIN || it.status == CitedAnswerVerifier.Status.INFERRED }
+        val unchecked = report?.segments.orEmpty().count { it.status == CitedAnswerVerifier.Status.PLAIN ||
+            it.status == CitedAnswerVerifier.Status.INFERRED }
         val unverified = report?.segments.orEmpty().size?.minus(supported + derived + unchecked) ?: 0
         val noEvidence = report?.mode != CitedAnswerVerifier.Mode.RESEARCH || supported == 0
         val text = when (language) {
@@ -94,5 +95,6 @@ internal object ReplyFollowUp {
     }
 
     fun attachEvidence(system: JSONArray, verification: String?): JSONArray =
-        evidenceNote(verification)?.let { JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", it)) } ?: system
+        evidenceNote(verification)?.let { JSONArray(system.toString()).put(JSONObject().put("role", "system")
+            .put("content", it)) } ?: system
 }

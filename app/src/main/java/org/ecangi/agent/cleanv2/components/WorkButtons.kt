@@ -30,12 +30,13 @@ import org.ecangi.agent.iaaa.progress.WorkOrders
 private const val LOOK_MS = 2000L
 
 /** Pure: "stopped" is said only when it was really written down. */
-internal fun stopAnswer(stopped: Boolean): String = if (stopped) tr("أوقفتُ العمل.") else tr("تعذّر الإيقاف. أعد المحاولة.")
+internal fun stopAnswer(stopped: Boolean): String = if (stopped) tr("أوقفتُ العمل.") else
+    tr("تعذّر الإيقاف. أعد المحاولة.")
 
 /** Under the message that says where the work has got to: go on, another direction, what you have, stop. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WorkButtons(taskId: String) {
+internal fun workButtons(taskId: String) {
     val app = LocalContext.current.applicationContext
     val scope = rememberMainScope()
     var running by remember(taskId) { mutableStateOf(false) }
@@ -43,7 +44,8 @@ internal fun WorkButtons(taskId: String) {
     var answer by rememberSaveable(taskId) { mutableStateOf("") }
     LaunchedEffect(taskId) {
         while (true) {
-            running = offMain { runCatching { WorkOrders.running(BackgroundTaskController(app).get(taskId)) }.getOrDefault(false) }
+            running = offMain { runCatching { WorkOrders.running(BackgroundTaskController(app).get(taskId)) }
+                .getOrDefault(false) }
             delay(LOOK_MS)
         }
     }
@@ -62,11 +64,12 @@ internal fun WorkButtons(taskId: String) {
             } }) { Text(tr("أوقف")) }
         }
     }
-    if (asked) DirectionDialog(onClose = { asked = false }) { words -> asked = false; order(WorkLog.Wish.CHANGE, words) }
+    if (asked) directionDialog(onClose = { asked = false }) { words -> asked = false
+        order(WorkLog.Wish.CHANGE, words) }
 }
 
 @Composable
-private fun DirectionDialog(onClose: () -> Unit, onWords: (String) -> Unit) {
+private fun directionDialog(onClose: () -> Unit, onWords: (String) -> Unit) {
     var words by rememberSaveable { mutableStateOf("") }
     AlertDialog(onDismissRequest = onClose,
         title = { Text(tr("غيّر الاتجاه")) },

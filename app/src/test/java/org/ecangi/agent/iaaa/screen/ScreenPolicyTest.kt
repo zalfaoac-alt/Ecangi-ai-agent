@@ -6,7 +6,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenPolicyTest {
@@ -165,7 +169,8 @@ class ScreenPolicyTest {
             "محو كل البيانات", "مسح البيانات", "مسح مساحة التخزين", "مسح الكل",
             "امسح كل شي", "إلغاء التثبيت", "إزالة الحساب", "سحب", "سحب الرصيد", "تبرّع", "نشر",
             "Désinstaller", "Retirer", "Publier").forEach { assertTrue(it, ScreenPolicy.isSensitive(it)) }
-        listOf("Posts", "Presets", "Clear search", "مسح رمز QR", "منشورات", "المصنع", "المحور الأول", "Settings", "Display", "Battery")
+        listOf("Posts", "Presets", "Clear search", "مسح رمز QR", "منشورات", "المصنع", "المحور الأول", "Settings",
+            "Display", "Battery")
             .forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
     }
 

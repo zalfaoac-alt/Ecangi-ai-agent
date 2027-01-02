@@ -8,7 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 class IndependentArchiveRound15 {
  private fun chat(id:String,n:Int,word:String,b:Long=10L):ChatSession {
-  val m=(1..n).flatMap { i->listOf(ChatMessage("user","$word synthetic item $i",b+2*i),ChatMessage("assistant","ok",b+2*i+1)) }
+  val m=(1..n).flatMap { i->listOf(ChatMessage("user","$word synthetic item $i",b+2*i),ChatMessage(
+      "assistant","ok",b+2*i+1)) }
   return ChatSession(id,id,m,m.last().timestamp)
  }
  @Test fun oneLargeConversationMustRespectBatchBound(){
@@ -27,7 +28,8 @@ class IndependentArchiveRound15 {
   val control=ArchiveSearch.past(scope,"quasar budget",emptySet(),FakeArchive())
   println("shared result=$result isolated control=$control")
   assertTrue(control!!.any{it.contains("chat:target:")})
-  assertTrue("Candidate budget must apply after scope filtering or report incompleteness",result==null||result.any{it.contains("chat:target:")})
+  assertTrue("Candidate budget must apply after scope filtering or report " +
+      "incompleteness",result==null||result.any{it.contains("chat:target:")})
  }
  @Test fun currentWindowMustNotStarveOlderMatchingRow(){
   val index=FakeArchive();val current=chat("current",301,"quasar budget")
@@ -35,12 +37,15 @@ class IndependentArchiveRound15 {
   val all=listOf(current,target,filler)
   val result=ArchiveSearch.past(all,"quasar budget",current.messages.map{it.timestamp}.toSet(),index)
   println("after current exclusion=$result")
-  assertTrue("Older matching row excluded by overfull current candidate window",result==null||result.any{it.contains("chat:target:")})
+  assertTrue("Older matching row excluded by overfull current candidate window",result==null||result.any{it.contains(
+      "chat:target:")})
  }
  @Test fun normalSmallBatchControl(){
-  val index=FakeArchive();val target=chat("target",1,"quasar budget",10000);val filler=chat("filler",100,"unrelated",20000)
+  val index=FakeArchive();val target=chat("target",1,"quasar budget",10000);val filler=chat(
+      "filler",100,"unrelated",20000)
   assertTrue(ArchiveSearch.sync(listOf(target,filler),index));assertEquals(101,index.count().toInt())
-  assertTrue(ArchiveSearch.past(listOf(target,filler),"quasar budget",emptySet(),index)!!.any{it.contains("chat:target:")})
+  assertTrue(ArchiveSearch.past(listOf(target,filler),"quasar budget",emptySet(),index)!!.any{it.contains(
+      "chat:target:")})
  }
 
  @Test fun boundedChunkContinuationCompletesWithoutSkippingTail(){
@@ -54,7 +59,8 @@ class IndependentArchiveRound15 {
  @Test fun sameTimestampDistinctRowsMustNotBeSilentlyIndexedAsOne(){
   val first=ChatMessage("user","first synthetic",42)
   val second=ChatMessage("user","second synthetic",42)
-  val chat=ChatSession("ambiguous","synthetic",listOf(first,ChatMessage("assistant","a",43),second,ChatMessage("assistant","b",44)),44)
+  val chat=ChatSession("ambiguous","synthetic",listOf(first,ChatMessage("assistant","a",43),second,ChatMessage(
+      "assistant","b",44)),44)
   val index=FakeArchive()
   assertFalse(ArchiveSearch.sync(listOf(chat),index))
   assertNull(ArchiveSearch.past(listOf(chat),"synthetic",emptySet(),index))

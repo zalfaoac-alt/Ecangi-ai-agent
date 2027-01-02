@@ -12,7 +12,9 @@ object HybridRetriever {
     /** Under this two texts only share a mood: questions that no memory answers stayed below it in the trial. */
     const val MIN_NEAR = 0.22f
 
-    /** Nearness of meaning, from -1 to 1; null for a text not learnt yet, or as a whole when there is no such help now. */
+    /**
+     * Nearness of meaning, from -1 to 1; null for a text not learnt yet, or as a whole when there is no such help now.
+     */
     fun interface Near { fun scores(query: String, docs: List<String>): List<Float?>? }
     @Volatile var near: Near? = null
 
@@ -35,19 +37,26 @@ object HybridRetriever {
      * "يعمل: شركة شحن" or "Works: logistics" — different words, same concept. Matched on word starts.
      */
     private val CONCEPTS = mapOf(
-        "home" to listOf("ساكن", "سكن", "يسكن", "بسكن", "اسكن", "عايش", "بعيش", "يعيش", "بيتي", "عنواني", "منطقتي", "live", "address", "habite", "domicile"),
-        "work" to listOf("شغل", "بشتغل", "يشتغل", "يعمل", "عمل", "وظيف", "مهنة", "مهنت", "شركت", "job", "work", "career", "travail", "métier", "boulot"),
+        "home" to listOf("ساكن", "سكن", "يسكن", "بسكن", "اسكن", "عايش", "بعيش", "يعيش", "بيتي", "عنواني", "منطقتي",
+            "live", "address", "habite", "domicile"),
+        "work" to listOf("شغل", "بشتغل", "يشتغل", "يعمل", "عمل", "وظيف", "مهنة", "مهنت", "شركت", "job", "work",
+            "career", "travail", "métier", "boulot"),
         "car" to listOf("سيار", "عربي", "car", "vehicle", "voiture"),
         "phone" to listOf("تلفون", "تليفون", "هاتف", "موبايل", "جوال", "phone", "mobile", "téléphone", "realme"),
         "name" to listOf("اسم", "إسم", "name", "nom"),
-        "family" to listOf("مرت", "زوج", "جوز", "ابن", "إبن", "بنت", "ولاد", "اولاد", "أولاد", "خي", "اخت", "أخت", "امي", "أمي", "بيي", "wife", "husband", "son", "daughter", "kids", "children", "femme", "mari", "fils", "fille", "enfant"),
+        "family" to listOf("مرت", "زوج", "جوز", "ابن", "إبن", "بنت", "ولاد", "اولاد", "أولاد", "خي", "اخت", "أخت",
+            "امي", "أمي", "بيي", "wife", "husband", "son", "daughter", "kids", "children", "femme", "mari", "fils",
+            "fille", "enfant"),
         "food" to listOf("قهو", "اكل", "أكل", "طعام", "coffee", "food", "eat", "café", "manger"),
-        "appointment" to listOf("موعد", "ميعاد", "إيمتى", "ايمتى", "امتى", "appointment", "meeting", "when", "rendez", "quand"))
+        "appointment" to listOf("موعد", "ميعاد", "إيمتى", "ايمتى", "امتى", "appointment", "meeting", "when", "rendez",
+            "quand"))
 
     /** Pure: the concepts a text touches. */
     fun concepts(text: String): Set<String> {
-        val words = TextIndex.normalize(text).split(Regex("[^\\p{L}\\p{Nd}]+")).map { it.removePrefix("ال").removePrefix("و") }
-        return CONCEPTS.filter { (_, stems) -> stems.any { s -> val n = TextIndex.normalize(s); words.any { it.startsWith(n) } } }.keys
+        val words = TextIndex.normalize(text).split(Regex("[^\\p{L}\\p{Nd}]+")).map {
+            it.removePrefix("ال").removePrefix("و") }
+        return CONCEPTS.filter { (_, stems) -> stems.any { s -> val n = TextIndex.normalize(s)
+            words.any { it.startsWith(n) } } }.keys
     }
     const val MIN_TRIGRAM = 0.22
 
@@ -67,7 +76,8 @@ object HybridRetriever {
     private fun cosine(x: Map<String, Int>, y: Map<String, Int>): Double {
         if (x.isEmpty() || y.isEmpty()) return 0.0
         val dot = x.entries.sumOf { (k, v) -> v.toDouble() * (y[k] ?: 0) }
-        val nx = Math.sqrt(x.values.sumOf { it.toDouble() * it }); val ny = Math.sqrt(y.values.sumOf { it.toDouble() * it })
+        val nx = Math.sqrt(x.values.sumOf { it.toDouble() * it })
+        val ny = Math.sqrt(y.values.sumOf { it.toDouble() * it })
         return dot / (nx * ny)
     }
 

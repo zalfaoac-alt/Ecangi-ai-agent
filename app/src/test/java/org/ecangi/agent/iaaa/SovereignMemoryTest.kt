@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -215,7 +217,8 @@ class SovereignMemoryTest {
         val broken = "not a trash record".toByteArray()
         trashFile.writeBytes(broken)
         val reopened = SovereignMemory(store, MemoryStore(trashFile))
-        assertTrue(runCatching { reopened.recallAll() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+        assertTrue(runCatching { reopened.recallAll() }
+            .exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
         assertArrayEquals(broken, trashFile.readBytes())
         assertArrayEquals(activeBytes, tempFile.readBytes())
     }

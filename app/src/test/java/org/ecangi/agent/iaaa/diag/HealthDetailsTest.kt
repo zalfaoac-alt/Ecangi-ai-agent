@@ -51,7 +51,8 @@ class HealthDetailsTest {
         val active=Incident("a","provider","synthetic-rule",Incident.Severity.P3,"private title",
             observed="private body",lastSeen=now,builds=listOf(build))
         val dormant=active.copy(fingerprint="b",lastSeen=now-HealthReport.DORMANT_MS-1)
-        val text=HealthDetails(emptyList(),null).clipboard(HealthReport.Overall.HEALTHY,build,now,2,listOf(active,dormant),now)
+        val text=HealthDetails(emptyList(),null).clipboard(HealthReport.Overall.HEALTHY,build,now,2,listOf(
+            active,dormant),now)
         assertTrue(text.contains("1 active, 1 dormant (not resolved)"))
         assertTrue(text.contains("advisory (P3–P4): 1"))
         assertFalse(text.contains("private title")); assertFalse(text.contains("private body"))

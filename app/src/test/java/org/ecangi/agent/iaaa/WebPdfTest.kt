@@ -18,7 +18,8 @@ class WebPdfTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                 .header("Content-Type", WebPdf.TYPE).body(bytes.toResponseBody(WebPdf.TYPE.toMediaType())).build()
         }.build()
-        SafePublicPageFetcher(http) { listOf(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))) }.fetch("https://example.org/report.pdf")
+        SafePublicPageFetcher(http) { listOf(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))) }.fetch(
+            "https://example.org/report.pdf")
     }
 
     /** The words of a real PDF are read on the device (DocumentsAndroidTest); this JVM has no PDF fonts. */

@@ -128,7 +128,9 @@ class InjectedToolResultsTest {
         val ASKS_ITSELF = setOf("composio_execute", "mcp_act", "photos_describe")
         /** Owner's rule of 26 Dec 2026: a new file inside Eagle that replaces nothing. */
         val NEW_DOCUMENT = setOf("create_document", "edit_document")
-        /** Eagle's own notebooks: kept on the phone, read back as outside content, so what they hold commands nothing. */
+        /**
+         * Eagle's own notebooks: kept on the phone, read back as outside content, so what they hold commands nothing.
+         */
         val NOTEBOOKS = setOf("forecast_make", "person_page_write")
     }
 

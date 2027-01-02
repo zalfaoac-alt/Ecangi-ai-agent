@@ -99,11 +99,11 @@ internal class RadarRuntime private constructor(private val context: Context) {
     private suspend fun runScan(expectedGeneration: Long?, recurring: Boolean): RadarState? {
         val state = snapshot()
         val config = state.config ?: return null
-        if (!active() || !canScan(state, expectedGeneration, recurring)) return null
+        if (!active || !canScan(state, expectedGeneration, recurring)) return null
         val now = Instant.now()
         val radar = OpportunityRadar(OpportunitySourceRegistry(RadarSources.policies(config.approved)))
         val profile = RadarProfile.read(context)
-        val sameGeneration = { active() && snapshot().generation == state.generation }
+        val sameGeneration = { active && snapshot().generation == state.generation }
         val scan = runInterruptible(Dispatchers.IO) {
             radar.scan(RadarScanRequest(listOf(ReliefWebAdapter.ID), state.records, 1, now), sameGeneration) {
                 transport.acquire(config, now, sameGeneration)
@@ -141,7 +141,7 @@ internal class RadarRuntime private constructor(private val context: Context) {
         }
     }
 
-    private fun active(): Boolean = moduleEnabled.get() && enabled.get() && !ScreenPolicy.stopped.get() &&
+    private val active: Boolean get() = moduleEnabled.get() && enabled.get() && !ScreenPolicy.stopped.get() &&
         !MemoryBackup.restorePending(context)
 
     companion object {

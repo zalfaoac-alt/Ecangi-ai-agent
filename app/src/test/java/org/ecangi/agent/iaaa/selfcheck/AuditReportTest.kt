@@ -5,7 +5,9 @@ import java.time.ZoneId
 import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditReportTest {
@@ -164,7 +166,8 @@ class AuditReportTest {
             trace.corrected()
             TurnTraceStore(dir.resolve("turn-trace")) { at }.record(trace, "chat", false, "en", null, 10)
             val out = AuditReport.read(dir, Instant.ofEpochMilli(at), ZoneId.of("UTC"))
-            val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
+            val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they " +
+                "do not measure or establish model reliability."
             assertFalse(out.executive.contains(statement))
             assertFalse(out.technical.contains(statement))
             assertTrue(out.technical.contains("This week · 1 qualifying turns"))

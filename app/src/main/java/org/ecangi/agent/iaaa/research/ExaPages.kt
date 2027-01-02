@@ -26,10 +26,12 @@ class ExaPages(
     private val maxChars: Int = 8000
 ) {
     /** [published]/[author]: as the search provider reports them (C5.1); not independently verified. */
-    data class Hit(val url: String, val title: String, val text: String, val published: String = "", val author: String = "")
+    data class Hit(val url: String, val title: String, val text: String, val published: String = "",
+        val author: String = "")
 
     companion object {
-        fun body(query: String, n: Int, maxChars: Int, site: String = "", since: String = ""): String = JSONObject().apply {
+        fun body(query: String, n: Int, maxChars: Int, site: String = "", since: String = ""): String = JSONObject()
+            .apply {
             if (site.isNotEmpty()) put("includeDomains", JSONArray().put(site))
             if (since.isNotEmpty()) put("startPublishedDate", since + "T00:00:00.000Z")
         }.put("query", query.take(200))
@@ -43,7 +45,8 @@ class ExaPages(
                 val url = o.optString("url")
                 val text = o.optString("text").trim()
                 if (!url.startsWith("https://") || text.length < 200) null
-                else Hit(url, o.optString("title"), text, o.optString("publishedDate").take(40), o.optString("author").take(200))
+                else Hit(url, o.optString("title"), text, o.optString("publishedDate").take(40), o.optString("author")
+                    .take(200))
             }
         }
 
@@ -75,12 +78,15 @@ class ExaPages(
         val text = hit.text.take(SafePublicPageFetcher.MAX_CHARS)
         val meta = listOf("title" to hit.title, "published" to hit.published, "author" to hit.author)
             .filter { it.second.isNotBlank() }.associate { it.first to it.second.take(200) }
-        val page = SafePublicPageFetcher.Page(hit.url, true, 200, text, null, text.length, "exa", false, sha256(text), meta)
+        val page = SafePublicPageFetcher.Page(hit.url, true, 200, text, null, text.length, "exa", false, sha256(text),
+            meta)
         val id = runCatching { ledger.record(page)?.sourceId }.getOrNull() ?: return null
-        return JSONObject().put("url", hit.url).put("success", true).put("httpCode", 200).put("failureReason", JSONObject.NULL)
+        return JSONObject().put("url", hit.url).put("success", true).put("httpCode", 200).put(
+            "failureReason", JSONObject.NULL)
             .put("contentLength", text.length).put("truncated", false).put("extractor", "exa").put("sourceId", id)
             .put("text", text).put("verification", "PUBLIC_PAGE_UNTRUSTED")
-            .apply { if (meta.isNotEmpty()) put("declared", JSONObject(meta)).put("declaredNote", "reported by the search provider, not independently verified") }
+            .apply { if (meta.isNotEmpty()) put("declared", JSONObject(meta)).put(
+                "declaredNote", "reported by the search provider, not independently verified") }
             .toString()
     }
 }

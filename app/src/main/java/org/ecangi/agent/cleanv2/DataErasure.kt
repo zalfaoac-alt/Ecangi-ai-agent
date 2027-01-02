@@ -46,12 +46,7 @@ internal object DataErasure {
         runCatching {
             when (area) {
                 Area.CHATS -> chats(context)
-                Area.MEMORY -> MemoryBackup.changeMemory(context, Unit) {
-                    DeepMemory.facts(context).erase(facts(context).orEmpty().map { it.id })
-                    notes(context).run { clear(); emptyTrash() }
-                    ThreadLedger.of(context).run { all().forEach { delete(it.id) } }
-                    SkillStore.of(context).clear()
-                }
+                Area.MEMORY -> memory(context)
                 Area.LIBRARY -> ResearchLibrary.of(context).run {
                     (all() + all(trash = true)).mapTo(HashSet()) { it.id }.let { trash(it); erase(it) }
                 }
@@ -65,8 +60,16 @@ internal object DataErasure {
         return count(context, area) == 0
     }
 
+    private suspend fun memory(context: Context) = MemoryBackup.changeMemory(context, Unit) {
+        DeepMemory.facts(context).erase(facts(context).orEmpty().map { it.id })
+        notes(context).run { clear(); emptyTrash() }
+        ThreadLedger.of(context).run { all().forEach { delete(it.id) } }
+        SkillStore.of(context).clear()
+    }
+
     private suspend fun chats(context: Context) {
-        val binned = ChatHistoryManager.loadSessions(context).mapNotNull { if (it.trashed) it else ChatHistoryManager.setTrashed(context, it, true) }
+        val binned = ChatHistoryManager.loadSessions(context).mapNotNull {
+            if (it.trashed) it else ChatHistoryManager.setTrashed(context, it, true) }
         ChatDeletion.forGood(context, binned)
         check(ChatDrafts(context).clear()) { "unsent words are still on the phone" }
     }
@@ -81,7 +84,8 @@ internal object DataErasure {
         val directory = File(root, name).toPath()
         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) emptyList()
         else Files.walk(directory).use { paths ->
-            paths.iterator().asSequence().filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.map { it.toFile() }.toList()
+            paths.iterator().asSequence().filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.map {
+                it.toFile() }.toList()
         }
     }
 }

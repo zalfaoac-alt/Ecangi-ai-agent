@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa.deepmemory
 
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.AlgorithmParameters
 import java.security.Key
@@ -59,7 +63,8 @@ class MemoryCryptoTest {
         override fun engineGetParameters(): AlgorithmParameters? = null
     }
 
-    private fun oldPhone() = object : Cipher(OldKeyStore(), Cipher.getInstance("AES").provider, "AES") {}.apply { init(Cipher.ENCRYPT_MODE, key) }
+    private fun oldPhone() = object : Cipher(OldKeyStore(), Cipher.getInstance("AES").provider, "AES") {}.apply {
+        init(Cipher.ENCRYPT_MODE, key) }
 
     @Test fun aLongRecordIsSealedWholeAlsoWhereTheKeyStoreDropsItsMiddle() {
         val long = ByteArray(300_000) { (it % 251).toByte() }

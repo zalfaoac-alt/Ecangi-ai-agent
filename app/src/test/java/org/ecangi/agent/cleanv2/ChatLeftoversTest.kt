@@ -26,7 +26,8 @@ class ChatLeftoversTest {
         rests.settle(emptySet()) { false }
         assertEquals("a failure is tried again", setOf("task-1"), rests.all().single().tasks)
         disk = "[{\"chat\":\"old\",\"times\":[\"1\"]}]"
-        assertEquals("a list written by an earlier version", ChatLeftovers.Rest("old", setOf("1")), rests.all().single())
+        assertEquals("a list written by an earlier version", ChatLeftovers.Rest("old", setOf("1")), rests.all()
+            .single())
     }
 
     @Test fun aPhoneThatCannotWriteSaysSo() {

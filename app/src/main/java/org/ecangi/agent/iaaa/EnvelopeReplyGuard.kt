@@ -37,14 +37,21 @@ object EnvelopeReplyGuard {
         return Kept(revised, 1)
     }
 
+    /** An answer as the model wrote it, with what the tools returned for it. */
+    class Draft(val text: String, val failClosed: Boolean = false,
+                val records: List<ToolExecutionRecord> = emptyList())
+
     /** Shared finalization: repair the envelope, then allow one language correction and repair. */
-    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, text: String, failClosed: Boolean = false,
-                         records: List<ToolExecutionRecord> = emptyList()): Kept {
+    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, draft: Draft): Kept {
+        val text = draft.text
+        val failClosed = draft.failClosed
+        val records = draft.records
         if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER) return Kept(text, 0)
         val kept = ensure(provider, messages, text, failClosed, records)
         val parsed = AnswerEnvelopeParser.parse(kept.text) as? AnswerEnvelopeParser.Parsed.Ok
             ?: return kept
-        val declared = runCatching { JSONObject(kept.text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).optString("language") }
+        val declared = runCatching { JSONObject(kept.text.trim().removePrefix("```json").removePrefix("```")
+            .removeSuffix("```").trim()).optString("language") }
             .getOrNull()?.takeIf { it.isNotBlank() }
         val instruction = AnswerLanguage.correctionFor(declared, parsed.envelope.answer, question) ?: return kept
         if (!ModelGate.open()) return kept

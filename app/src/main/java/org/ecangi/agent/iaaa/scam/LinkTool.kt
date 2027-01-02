@@ -37,7 +37,8 @@ internal class LinkTool(
             val since = dates[l.host]
             JSONObject().put("link", l.link).put("real_site", l.shown).put("looks_like", l.looksLike ?: JSONObject.NULL)
                 .put("signs", JSONArray(l.signs)).put("registered", since?.toString() ?: "not known")
-                .put("days_old", since?.let { ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0) } ?: JSONObject.NULL)
+                .put("days_old", since?.let { ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0) } ?:
+                    JSONObject.NULL)
         })).put("note", if (links.isEmpty()) "No link in this text: judge the words, the sender and what is asked." else "Nothing was opened.").toString()
     }
 
@@ -52,11 +53,15 @@ internal class LinkTool(
         private val DATE = Regex("\"eventDate\"\\s*:\\s*\"([^\"]+)\"")
 
         /** The day a name was registered, from the register's own answer (RDAP, RFC 9083). */
-        fun registration(answer: String): LocalDate? = EVENT.find(answer)?.value?.let { DATE.find(it) }?.groupValues?.get(1)?.let { d ->
-            runCatching { Instant.parse(d).atZone(ZoneOffset.UTC).toLocalDate() }.getOrNull() ?: runCatching { LocalDate.parse(d.take(10)) }.getOrNull()
+        fun registration(answer: String): LocalDate? = EVENT.find(answer)?.value?.let { DATE.find(it) }
+            ?.groupValues?.get(1)?.let { d ->
+            runCatching { Instant.parse(d).atZone(ZoneOffset.UTC).toLocalDate() }.getOrNull() ?:
+                runCatching { LocalDate.parse(d.take(10)) }.getOrNull()
         }
 
-        private val fetcher by lazy { SafePublicPageFetcher().apply { types = listOf("application/rdap+json", "application/json") } }
-        private suspend fun ask(name: String): String? = fetcher.fetch("https://rdap.org/domain/$name").takeIf { it.success }?.text
+        private val fetcher by lazy { SafePublicPageFetcher().apply { types = listOf("application/rdap+json",
+            "application/json") } }
+        private suspend fun ask(name: String): String? = fetcher.fetch("https://rdap.org/domain/$name").takeIf {
+            it.success }?.text
     }
 }

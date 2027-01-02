@@ -20,7 +20,8 @@ class ResearchBackgroundHandoffTest {
     }
 
     @Test fun theReceiptNamesTheTaskAndNeverClaimsAFinishedResearch() {
-        val record = ResearchBackgroundHandoff.respond("Research jobs", ResearchScheduleReceipt(id, true)).toolResults.single()
+        val record = ResearchBackgroundHandoff.respond("Research jobs", ResearchScheduleReceipt(id, true))
+            .toolResults.single()
         val output = JSONObject(record.output)
         assertTrue(record.success)
         assertEquals(id, output.getString("taskId"))

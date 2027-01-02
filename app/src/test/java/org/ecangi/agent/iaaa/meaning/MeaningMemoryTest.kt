@@ -5,7 +5,11 @@ import org.ecangi.agent.iaaa.deepmemory.HybridRetriever
 import org.ecangi.agent.iaaa.library.LibraryRow
 import org.ecangi.agent.iaaa.library.ResearchLibrary
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,7 +28,8 @@ class MeaningMemoryTest {
         }
         override fun close() { closed++ }
     }
-    private fun memory(main: Boolean = false, has: Boolean = true) = MeaningMemory(MeaningIndex(File(folder.root, "l.json")),
+    private fun memory(main: Boolean = false, has: Boolean = true) = MeaningMemory(
+        MeaningIndex(File(folder.root, "l.json")),
         { opened++; if (has) model else null }, { main }, { now }, { waiting += it })
     private fun learnAll() { while (waiting.isNotEmpty()) waiting.removeFirst()() }
     private val docs = listOf("كلبنا اسمه ركس", "راتبي 1400 دولار")
@@ -66,7 +71,7 @@ class MeaningMemoryTest {
     @Test fun learningStopsWhenItIsTold() {
         val m = memory(); m.index.want(List(5) { "t$it" })
         var left = 2
-        assertEquals(2, m.learn { left-- > 0 }); assertEquals(3, m.index.waiting())
+        assertEquals(2, m.learn { left-- > 0 }); assertEquals(3, m.index.waiting)
     }
 
     @Test fun aResearchOnTheSameSubjectIsFoundInTheLibrary() {
@@ -90,11 +95,14 @@ class MeaningMemoryTest {
     @Test fun switchedOffItLeavesNothingBehind() {
         val m = memory(); m.index.want(List(60) { "t$it" })
         var left = 55
-        m.learn { if (left-- == 0) m.end(); true }
+        m.learn {
+            if (left-- == 0) m.end()
+            true
+        }
         val file = File(folder.root, "l.json"); file.delete(); File(file.path + ".prev").delete()
         m.index.learnt("late", floatArrayOf(1f, 0f)); m.index.save()
         assertFalse(file.exists())
         assertNull(m.scores("راتبي", docs))
-        assertEquals(0, m.index.waiting()); assertEquals(1, closed)
+        assertEquals(0, m.index.waiting); assertEquals(1, closed)
     }
 }

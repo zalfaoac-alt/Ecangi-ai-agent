@@ -8,7 +8,12 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner.Outcome
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -67,7 +72,10 @@ class TaskRunnerTest {
             t.audit.map { it.event })
     }
 
-    /** GPT G29-01: a video sent to a paid service, or a search, never leaves alone for a task he did not ask for in words. */
+    /**
+     * GPT G29-01: a video sent to a paid service, or a search, never leaves alone for a task he did not ask for in
+     * words.
+     */
     @Test fun aTaskWithoutHisWordsDoesNotRunAloneInTheBackground() = runBlocking {
         for (tool in listOf("youtube_video", "web_search")) {
             val t = store.create("goal", "", listOf(step(tool))); store.apply(t.id, TaskMachine.Event.QUEUE)

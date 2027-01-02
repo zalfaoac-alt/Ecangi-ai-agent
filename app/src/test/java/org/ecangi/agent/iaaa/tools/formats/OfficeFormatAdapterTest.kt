@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.tools.formats
 
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,12 +29,15 @@ class OfficeFormatAdapterTest {
 
     @Test fun spreadsheetRowsUseSharedAndInlineStrings() = runBlocking {
         val shared = "<sst><si><t>Item</t></si><si><t>Rent</t></si></sst>"
-        val sheet = "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"inlineStr\"><is><t>USD</t></is></c></row>" +
+        val sheet = "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" " +
+            "t=\"inlineStr\"><is><t>USD</t></is></c></row>" +
             "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>1</v></c><c r=\"B2\"><v>450</v></c></row></sheetData></worksheet>"
-        val book = "<workbook><sheets><sheet name=\"Budget\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Notes\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>"
+        val book = "<workbook><sheets><sheet name=\"Budget\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Notes\" " +
+            "sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>"
         val rels = "<Relationships><Relationship Id=\"rId1\" Type=\"x\" Target=\"worksheets/sheet2.xml\"/>" +
             "<Relationship Id=\"rId2\" Type=\"x\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
-        val notes = "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>ok</t></is></c><c r=\"B1\"/></row></sheetData></worksheet>"
+        val notes = "<worksheet><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>ok</t></is></c><c " +
+            "r=\"B1\"/></row></sheetData></worksheet>"
         val text = OfficeFormatAdapter().extractText(zip("b.xlsx", mapOf("xl/sharedStrings.xml" to shared,
             "xl/worksheets/sheet2.xml" to sheet, "xl/worksheets/sheet1.xml" to notes, "xl/workbook.xml" to book,
             "xl/_rels/workbook.xml.rels" to rels)))
@@ -42,10 +48,12 @@ class OfficeFormatAdapterTest {
         val styles = "<styleSheet><numFmts><numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy;@\"/>" +
             "<numFmt numFmtId=\"165\" formatCode=\"#,##0&quot; days&quot;\"/></numFmts><cellStyleXfs><xf numFmtId=\"14\"/>" +
             "</cellStyleXfs><cellXfs><xf numFmtId=\"0\"/><xf numFmtId=\"164\"/><xf numFmtId=\"22\"/><xf numFmtId=\"165\"/></cellXfs></styleSheet>"
-        val sheet = "<x:worksheet><x:row r=\"1\"><x:c r=\"A1\" s=\"1\"><x:v>46382</x:v></x:c><x:c r=\"D1\" s=\"2\"><x:v>46382.5</x:v></x:c>" +
+        val sheet = "<x:worksheet><x:row r=\"1\"><x:c r=\"A1\" s=\"1\"><x:v>46382</x:v></x:c><x:c r=\"D1\" " +
+            "s=\"2\"><x:v>46382.5</x:v></x:c>" +
             "<x:c r=\"E1\" s=\"3\"><x:v>46382</x:v></x:c><x:c r=\"F1\" t=\"b\"><x:v>1</x:v></x:c><x:c r=\"G1\"><x:v>0.5</x:v></x:c></x:row></x:worksheet>"
         val book = "<x:workbook><x:sheets><x:sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></x:sheets></x:workbook>"
-        val rels = "<Relationships><Relationship Type=\"x\" Target=\"/xl/worksheets/sheet1.xml\" Id=\"rId1\"/></Relationships>"
+        val rels = "<Relationships><Relationship Type=\"x\" Target=\"/xl/worksheets/sheet1.xml\" " +
+            "Id=\"rId1\"/></Relationships>"
         val text = OfficeFormatAdapter().extractText(zip("d.xlsx", mapOf("xl/styles.xml" to styles,
             "xl/worksheets/sheet1.xml" to sheet, "xl/workbook.xml" to book, "xl/_rels/workbook.xml.rels" to rels)))
         assertEquals("Sheet: S\n2026-12-26 |  |  | 2026-12-26 12:00 | 46382 | TRUE | 0.5", text)

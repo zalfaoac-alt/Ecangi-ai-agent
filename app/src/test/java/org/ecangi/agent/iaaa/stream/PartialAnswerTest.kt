@@ -40,7 +40,8 @@ class PartialAnswerTest {
 
     /** STR-07, 09, 14: only the envelope's own answer is ever shown, as in the finished reply. */
     @Test fun anAnswerInsideAnotherPartIsNeverShown() {
-        val nested = "{\"meta\":{\"answer\":\"hidden } note\",\"l\":[{\"answer\":\"x\"}]},\"note\":\"say \\\"answer\\\":\\\"no\\\"\",\"answer\":\"Real\"}"
+        val nested = "{\"meta\":{\"answer\":\"hidden } note\",\"l\":[{\"answer\":\"x\"}]},\"note\":\"say " +
+            "\\\"answer\\\":\\\"no\\\"\",\"answer\":\"Real\"}"
         nested.indices.forEach { end ->
             val seen = PartialAnswer.visible(nested.substring(0, end))
             assertEquals("after $end letters", true, "Real".startsWith(seen))

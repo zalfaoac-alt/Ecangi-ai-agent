@@ -23,7 +23,8 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
             val saved = cursor.perform("MODEL", input) {
                 val value = try {
                     // Adapters may decorate their own copy; replay must not depend on mutations to caller input.
-                    modelJson(delegate.complete(JSONArray(messages.toString()), JSONArray(tools.toString()), toolChoice))
+                    modelJson(delegate.complete(JSONArray(messages.toString()), JSONArray(tools.toString()),
+                        toolChoice))
                 } catch (_: ProviderFailure.LastTry) {
                     JSONObject().put("kind", "LAST_TRY")
                 } catch (e: ProviderFailure.TooLarge) {
@@ -51,7 +52,8 @@ internal class BackgroundResearchReplay(private val cursor: BackgroundResearchJo
     /** What the library held when the work began: a repeated run begins from the same. */
     suspend fun earlier(read: () -> String): String = cursor.perform("LIBRARY", "earlier research") { read() }
 
-    suspend fun dispatch(call: NativeToolCall, live: suspend (NativeToolCall) -> ToolExecutionRecord): ToolExecutionRecord {
+    suspend fun dispatch(call: NativeToolCall, live: suspend (NativeToolCall) ->
+        ToolExecutionRecord): ToolExecutionRecord {
         checkReplay(call.name in setOf("web_search", "read_web_page", "arithmetic"))
         val input = JSONObject().put("id", call.id).put("name", call.name).put("arguments", call.arguments).toString()
         val saved = cursor.perform("TOOL", input) {
@@ -96,7 +98,8 @@ private fun routeState(row: JSONObject) = DeepThinking.ReplayState(
 
 private fun parse(raw: String) = StrictJson.objectOrNull(raw) ?: throw blocked()
 private fun required(json: JSONObject, key: String) = json.opt(key) as? String ?: throw blocked()
-private fun optional(json: JSONObject, key: String) = if (json.has(key) && json.isNull(key)) null else required(json, key)
+private fun optional(json: JSONObject, key: String) = if (json.has(key) && json.isNull(key)) null else
+    required(json, key)
 private fun boolean(json: JSONObject, key: String) = json.opt(key) as? Boolean ?: throw blocked()
 private fun blocked() = BackgroundResearchJournal.Blocked("RESEARCH_REPLAY_MISMATCH")
 

@@ -23,7 +23,8 @@ import org.ecangi.agent.iaaa.tools.RememberNativeTool
  * He pressed yes on an act that waited for him. It runs now, in his presence, through the same gate as any act of a
  * chat; a tool that has a card of its own (an account to choose, a message to send) still shows it.
  */
-internal class WaitingRun(private val waiting: WaitingActions, private val tools: () -> Map<String, Pair<NativeTool, ToolPermission>>,
+internal class WaitingRun(private val waiting: WaitingActions, private val tools: () -> Map<String, Pair<NativeTool,
+    ToolPermission>>,
                           private val authorization: ToolAuthorization, private val stopped: () -> Boolean) {
     /** null = it was not there any more. An act that never started waits again. */
     suspend fun run(id: String): ToolExecutionRecord? {
@@ -37,7 +38,8 @@ internal class WaitingRun(private val waiting: WaitingActions, private val tools
             return withContext(PhoneIntents.Owner(item.said) + ComposioRun(authorization) + ScreenRun()) {
                 ActionTrail.follow(call, permission(item.tool)) {
                     kotlin.coroutines.coroutineContext[ActionTrail]?.approved()
-                    AuthorizedNativeDispatch({ ready.mapValues { it.value.first } }, permission, if (item.tool == "forget") authorization else HisYes(authorization), null)
+                    AuthorizedNativeDispatch({ ready.mapValues { it.value.first } }, permission,
+                        if (item.tool == "forget") authorization else HisYes(authorization), null)
                         .execute(call, RunPolicy(item.said), null) { started = true }
                 }
             }
@@ -52,11 +54,13 @@ internal class WaitingRun(private val waiting: WaitingActions, private val tools
     }
 
     companion object {
-        fun forApp(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, authorization: ToolAuthorization) = WaitingRun(WaitingActions.of(context), {
+        fun forApp(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, authorization: ToolAuthorization) =
+            WaitingRun(WaitingActions.of(context), {
             val core = ExecutionTools.builtIn(context) + RememberNativeTool(memory) + ForgetNativeTool(memory) +
                 org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory)
             core.associate { it.definition.name to (it to ToolPermission.APPROVAL_REQUIRED) } +
-                ModuleRegistry.forApp(context).enabledTools().associate { it.tool.definition.name to (it.tool to it.permission) }
+                ModuleRegistry.forApp(context).enabledTools().associate {
+                    it.tool.definition.name to (it.tool to it.permission) }
         }, authorization) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get() }
     }
 }

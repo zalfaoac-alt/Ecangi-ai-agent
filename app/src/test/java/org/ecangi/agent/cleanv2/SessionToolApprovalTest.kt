@@ -31,7 +31,8 @@ class SessionToolApprovalTest {
 
     @Test fun aToolNobodyClassifiedIsShownWholeAndRunsOnlyAfterHisYes() = runBlocking {
         val approval = SessionToolApproval()
-        val asked = async(Dispatchers.Default) { approval.approved(call("mystery_tool"), JSONObject().put("target", "garden lamp")) }
+        val asked = async(Dispatchers.Default) { approval.approved(call("mystery_tool"), JSONObject()
+            .put("target", "garden lamp")) }
         val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
         assertTrue(shown.preview, "garden lamp" in shown.preview)
         approval.decide(shown.id, false)
@@ -238,7 +239,8 @@ class SessionToolApprovalTest {
         assertEquals(question, first.preview)
         gate.decide(first.id, false)
         assertFalse(pending.await())
-        val lab = async(start = CoroutineStart.UNDISPATCHED) { gate.approved(call("controlled_improvement"), JSONObject()) }
+        val lab = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.approved(call("controlled_improvement"), JSONObject()) }
         val second = withTimeout(5_000) { gate.pending.first { it != null } }!!
         assertEquals("controlled_improvement", second.tool)
         gate.decide(second.id, false)

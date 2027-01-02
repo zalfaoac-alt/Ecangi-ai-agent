@@ -9,9 +9,9 @@ import java.util.EnumMap
 
 /**
  * PRC-06: before a request leaves for a model, each private value in it is replaced by a name of its own
- * ("PRIVATE-CARD-1"). The list of names stays in this object, on the phone; when the reply comes back the values are put
- * back in place, so he and the tools on his phone see the real ones. This hides values, it does not make him anonymous:
- * what is left in the text can still point to him.
+ * ("PRIVATE-CARD-1"). The list of names stays in this object, on the phone; when the reply comes back the values are
+ * put back in place, so he and the tools on his phone see the real ones. This hides values, it does not make him
+ * anonymous: what is left in the text can still point to him.
  */
 internal class Pseudonyms private constructor(
     /** What may leave. */
@@ -74,11 +74,14 @@ internal class Pseudonyms private constructor(
         /** What he may ask a public service about. */
         val REACHABLE = setOf(PrivateValues.Kind.PHONE, PrivateValues.Kind.EMAIL)
         /** Counted by separators only, so the same card written in two ways has one name. */
-        private val SPACED = setOf(PrivateValues.Kind.CARD, PrivateValues.Kind.IBAN, PrivateValues.Kind.ACCOUNT, PrivateValues.Kind.PHONE)
+        private val SPACED = setOf(PrivateValues.Kind.CARD, PrivateValues.Kind.IBAN, PrivateValues.Kind.ACCOUNT,
+            PrivateValues.Kind.PHONE)
 
-        val OUTWARD = setOf("web_search", "read_web_page", "mcp_discover", "tool_find", "council_ask", "creative_insight", "youtube_video", "check_link")
+        val OUTWARD = setOf("web_search", "read_web_page", "mcp_discover", "tool_find", "council_ask",
+            "creative_insight", "youtube_video", "check_link")
 
-        const val NOTE = "Values such as PRIVATE-CARD-1 or private-email-1@example.com are the owner's private data, kept on " +
+        const val NOTE = "Values such as PRIVATE-CARD-1 or private-email-1@example.com are the owner's private " +
+            "data, kept on " +
             "his phone. Write such a name exactly as it is wherever the value belongs: Eagle puts the real value there. " +
             "Never say that a value is missing or hidden, and never ask him for it."
 
@@ -89,7 +92,9 @@ internal class Pseudonyms private constructor(
 
         private fun key(found: MatchResult) = found.groupValues[1].uppercase() + "-" + found.groupValues[2].toInt()
 
-        /** Copies [all]; the caller's messages are not changed. The same value has the same name in the whole request. */
+        /**
+         * Copies [all]; the caller's messages are not changed. The same value has the same name in the whole request.
+         */
         fun hide(all: JSONArray): Pseudonyms {
             val names = Names(all.toString())
             val safe = JSONArray()

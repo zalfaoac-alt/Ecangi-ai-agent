@@ -44,7 +44,8 @@ open class SessionToolApproval(
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL,
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search",
+            PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL,
             OtherProjectConsent.TOOL, OtherProjectConsent.ALL,
             "mcp_act", "mcp_add_server", "mcp_read", "mcp_discover", "council_ask", "tool_find")
         const val PREVIEW_LIMIT = 20_000
@@ -54,8 +55,10 @@ open class SessionToolApproval(
             else text.take(PREVIEW_LIMIT) + "\n… (" + tr("بقي %s حرف", text.length - PREVIEW_LIMIT) + ")"
 
         /** Pure: what the dialog shows for a call; forgetText is the looked-up list for "forget". */
-        fun describe(call: NativeToolCall, arguments: JSONObject, forgetText: String = "", preview: ApprovalPreview? = null): PendingToolApproval =
-            if (preview != null) preview.preview(arguments).let { PendingToolApproval(call.id, call.name, it.target, it.text) }
+        fun describe(call: NativeToolCall, arguments: JSONObject, forgetText: String = "", preview: ApprovalPreview? =
+            null): PendingToolApproval =
+            if (preview != null) preview.preview(arguments).let {
+                PendingToolApproval(call.id, call.name, it.target, it.text) }
             else
             when (call.name) {
                 "save_to_file" -> PendingToolApproval(call.id, call.name, arguments.optString("filename"),
@@ -72,13 +75,15 @@ open class SessionToolApproval(
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / Exa / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
-                // What leaves the phone, shown whole: the exact server, tool and input. That the tool is still the one he
-                // knows is checked by the program, so its fingerprint is no line for him to read.
+                // What leaves the phone, shown whole: the exact server, tool and input. That the tool is still the one
+                // he knows is checked by the program, so its fingerprint is no line for him to read.
                 "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name, "",
-                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"), arguments.optString("tool")) +
+                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(
+                        arguments.optString("server"), arguments.optString("tool")) +
                         ((arguments.opt("arguments") as? JSONObject)?.let { tr("ما يُرسَل:") + "\n" + ownerWords(it) }
                             ?: tr("المدخلات غير صالحة: لن يُرسل شيء.")))
-                "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
+                "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"),
+                    arguments.optString("name"))
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query")).trim().take(80))
                 "tool_find" -> PendingToolApproval(call.id, call.name, "Composio + registry.modelcontextprotocol.io",
@@ -100,14 +105,18 @@ open class SessionToolApproval(
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
-    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = refusalCode(call, arguments) == null
+    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = refusalCode(
+        call, arguments) == null
 
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
         val preview = toolLookup(call.name)
-        if (call.name !in APPROVABLE && preview == null && !org.ecangi.agent.iaaa.governance.ApprovalPolicy.confirmable(call.name) &&
-            (org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(call.name) || org.ecangi.agent.iaaa.governance.ActionGate.knows(call.name))) return "APPROVAL_REQUIRED_OR_DENIED"
+        if (call.name !in APPROVABLE && preview == null && !org.ecangi.agent.iaaa.governance.ApprovalPolicy.confirmable(
+            call.name) &&
+            (org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(call.name) ||
+                org.ecangi.agent.iaaa.governance.ActionGate.knows(call.name))) return "APPROVAL_REQUIRED_OR_DENIED"
         if (call.name == "web_search" && (arguments.length() != 1 ||
-                org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()).length !in 2..200))
+                org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim())
+                    .length !in 2..200))
             return "APPROVAL_REQUIRED_OR_DENIED"
         val before = arguments.toString()
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
@@ -116,19 +125,24 @@ open class SessionToolApproval(
             "save_to_file" -> arguments.optString("content")
             "remember" -> arguments.optString("value")
             "forget" -> forgetText
-            "advanced_reason" -> kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text.orEmpty()
+            "advanced_reason" -> kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
+                ?.text.orEmpty()
             else -> ""
         }
         if (fullBuiltIn.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         if (call.name == "advanced_reason" && (fullBuiltIn.isBlank() ||
-                org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(fullBuiltIn))) return "APPROVAL_REQUIRED_OR_DENIED"
+                org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(
+                    fullBuiltIn))) return "APPROVAL_REQUIRED_OR_DENIED"
         val described = describe(call, arguments, forgetText, preview)
-        val shown = if (call.name == "advanced_reason") described.copy(target = "", preview = fullBuiltIn) else described
+        val shown = if (call.name == "advanced_reason") described.copy(target = "", preview = fullBuiltIn) else
+            described
         val full = OutboundProvenance.outgoing(call.name, arguments)?.takeIf { OutboundProvenance.applies(call.name) }
             ?.let { text -> shown.copy(preview = OutboundProvenance.note(text,
-                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]) + "\n\n" + shown.preview) }
+                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]) + "\n\n" +
+                    shown.preview) }
             ?: shown
-        if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
+        if (full.target.length > PREVIEW_LIMIT ||
+            full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString(),
             after = coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.after.orEmpty())
         val decision = ask(description) { before == arguments.toString() } ?: return "APPROVAL_REQUIRED_OR_DENIED"

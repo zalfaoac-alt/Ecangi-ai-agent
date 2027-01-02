@@ -2,7 +2,11 @@ package org.ecangi.agent.iaaa
 
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -179,11 +183,13 @@ class BackgroundTaskStoreTest {
     @Test fun aWrittenAnswerAndItsChecksSurviveARestartAndStandAsTheAnswerOfTheStep() {
         val task = store().create(listOf("one"))
         val step = requireNotNull(store().begin(task.id, "w"))
-        assertTrue(store().complete(task.id, "w", step.id, BackgroundTaskStore.Verified(emptyList(), 0, "What was found.", "{}")))
+        assertTrue(store().complete(task.id, "w", step.id, BackgroundTaskStore.Verified(emptyList(), 0,
+            "What was found.", "{}")))
         val kept = store().get(task.id)!!.steps.single()
         assertEquals("What was found.", kept.answer)
         assertEquals("{}", kept.verification)
-        try { BackgroundTaskStore.Verified(emptyList(), 0); fail("nothing was found") } catch (_: IllegalArgumentException) { }
+        try { BackgroundTaskStore.Verified(emptyList(), 0); fail("nothing was found") } catch (
+            _: IllegalArgumentException) { }
     }
 
     @Test fun theStepsToComeAreSaidAnewButNeverDroppedAndOnlyAfterTheStepJustDone() {
@@ -201,7 +207,8 @@ class BackgroundTaskStoreTest {
         assertEquals(listOf(true, true, true, false), steps.map { it.own })
         // His own words are kept beside the new ones, also after another change, and go with the work.
         assertEquals(listOf(null, "two", null, null), steps.map { it.asked })
-        assertTrue(steps[1].order.startsWith("two, in Tripoli\n") && steps[1].order.endsWith(": two") && steps[2].order == "three")
+        assertTrue(steps[1].order.startsWith("two, in Tripoli\n") && steps[1].order.endsWith(": two") && steps[2]
+            .order == "three")
         assertEquals(steps, BackgroundStepCodec.decode(BackgroundStepCodec.encode(steps)))
     }
 }

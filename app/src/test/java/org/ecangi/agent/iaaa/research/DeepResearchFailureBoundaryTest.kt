@@ -36,7 +36,8 @@ class DeepResearchFailureBoundaryTest {
     private fun search(trace: Trace, handler: (String) -> List<String>) = tool("web_search") { args ->
         val query = args.getString("query")
         trace.searches += query
-        JSONObject().put("results", JSONArray(handler(query).map { JSONObject().put("url", "https://$it.example/jobs") }))
+        JSONObject().put("results", JSONArray(handler(query).map {
+            JSONObject().put("url", "https://$it.example/jobs") }))
             .toString()
     }
 
@@ -74,7 +75,8 @@ class DeepResearchFailureBoundaryTest {
                     if (emptyDraft && trace.synthesisCalls == 1) return ModelTurn(null)
                     val id = Regex("sourceId: (\\S+)").find(prompt)!!.groupValues[1]
                     JSONObject().put("mode", "research").put("answer", "$quote [1]")
-                        .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id).put("quote", quote)))
+                        .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id)
+                            .put("quote", quote)))
                         .toString()
                 }
                 else -> error("No other simulated calls")

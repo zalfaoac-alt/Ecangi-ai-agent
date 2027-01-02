@@ -37,11 +37,15 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId, temporaryId)
         ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
-    var branches by remember(context) { mutableStateOf(startup?.branches.orEmpty()) }; var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var branches by remember(context) { mutableStateOf(startup?.branches.orEmpty()) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var newProject by rememberSaveable { mutableStateOf("") }; var findWords by remember { mutableStateOf("") }
-    val versions = remember { mutableStateMapOf<Long, Int>() }; val shownMessages = AnswerVersions.shown(messages, versions)
-    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable(stateSaver = DictatedWords.box()) { mutableStateOf(drafts.of(currentSessionId)) }
-    var attached by rememberSaveable { mutableStateOf(emptyList<String>()) }; var newlyAttached by rememberSaveable { mutableStateOf(false) }
+    val versions = remember { mutableStateMapOf<Long, Int>() }
+    val shownMessages = AnswerVersions.shown(messages, versions)
+    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable(
+        stateSaver = DictatedWords.box()) { mutableStateOf(drafts.of(currentSessionId)) }
+    var attached by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var newlyAttached by rememberSaveable { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
     var runningJob by remember { mutableStateOf<Job?>(null) }
@@ -51,9 +55,12 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
     // A damaged data file found while loading is reported once, never hidden.
-    var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }; var showWhatsApp by remember { mutableStateOf(false) }
-    var showMemory by rememberSaveable { mutableStateOf(false) }; var showHistory by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(
+        failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showWhatsApp by remember { mutableStateOf(false) }
+    var showMemory by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     var showPromises by rememberSaveable { mutableStateOf(false) }; val promisesState = rememberSaveableStateHolder()
     LaunchedEffect(Unit) {
         CommitmentOpen.requests.collect { if (it) { CommitmentOpen.taken(); showPromises = true } } }
@@ -66,25 +73,38 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!offMain { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
+    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS)
+        if (TemporaryChat.saved(currentSessionId, temporaryId)) if (
+        !offMain { drafts.keep(currentSessionId, input) }) error = tr(
+        "لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
     val intake = remember { IntakeState() }
-    fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) { names.forEach { IntakeState.discard(context, it, chats) } } }
-    fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history
+    fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) {
+        names.forEach { IntakeState.discard(context, it, chats) } } }
+    // new chat, temporary chat or one from the history
+    fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "",
+        words: String = "") {
         if (TemporaryChat.saved(currentSessionId, temporaryId)) drafts.keep(currentSessionId, input)
-        stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; versions.clear(); sourceLines.clear(); citedAnswers.clear()
+        stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs
+        versions.clear(); sourceLines.clear(); citedAnswers.clear()
         branches = aside; editing = null; newProject = project; findWords = words
-        input = drafts.of(id); letGo(attached); attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
+        input = drafts.of(id); letGo(attached); attached = emptyList(); failedSend = SendPlan.interrupted(msgs)
+        error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
         if (!TemporaryChat.saved(currentSessionId, temporaryId)) return sessions  // never written to the history
-        val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, branches = branches, updatedAt = System.currentTimeMillis())
-            ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis(), project = newProject, branches = branches)
+        val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(
+            messages = next, branches = branches, updatedAt = System.currentTimeMillis())
+            ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis(),
+                project = newProject, branches = branches)
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
-    fun takeReports(tasks: List<org.ecangi.agent.iaaa.BackgroundTaskStore.Task>, news: Map<String, org.ecangi.agent.iaaa.progress.WorkLog.Said>) {  // a background research that ended, or where it has got to
-        val all = if (busy) sessions else ResearchReports.told(ResearchReports.into(sessions, tasks, System.currentTimeMillis()), news)
+    // a background research that ended, or where it has got to
+    fun takeReports(tasks: List<org.ecangi.agent.iaaa.BackgroundTaskStore.Task>, news: Map<String,
+        org.ecangi.agent.iaaa.progress.WorkLog.Said>) {
+        val all = if (busy) sessions else ResearchReports.told(ResearchReports.into(sessions, tasks,
+            System.currentTimeMillis()), news)
         if (all === sessions) return
         sessions = all; all.firstOrNull { it.id == currentSessionId }?.let { messages = it.messages }
         scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) }
@@ -171,7 +191,8 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 stream.close(); if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }
                     error = StopNotice.forStop(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), prompt) }
             } catch (e: Exception) {
-                stream.close(); if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }; error = ChatErrorText.forError(e, prompt) }
+                stream.close(); if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }
+                    error = ChatErrorText.forError(e, prompt) }
             } finally {
                 try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false; draftText = "" }
             }

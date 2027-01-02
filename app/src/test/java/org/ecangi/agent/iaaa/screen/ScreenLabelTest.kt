@@ -16,7 +16,8 @@ class ScreenLabelTest {
     @Test fun aSensitiveWordInsideAButtonIsNeverLeftOut() {
         for (inside in listOf("Pay now", "ادفع الآن", "Delete", "إرسال")) {
             assertTrue(inside, ScreenPolicy.isSensitive(ScreenLabel.of("", "", listOf(inside))))
-            assertTrue(inside, ScreenPolicy.isSensitive(ScreenLabel.of("Cart", "row", listOf("1", "2", "3", "4", "5", "6", inside))))
+            assertTrue(inside, ScreenPolicy.isSensitive(ScreenLabel.of("Cart", "row", listOf("1", "2", "3", "4", "5",
+                "6", inside))))
         }
         for (id in listOf("btn_pay", "pay_button", "buttonPay", "btn_send", "icDelete2", "PayNow", "send-1"))
             assertTrue(id, ScreenPolicy.isSensitive(ScreenLabel.of("", id)))

@@ -7,7 +7,9 @@ import org.ecangi.agent.iaaa.documents.DocumentFiles
 import org.ecangi.agent.iaaa.provider.DynamicProviderQuotaWorker
 import java.io.File
 
-/** What every process of Eagle needs soon but no first picture waits for: done beside the start, one after the other. */
+/**
+ * What every process of Eagle needs soon but no first picture waits for: done beside the start, one after the other.
+ */
 internal object AfterStart {
     private const val AN_HOUR_MS = 3_600_000L
 

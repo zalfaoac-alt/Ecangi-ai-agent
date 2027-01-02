@@ -40,7 +40,8 @@ class ResearchTaskSchedulingTest {
     }
 
     @Test fun onlyADamagedRecordNeedsANewRequest() {
-        fun needsNew(code: String?) = researchReviewRequired(BackgroundTaskStore.Task("t", BackgroundTaskStore.State.PAUSED,
+        fun needsNew(code: String?) = researchReviewRequired(
+            BackgroundTaskStore.Task("t", BackgroundTaskStore.State.PAUSED,
             emptyList(), errorCode = code, research = spec))
         listOf("RESEARCH_REPLAY_MISMATCH", "RESEARCH_EARLIER_VERSION", "RESEARCH_JOURNAL_MISSING")
             .forEach { assertTrue(it, needsNew(it)) }

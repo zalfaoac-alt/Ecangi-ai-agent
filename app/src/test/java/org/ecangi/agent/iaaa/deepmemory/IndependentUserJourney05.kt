@@ -7,7 +7,9 @@ import java.io.File
 import java.nio.file.Files
 class IndependentUserJourney05 {
  private fun store()=FactStore(File(Files.createTempDirectory("audit05").toFile(),"facts.json"))
- private fun row(id:String,text:String="synthetic same fact")=JSONObject().put("id",id).put("text",text).put("kind","FACT").put("status","CONFIRMED").put("source","owner").put("project","P").put("created",1).put("updated",10)
+ private fun row(id:String,text:String="synthetic same fact")=JSONObject().put("id",id).put("text",text).put(
+     "kind","FACT").put("status","CONFIRMED").put("source","owner").put("project","P").put("created",1).put(
+     "updated",10)
  private fun actual(s:FactStore)=MemoryRestoreVerification.Actual(s,JSONObject(),emptyList(),emptyList(),null,null)
  private fun input(f:JSONArray)=MemoryRestoreInput(f,JSONObject(),emptyList(),JSONArray())
  @Test fun lawfulWithinBackupDedupCannotBeFlaggedAsMissingData(){

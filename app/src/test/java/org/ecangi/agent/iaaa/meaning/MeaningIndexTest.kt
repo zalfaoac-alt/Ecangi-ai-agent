@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.meaning
 
 import java.io.File
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -14,7 +15,7 @@ class MeaningIndexTest {
     @Test fun aTextIsWantedOnceThenKnownAlsoAfterARestart() {
         val index = MeaningIndex(file)
         assertEquals(listOf(null, null, null), index.near(east, listOf("a", "b", " ")))
-        assertEquals(2, index.waiting())
+        assertEquals(2, index.waiting)
         index.learnt("a", east); index.learnt("b", north); index.save()
         val again = MeaningIndex(file)
         assertEquals(1f, again.near(east, listOf("a", "b"))[0]!!, 0.01f)

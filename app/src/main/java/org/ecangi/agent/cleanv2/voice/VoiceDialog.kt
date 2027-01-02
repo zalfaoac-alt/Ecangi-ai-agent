@@ -129,7 +129,8 @@ private fun dictationChoices(context: Context) {
         }
     }
     VoiceDialog.unknown(language ?: AppLanguage.current(context), known)
-        ?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced()) }
+        ?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.announced()) }
     title(tr("الحديث المتواصل"))
     Row(Modifier.fillMaxWidth().testTag("voice-over-speaker").toggleable(over, role = Role.Switch) {
         over = it

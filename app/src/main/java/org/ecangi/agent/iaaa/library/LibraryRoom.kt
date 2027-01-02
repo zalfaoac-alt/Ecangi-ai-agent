@@ -45,16 +45,19 @@ internal object LibraryRoom {
         if (offer.way == Way.PAGES) library.dropPages(offer.ids) else library.trash(offer.ids)
 
     fun size(bytes: Long): String = (bytes / (1024.0 * 1024)).let { mb ->
-        if (mb < 1) tr("أقل من 1 ميغابايت") else tr("%s ميغابايت", Formats.show("%,d".format(java.util.Locale.US, mb.toLong()))) }
+        if (mb < 1) tr("أقل من 1 ميغابايت") else tr("%s ميغابايت", Formats.show("%,d".format(java.util.Locale.US,
+            mb.toLong()))) }
 
     /** After a timed copy. The notice opens the library, where he decides. */
     fun askIfShort(context: Context, now: Long = System.currentTimeMillis()) {
         val library = ResearchLibrary.of(context)
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val bytes = library.bytes()
-        if (!asks(PhoneRoom.free(context.filesDir), bytes, prefs.getLong(ASKED, 0), now) || offers(library.all(), now).isEmpty()) return
+        if (!asks(PhoneRoom.free(context.filesDir), bytes, prefs.getLong(ASKED, 0), now) || offers(library.all(), now)
+            .isEmpty()) return
         val said = Notices.post(context, Notice(NoticeKind.BACKUP, "library-room", tr("مساحة الهاتف تضيق"),
-            tr("مكتبة بحوثي تأخذ %s. أستطيع تنظيف ما لم تستعمله منذ زمن إذا وافقت. لن أحذف شيئاً قبل ذلك.", size(bytes)),
+            tr("مكتبة بحوثي تأخذ %s. أستطيع تنظيف ما لم تستعمله منذ زمن إذا وافقت. لن أحذف شيئاً قبل ذلك.",
+                size(bytes)),
             NoticePlace.LIBRARY, occasion = (now / AGAIN).toString()))
         if (said.delivered) prefs.edit().putLong(ASKED, now).apply()
     }

@@ -63,8 +63,10 @@ class DynamicProviderHealthTest {
 
     @Test fun quotaStateCrossProductCannotClearAPermanentOrUnprovenHold() {
         val start = 1000L
-        val states = listOf(false, true).flatMap { daily -> listOf(false, true).map { permanent -> daily to permanent } }
-        val evidence = listOf(start - 1, start, start + 1).flatMap { time -> listOf(-1, 0, 1, 10, 11).map { time to it } }
+        val states = listOf(false, true).flatMap { daily -> listOf(false, true).map {
+            permanent -> daily to permanent } }
+        val evidence = listOf(start - 1, start, start + 1).flatMap {
+            time -> listOf(-1, 0, 1, 10, 11).map { time to it } }
         var checked = 0
         for ((daily, permanent) in states) for ((time, remaining) in evidence) {
             val blocked = DynamicProviderHealth().failed(start, daily, permanent)

@@ -86,9 +86,11 @@ class SearchSecretBoundaryTest {
      * providers.
      */
     @Test fun ordinaryQuestionsWithACommaStayWhole() = runBlocking {
-        for (query in listOf("forgot password, iPhone 15 locked", "change SIM PIN, Android settings", "نسيت كلمة السر، حساب جيميل",
+        for (query in listOf("forgot password, iPhone 15 locked", "change SIM PIN, Android settings",
+            "نسيت كلمة السر، حساب جيميل",
             "how to spin, bowling technique", "passkey vs password, OTP, SMS security",
-            "forgot password, Windows 2019 server", "token: what is it", "bearer of bad news origin")) assertSearch(query, query)
+            "forgot password, Windows 2019 server", "token: what is it", "bearer of bad news origin")) assertSearch(
+                query, query)
     }
 
     /** R02-J1 (GPT): a value may also follow a comma and a short word. The question around it still goes out. */
@@ -109,13 +111,15 @@ class SearchSecretBoundaryTest {
     @Test fun aWordAfterALabelledNumberIsStillPartOfTheSecret() = runBlocking {
         val last = "zq-fixture-7391"
         for (value in listOf("4111 1111 1111 1111 $last", "4111-1111-1111-1111, $last", "4111111111111111 $last",
-            "٤١١١ ١١١١ ١١١١ ١١١١ $last", "sk-fixture0123456789abcdef $last", "api_key=fixture-83920 $last", "pin: $last")) {
+            "٤١١١ ١١١١ ١١١١ ١١١١ $last", "sk-fixture0123456789abcdef $last", "api_key=fixture-83920 $last",
+                "pin: $last")) {
             assertSearch("help password: $value", "help", last)
             assertFalse(SecretFilter.mask("help password: $value").contains(last))
         }
         assertSearch("help authorization: Bearer 4111 1111 1111 1111", "help", "1111")
         val fake = FakeSearch()
-        assertEquals(false, JSONObject(fake.tool.execute(JSONObject().put("query", "password: 4111 1111 1111 1111 $last"))).opt("ok"))
+        assertEquals(false, JSONObject(
+            fake.tool.execute(JSONObject().put("query", "password: 4111 1111 1111 1111 $last"))).opt("ok"))
         assertTrue(fake.queries.isEmpty())
     }
 
@@ -124,9 +128,12 @@ class SearchSecretBoundaryTest {
         val random = java.util.Random(7)
         fun <T> any(list: List<T>) = list[random.nextInt(list.size)]
         repeat(2000) {
-            val query = any(listOf("", "weather Beirut ")) + any(listOf("password:", "pin =", "كلمة السر:", "密码：", "mypassword=", "otp :",
-                "пароль:", "password: pin:")) + any(listOf("", " ")) + any(listOf("", "4111 1111 1111 1111 ", "sk-fixture0123456789abcdef ",
-                "LB62099900000001001901229114 ")) + any(listOf("", RecoveryCode.create() + " ")) + "zq-fixture-7391" + any(listOf("", " tomorrow"))
+            val query = any(listOf("", "weather Beirut ")) +
+                any(listOf("password:", "pin =", "كلمة السر:", "密码：", "mypassword=", "otp :",
+                "пароль:", "password: pin:")) + any(listOf("", " ")) +
+                    any(listOf("", "4111 1111 1111 1111 ", "sk-fixture0123456789abcdef ",
+                "LB62099900000001001901229114 ")) + any(listOf("", RecoveryCode.create() + " ")) + "zq-fixture-7391" +
+                    any(listOf("", " tomorrow"))
             val sent = OutboundPolicy.forSearch(query)
             assertTrue("$query -> $sent", listOf("7391", "1111", "0123456", "LB62", "EAGLE").none { it in sent })
         }
@@ -134,7 +141,8 @@ class SearchSecretBoundaryTest {
 
     @Test fun quotedWordsAndBareTokensDoNotReachASearch() = runBlocking {
         assertSearch("weather password: \"blue horse $password\" Beirut", "weather Beirut", "horse")
-        for (named in listOf("Bearer", "token:", "secret =", "密码＝")) assertSearch("weather $named $password", "weather", password)
+        for (named in listOf("Bearer", "token:", "secret =", "密码＝")) assertSearch(
+            "weather $named $password", "weather", password)
     }
 
     /**
@@ -152,7 +160,8 @@ class SearchSecretBoundaryTest {
     private suspend fun assertSearch(input: String, expected: String, secret: String? = null) {
         val fake = FakeSearch()
         val answer = JSONObject(fake.tool.execute(JSONObject().put("query", input)))
-        assertEquals(listOf("api.tavily.com", "api.exa.ai", "html.duckduckgo.com", WebSearchNativeTool.wikipediaHost(expected)),
+        assertEquals(listOf("api.tavily.com", "api.exa.ai", "html.duckduckgo.com",
+            WebSearchNativeTool.wikipediaHost(expected)),
             fake.queries.map { it.first })
         assertTrue("Every provider must receive the safe query only", fake.queries.all { it.second == expected })
         if (secret != null) {

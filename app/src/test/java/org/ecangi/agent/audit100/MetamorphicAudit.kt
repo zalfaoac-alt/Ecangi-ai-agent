@@ -52,7 +52,8 @@ class MetamorphicAudit {
         try {
             val service=ServiceState(Service(Service.Kind.MODEL,"Fixture"),1000)
             for((tag,text) in mapOf("ar" to "عند آخر استخدام","en" to "when last used","fr" to "lors de la dernière utilisation")){
-                Locale.setDefault(Locale.forLanguageTag(tag));assertTrue(tag,HealthWords.service(service).contains(text,ignoreCase=true))
+                Locale.setDefault(Locale.forLanguageTag(tag));assertTrue(
+                    tag,HealthWords.service(service).contains(text,ignoreCase=true))
             }
         } finally {Locale.setDefault(l)}
     }

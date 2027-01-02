@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa
 
-/** Display labels for action lines (Arabic, French, English); this table never grants permission or decides a verdict. */
+/**
+ * Display labels for action lines (Arabic, French, English); this table never grants permission or decides a verdict.
+ */
 object ActionTitles {
     private val titles = mapOf(
         "save_to_file" to listOf("حفظ ملف", "Enregistrer un fichier", "Save file"),
@@ -19,7 +21,8 @@ object ActionTitles {
         "watch_start" to listOf("بدء مراقبة موضوع", "Surveiller un sujet", "Watch a subject"),
         "watch_stop" to listOf("إيقاف مراقبة", "Arrêter une surveillance", "Stop a watch"),
         "forecast_make" to listOf("تسجيل توقّع", "Noter une prévision", "Write down a forecast"),
-        "forecast_settle" to listOf("تسجيل نتيجة توقّع", "Noter l’issue d’une prévision", "Record how a forecast ended"),
+        "forecast_settle" to listOf("تسجيل نتيجة توقّع", "Noter l’issue d’une prévision",
+            "Record how a forecast ended"),
         "model_compare" to listOf("امتحان نموذج جديد", "Essayer un nouveau modèle", "Try a new model"),
         "model_use" to listOf("تشغيل نموذج آخر", "Utiliser un autre modèle", "Use another model"),
         "person_page_write" to listOf("حفظ صفحة شخص", "Enregistrer la fiche d’une personne", "Keep a person’s page"),

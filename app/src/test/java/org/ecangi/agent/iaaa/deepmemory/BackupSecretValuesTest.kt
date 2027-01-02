@@ -12,7 +12,8 @@ class BackupSecretValuesTest {
         val raw = JSONObject("""{"id":"fact-reference","details":[{"api_key":"SYNTHETIC_OPAQUE_1","client_secret":"SYNTHETIC OPAQUE 2","authorization":"Bearer SYNTHETIC_OPAQUE_3","otp":876543,"normal":"ordinary","has_api_key":true}]}""")
         val safe = BackupSecretValues.objectCopy(raw)
         val row = safe.getJSONArray("details").getJSONObject(0)
-        listOf("SYNTHETIC_OPAQUE_1","SYNTHETIC OPAQUE 2","SYNTHETIC_OPAQUE_3","876543").forEach { assertFalse(safe.toString(), it in safe.toString()) }
+        listOf("SYNTHETIC_OPAQUE_1","SYNTHETIC OPAQUE 2","SYNTHETIC_OPAQUE_3","876543").forEach {
+            assertFalse(safe.toString(), it in safe.toString()) }
         assertEquals("fact-reference", safe.getString("id"))
         assertEquals("ordinary", row.getString("normal"))
         assertTrue(row.getBoolean("has_api_key"))
@@ -51,6 +52,7 @@ class BackupSecretValuesTest {
             val array = JSONObject().put(key, org.json.JSONArray().put(inner))
             assertFalse(BackupSecretValues.objectCopy(array).toString().contains(secret))
         }
-        assertEquals("fact-reference", BackupSecretValues.objectCopy(JSONObject().put("id", "fact-reference")).getString("id"))
+        assertEquals("fact-reference", BackupSecretValues.objectCopy(JSONObject().put("id", "fact-reference"))
+            .getString("id"))
     }
 }

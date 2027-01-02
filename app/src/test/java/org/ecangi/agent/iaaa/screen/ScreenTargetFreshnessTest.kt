@@ -41,7 +41,8 @@ class ScreenTargetFreshnessTest {
     @Test fun anIndexCannotAuthorizeTappingNonClickableOrInvalidGeometry() {
         val bad = listOf(target.copy(clickable = false, editable = false), target.copy(left = 80, right = 10),
             target.copy(top = 50, bottom = 50), target.copy(left = -20, right = 40), target.copy(right = 350))
-        for (element in bad) assertFalse(element.toString(), matches(live = node.copy(element = element), expected = element, typing = false))
+        for (element in bad) assertFalse(element.toString(), matches(live = node.copy(element = element), expected =
+            element, typing = false))
         assertTrue(matches(typing = false))
     }
     @Test fun matchingWindowIdentityStillCannotAuthorizeAnUnsafeAppOrSensitiveField() {

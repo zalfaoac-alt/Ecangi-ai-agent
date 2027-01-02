@@ -9,7 +9,8 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
 /**
  * Full control of other apps (owner's decision, 26 Nov 2026): turned on by the owner in Settings > Modules
  * (high risk, confirmed) and in Android Accessibility. Ordinary taps run without a dialog; a money app
- * and a button that sends, pays or deletes wait for his yes to that act. Stop ends it at once; password apps stay closed.
+ * and a button that sends, pays or deletes wait for his yes to that act. Stop ends it at once; password apps stay
+ * closed.
  */
 class ScreenModule(context: Context) : AgentModule {
     private val screenTools = ScreenTools(context.applicationContext)

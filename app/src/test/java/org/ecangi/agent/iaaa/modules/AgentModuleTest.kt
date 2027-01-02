@@ -5,7 +5,7 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AgentModuleTest {

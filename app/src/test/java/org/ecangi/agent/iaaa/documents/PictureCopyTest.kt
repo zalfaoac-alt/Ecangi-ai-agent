@@ -28,7 +28,8 @@ class PictureCopyTest {
     @Test fun theApprovalWindowSaysTheChangesInPlainWords() {
         val change = asked("""{"rotate":90,"cover":[[0,0,10,10],[20,20,30,30]],"brightness":30,"max_side":1200}""")
         speaking("ar") {
-            assertEquals("إخفاء 2 من أجزاء الصورة بمربّع أسود\nتدوير الصورة 90 درجة\nزيادة الإضاءة\nتصغيرها إلى 1200 نقطة على الأكثر",
+            assertEquals("إخفاء 2 من أجزاء الصورة بمربّع أسود\nتدوير الصورة 90 درجة\nزيادة الإضاءة\nتصغيرها إلى " +
+                "1200 نقطة على الأكثر",
                 DocumentPreview.changes(change))
         }
         speaking("en") { assertTrue("Turn the picture 90 degrees" in PictureCopy.words(change)) }

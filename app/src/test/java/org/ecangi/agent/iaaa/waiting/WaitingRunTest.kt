@@ -7,7 +7,10 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,7 +28,8 @@ class WaitingRunTest {
         }
     }
     private fun run(stopped: Boolean = false, known: Boolean = true) = WaitingRun(store,
-        { if (known) mapOf("dial" to (dial to ToolPermission.APPROVAL_REQUIRED)) else emptyMap() }, DenyAllAuthorizations()) { stopped }
+        { if (known) mapOf("dial" to (dial to ToolPermission.APPROVAL_REQUIRED)) else emptyMap() },
+            DenyAllAuthorizations()) { stopped }
 
     @Test fun hisYesRunsItOnceExactlyAsHeSawIt() = runBlocking {
         val item = store.add("dial", JSONObject("""{"number":"03"}"""), "اتصل", emptyList())!!

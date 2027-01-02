@@ -18,7 +18,8 @@ object CitedAnswerVerifier {
     data class Citation(val n: Int, val sourceId: String?, val quote: String?)
     /** [basis] (C5.4) of a SUPPORTED sentence: "lexical" (its words are in its quotes) or "semantic_assessment" (the
      *  assessment found that the quotes state it; the quotes remain the evidence). Null for any other status. */
-    data class Segment(val text: String, val status: Status, val markers: List<Int>, val reason: String?, val basis: String? = null)
+    data class Segment(val text: String, val status: Status, val markers: List<Int>, val reason: String?,
+        val basis: String? = null)
     data class Result(
         val mode: Mode,
         val segments: List<Segment>,
@@ -67,7 +68,9 @@ object CitedAnswerVerifier {
         /** C5.6: years the page declares for itself (publication, revision); self-declared, never proof. */
         fun declaredYears(sourceId: String): List<Int> = emptyList()
 
-        /** C5.4: the semantic assessment of [claim] against [quotes] in this turn (SemanticJudge), or null when none. */
+        /**
+         * C5.4: the semantic assessment of [claim] against [quotes] in this turn (SemanticJudge), or null when none.
+         */
         fun assessment(claim: String, quotes: List<String>): SemanticSupport.Verdict? = null
     }
 
@@ -87,7 +90,9 @@ object CitedAnswerVerifier {
         return all.filter { q -> NumberTokens.extract(q).any { it in figures } }.ifEmpty { all }
     }
 
-    /** The evidence a segment was (or must be) assessed against: its own quotes, plus related quotes for a derivation. */
+    /**
+     * The evidence a segment was (or must be) assessed against: its own quotes, plus related quotes for a derivation.
+     */
     fun evidenceOf(result: Result, s: Segment): List<String> =
         if (s.reason == "derivation_not_established" || s.markers.isEmpty())
             (quotesOf(result, s.markers) + related(result.bound, s.text)).distinct()
@@ -98,25 +103,32 @@ object CitedAnswerVerifier {
             .replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?)\u061F\u060C])"), "$1").trim()
 
     /** "… في [4])": a preposition that only points at a marker goes with the marker; other words are untouched. */
-    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(\\[\\d{1,3}])(?=[ \\t]*(?:[)\\].,;:\u060C]|$))",
+    private val DANGLING = Regex(
+        "[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(\\[\\d{1,3}])(?=[ \\t]*(?:[)\\].,;:\u060C]|$))",
         RegexOption.MULTILINE)
     /** "([3])" — brackets that held only a marker. */
     private val PAREN_MARKER = Regex("[ \\t]*\\(\\s*\\[\\d{1,3}]\\s*\\)")
 
     /** C5.4: the sentence passed every check; it is SUPPORTED only when its quotes are shown to state it. */
     private fun positive(sentence: String, quotes: List<String>, markers: List<Int>, check: QuoteCheck): Segment {
-        if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "lexical")
+        if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(
+            sentence, Status.SUPPORTED, markers, null, "lexical")
         return when (val v = check.assessment(sentence, quotes)) {
             null -> Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
-            SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
+            SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.SUPPORTED, markers, null,
+                "semantic_assessment")
             SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
             else -> Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
         }
     }
 
-    /** C5.5 (Batch 3): a figure found in another quote is derived only if that evidence is shown to state the sentence. */
-    private fun derived(sentence: String, evidence: List<String>, markers: List<Int>, check: QuoteCheck, reason: String): Segment {
-        if (SemanticSupport.literallyStated(sentence, evidence)) return Segment(sentence, Status.DERIVED, markers, reason)
+    /**
+     * C5.5 (Batch 3): a figure found in another quote is derived only if that evidence is shown to state the sentence.
+     */
+    private fun derived(sentence: String, evidence: List<String>, markers: List<Int>, check: QuoteCheck,
+        reason: String): Segment {
+        if (SemanticSupport.literallyStated(sentence, evidence)) return Segment(
+            sentence, Status.DERIVED, markers, reason)
         return when (val v = check.assessment(sentence, evidence)) {
             null -> Segment(sentence, Status.UNVERIFIED, markers, "derivation_not_established")
             SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.DERIVED, markers, reason)
@@ -143,7 +155,8 @@ object CitedAnswerVerifier {
         val segments = SentenceSplitter.split(answer).map(evidence::segment)
         return Result(mode, segments, binding.valid, binding.failures, answer, binding.rejected, binding.bound)
     }
-    private data class SentenceInput(val sentence: String, val markers: List<Int>, val numbers: Set<String>, val computed: Set<String>)
+    private data class SentenceInput(val sentence: String, val markers: List<Int>, val numbers: Set<String>,
+        val computed: Set<String>)
 
     private class SentenceEvidence(private val binding: CitationBinding.Bound, private val quoteCheck: QuoteCheck,
                                    private val currentYear: Int, private val receipts: List<ArithmeticReceipts.Receipt>,
@@ -154,13 +167,13 @@ object CitedAnswerVerifier {
             .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }
         private val allQuoted = bound.values.flatten().flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
         private fun quotes(markers: List<Int>) = markers.flatMap { n -> bound[n].orEmpty().map { it.quote.orEmpty() } }
-        private fun sourcesOf(markers: List<Int>) = markers.flatMap { n -> bound[n].orEmpty().mapNotNull { it.sourceId } }.distinct()
 
         fun segment(sentence: String): Segment {
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
             val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " ")))
             val quoted = if (markers.isEmpty()) allQuoted
-                else markers.flatMap { n -> bound[n].orEmpty() }.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
+                else markers.flatMap { n -> bound[n].orEmpty() }.flatMap { NumberTokens.extract(it.quote.orEmpty()) }
+                    .toSet()
             val computed = ArithmeticReceipts.boundResults(receipts, quoted)
                 .let { r -> numbers.filter { ArithmeticReceipts.contains(r, it) }.toSet() }
             val input = SentenceInput(sentence, markers, numbers, computed)
@@ -182,28 +195,30 @@ object CitedAnswerVerifier {
         /** Null when nothing stands against the sentence, or when the assessment read both and settled the doubt. */
         private fun doubted(input: SentenceInput): Segment? {
             val (sentence, markers, numbers) = input
-            val sources = sourcesOf(markers)
+            val sources = bound.sourcesOf(markers)
             val doubt = EvidenceDoubts.of(sentence, numbers, quotes(markers), sources.map { quoteCheck.pageText(it) },
-                currentYear, sources.flatMap { quoteCheck.declaredYears(it) }) ?: return null
+                EvidenceDoubts.Years(currentYear, sources.flatMap { quoteCheck.declaredYears(it) })) ?: return null
             val verdict = if (doubt.wording) quoteCheck.assessment(sentence, quotes(markers)) else null
             return when (verdict) {
                 SemanticSupport.Verdict.SUPPORTED -> null
                 SemanticSupport.Verdict.INFERENCE -> Segment(sentence, Status.INFERRED, markers, null)
-                else -> Segment(sentence, Status.UNVERIFIED, markers, verdict?.let(SemanticSupport::reasonFor) ?: doubt.reason)
+                else -> Segment(sentence, Status.UNVERIFIED, markers, verdict?.let(SemanticSupport::reasonFor) ?:
+                    doubt.reason)
             }
         }
 
         private fun markedNumbers(input: SentenceInput): Segment {
             val (sentence, markers, numbers) = input
             val quoted = quotes(markers).flatMap { NumberTokens.extract(it) }.toSet()
-            val pages = sourcesOf(markers).flatMap { quoteCheck.pageNumbers(it) }.toSet()
+            val pages = bound.sourcesOf(markers).flatMap { quoteCheck.pageNumbers(it) }.toSet()
             val days = NumberMatch.dateDays(sentence)
             // Outside the quote, only a year or a date's day may come from the page.
             return when {
                 numbers.all { it in input.computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
                     dateOnPage(it, pages, days) } -> positive(sentence, quotes(markers), markers, quoteCheck)
                 numbers.all { inAnswer(it, input.computed, quoted) } ->
-                    derived(sentence, (quotes(markers) + related(bound, sentence)).distinct(), markers, quoteCheck, "number_in_other_citation")
+                    derived(sentence, (quotes(markers) + related(bound, sentence)).distinct(), markers, quoteCheck,
+                        "number_in_other_citation")
                 quoteCheck.assessment(sentence, quotes(markers)) == SemanticSupport.Verdict.INFERENCE ->
                     Segment(sentence, Status.INFERRED, markers, null)
                 numbers.all { inAnswer(it, input.computed, quoted) || it in pages } ->
@@ -222,7 +237,8 @@ object CitedAnswerVerifier {
             val markers = input.markers
             return when {
                 mode == Mode.RESEARCH && ArithmeticReceipts.isExpression(sentence) ->
-                    if (ArithmeticReceipts.shown(sentence, receipts) != null) Segment(sentence, Status.DERIVED, markers, "calculation")
+                    if (ArithmeticReceipts.shown(sentence, receipts) != null) Segment(
+                        sentence, Status.DERIVED, markers, "calculation")
                     else Segment(sentence, Status.UNVERIFIED, markers, "calculation_not_established")
                 mode == Mode.RESEARCH && input.numbers.isNotEmpty() -> uncitedNumbers(input)
                 mode == Mode.RESEARCH && SemanticJudge.candidate(sentence) ->
@@ -254,3 +270,6 @@ object CitedAnswerVerifier {
 
 private fun dateOnPage(number: String, pages: Set<String>, days: Set<String>) =
     number in pages && (NumberMatch.isYearToken(number) || number in days)
+
+private fun Map<Int, List<CitedAnswerVerifier.Citation>>.sourcesOf(markers: List<Int>) = markers.flatMap {
+    n -> this[n].orEmpty().mapNotNull { it.sourceId } }.distinct()

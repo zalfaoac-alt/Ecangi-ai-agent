@@ -71,7 +71,8 @@ object MorningBrief {
                 (if (OvernightAuthorization.needsReauthorization(task.errorCode)) tr("تحتاج إلى موافقتك من جديد.")
                 else tr("لم تُعَد المحاولة.")) + " " + found
             BackgroundTaskStore.State.CANCELLED -> tr("أُلغيت: %s.", title)
-            else -> tr("لم تكتمل: %s.", title) + " " + tr("أُنجز %s من %s، ويُكمَل الليلة القادمة.", done, task.steps.size)
+            else -> tr("لم تكتمل: %s.", title) + " " + tr("أُنجز %s من %s، ويُكمَل الليلة القادمة.", done,
+                task.steps.size)
         }
         val first = task.steps.flatMap { it.citations }.firstOrNull()?.text?.take(FINDING_CHARS)
         return if (first == null) status else "$status\n   - $first"

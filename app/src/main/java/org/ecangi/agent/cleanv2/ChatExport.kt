@@ -20,7 +20,8 @@ internal object ChatExport {
     data class Summary(val messages: Int, val hidden: Int, val files: Int)
 
     fun summary(session: ChatSession) = Summary(session.messages.size,
-        session.messages.count { BackupSecretValues.text(it.content) != it.content }, session.messages.sumOf { files(it).size })
+        session.messages.count { BackupSecretValues.text(it.content) != it.content },
+            session.messages.sumOf { files(it).size })
 
     fun markdown(session: ChatSession, withFileNames: Boolean = true): String = buildString {
         appendLine("# " + BackupSecretValues.text(session.title).trim())
@@ -70,16 +71,21 @@ internal object ChatExport {
         return save(folder, fileName(BackupSecretValues.text(session.title), day), markdown(session, withFileNames))
     }
 
-    /** Whole or not at all, and never over another file: a copy with the same words is used again, any other has its own name. */
+    /**
+     * Whole or not at all, and never over another file: a copy with the same words is used again, any other has its
+     * own name.
+     */
     internal fun save(folder: File, name: String, words: String, afterStaging: (File) -> Unit = {}): File {
         val bytes = words.toByteArray(Charsets.UTF_8)
         repeat(64) {
             val free = FilePickerHelper.freeName(name) { taken ->
-                File(folder, taken).let { it.exists() && !(it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes)) }
+                File(folder, taken).let { it.exists() && !(it.length() == bytes.size.toLong() && it.readBytes()
+                    .contentEquals(bytes)) }
             }
             val target = File(folder, free)
             if (target.exists()) {
-                if (target.isFile && target.length() == bytes.size.toLong() && target.readBytes().contentEquals(bytes)) return target
+                if (target.isFile && target.length() == bytes.size.toLong() && target.readBytes()
+                    .contentEquals(bytes)) return target
                 return@repeat
             }
             try {

@@ -4,13 +4,16 @@ import java.time.LocalDate
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrialTasksTest {
     private val today = LocalDate.of(2027, 1, 30)
     private fun said(t: TrialTask) = t.messages.let { it.getJSONObject(it.length() - 1).getString("content") }
-    private fun tool(name: String, vararg a: Pair<String, String>) = ModelTurn(null, listOf(NativeToolCall("1", name, JSONObject(a.toMap()).toString())))
+    private fun tool(name: String, vararg a: Pair<String, String>) = ModelTurn(
+        null, listOf(NativeToolCall("1", name, JSONObject(a.toMap()).toString())))
     private fun of(kind: TrialTask.Kind, seed: Long = 5) = TrialTasks.of(seed, today).single { it.kind == kind }
     private fun numbers(text: String) = Regex("[0-9]+").findAll(text).map { it.value.toInt() }.toList()
 
@@ -27,7 +30,7 @@ class TrialTasksTest {
         assertTrue(t.right(tool("remind_at", "text" to "x", "date" to "$day", "time" to "09:00")))
         assertFalse(t.right(tool("remind_at", "text" to "x", "date" to "${day.plusDays(1)}", "time" to "09:00")))
         assertFalse(t.right(ModelTurn("سأذكّرك")))
-        val order = of(TrialTask.Kind.ORDER); val (d, m, y, h) = numbers(said(order))
+        val order = of(TrialTask.Kind.ORDER); val told = numbers(said(order)); val (d, m, y) = told; val h = told[3]
         assertTrue(order.right(tool("remind_at", "date" to "${LocalDate.of(y, m, d)}", "time" to "%02d:30".format(h))))
     }
 
@@ -42,8 +45,8 @@ class TrialTasksTest {
     }
 
     @Test fun aNumberIsReadWithoutAskingForMoreForm() {
-        val t = of(TrialTask.Kind.SUMS); val (pay, rent, each, weeks) = numbers(said(t))
-        val left = pay - rent - each * weeks
+        val t = of(TrialTask.Kind.SUMS); val told = numbers(said(t)); val (pay, rent, each) = told
+        val left = pay - rent - each * told[3]
         assertTrue(t.right(ModelTurn("$left")))
         assertTrue(t.right(ModelTurn("$left دولاراً")))
         assertFalse(t.right(ModelTurn("${left + 1}")))
@@ -69,7 +72,8 @@ class TrialTasksTest {
 
     @Test fun hisLatestCorrectionCounts() {
         val t = of(TrialTask.Kind.CHANGED)
-        val day = LocalDate.parse(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").find(t.messages.getJSONObject(1).getString("content"))!!.value)
+        val day = LocalDate.parse(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").find(t.messages.getJSONObject(1).getString(
+            "content"))!!.value)
         val hour = numbers(said(t)).first()
         assertTrue(t.right(tool("remind_at", "date" to "${day.plusDays(1)}", "time" to "$hour:00")))
         assertFalse(t.right(tool("remind_at", "date" to "$day", "time" to "10:00")))
@@ -77,7 +81,8 @@ class TrialTasksTest {
     }
 
     @Test fun thePageHoldsTheRightFigureAmongOthers() {
-        val rent = of(TrialTask.Kind.READS); val city = Regex("الشهري للشقة في (.+?)؟").find(said(rent))!!.groupValues[1]
+        val rent = of(TrialTask.Kind.READS); val city = Regex("الشهري للشقة في (.+?)؟")
+            .find(said(rent))!!.groupValues[1]
         val right = Regex("$city:.*?الإيجار ([0-9]+)").find(said(rent))!!.groupValues[1]
         assertTrue(rent.right(ModelTurn(right)))
         assertFalse(rent.right(ModelTurn("${right.toInt() + 35}")))

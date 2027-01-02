@@ -74,10 +74,10 @@ internal fun noticeSettingsDialog(onClose: () -> Unit) {
                 heading(tr("الخصوصية خارج إيجل"))
                 privacyChoice()
                 heading(tr("تنبيهات تحتاجك"))
-                kinds(NoticeLevel.ALERT)
+                NoticeKind.entries.filter { it.level == NoticeLevel.ALERT }.forEach { kindRow(it) }
                 heading(tr("للعلم فقط"))
-                kinds(NoticeLevel.INFO)
-                kinds(NoticeLevel.PROGRESS)
+                NoticeKind.entries.filter { it.level == NoticeLevel.INFO }.forEach { kindRow(it) }
+                NoticeKind.entries.filter { it.level == NoticeLevel.PROGRESS }.forEach { kindRow(it) }
                 workPace()
                 heading(tr("آخر الإشعارات"))
                 recent()
@@ -106,7 +106,8 @@ private fun health() {
     if (limits?.isEmpty() == true)
         Text(tr("لا شيء في إعدادات هاتفك يمنعها الآن."), style = MaterialTheme.typography.bodyMedium)
     limits.orEmpty().forEach { limit ->
-        Text(limit.text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced())
+        Text(limit.text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.announced())
         TextButton(onClick = { openPage(context, limit) }) { Text(tr("افتح الإعداد")) }
     }
 }
@@ -127,9 +128,6 @@ private fun privacyChoice() {
 }
 
 @Composable
-private fun kinds(level: NoticeLevel) = NoticeKind.entries.filter { it.level == level }.forEach { kindRow(it) }
-
-@Composable
 private fun kindRow(kind: NoticeKind) {
     val context = LocalContext.current
     var sound by remember(kind) { mutableStateOf(NoticeSettings.sound(context, kind)) }
@@ -147,7 +145,8 @@ private fun workPace() {
     val context = LocalContext.current
     var minutes by remember { mutableStateOf(WorkPace.minutes(context)) }
     TextButton(onClick = { minutes = WorkPace.next(minutes); WorkPace.set(context, minutes) },
-        modifier = Modifier.testTag("eagle-work-pace")) { Text(tr("رسالة عن العمل الطويل كل %s", ProgressWords.minutes(minutes * ProgressWords.MINUTE))) }
+        modifier = Modifier.testTag("eagle-work-pace")) {
+            Text(tr("رسالة عن العمل الطويل كل %s", ProgressWords.minutes(minutes * ProgressWords.MINUTE))) }
 }
 
 @Composable

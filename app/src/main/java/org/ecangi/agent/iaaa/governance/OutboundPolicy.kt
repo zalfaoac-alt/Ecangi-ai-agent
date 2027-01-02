@@ -63,7 +63,8 @@ object OutboundPolicy {
         val system = all.filter { it.optString("role") == "system" }
             .filterIndexed { i, m -> publicRules(i, m.optString("content")) }
         var turns = all.filter { it.optString("role") != "system" }.takeLast(FALLBACK_TURNS)
-        turns = turns.dropWhile { it.optString("role") != "user" }.ifEmpty { all.filter { it.optString("role") == "user" }.takeLast(1) }
+        turns = turns.dropWhile { it.optString("role") != "user" }.ifEmpty {
+            all.filter { it.optString("role") == "user" }.takeLast(1) }
         return JSONArray().apply {
             (system + turns).forEach { m ->
                 val role = m.optString("role")
@@ -99,7 +100,8 @@ object OutboundPolicy {
     /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
     fun forSearch(query: String): String {
         val spans = SecretFilter.searchSpans(query, SearchCredentials.spans(query)) +
-            PrivateValues.find(query, PrivateValues.LABELLED).filter { it.kind !in Pseudonyms.REACHABLE }.map { it.range }
+            PrivateValues.find(query, PrivateValues.LABELLED).filter { it.kind !in Pseudonyms.REACHABLE }.map {
+                it.range }
         val open = buildString(query.length) {
             var at = 0
             for (span in spans.sortedBy { it.first }) {

@@ -16,7 +16,8 @@ internal object McpTrust {
      * RED  = never offered: contradictory claims, a failed known-answer test, a card needed.
      * GREEN = every one of: the owner allowed automatic reading, the server says read-only and not destructive, the
      *         known-answer test passed on this exact contract in the last 7 days, free, not financial.
-     * YELLOW = everything else, money and declared destruction among them (his rule of 1 Jan 2027): usable only with the
+     * YELLOW = everything else, money and declared destruction among them (his rule of 1 Jan 2027): usable only with
+     * the
      *          owner's approval of each call, on a card that says what it may do.
      * Only the server's claims that NARROW what runs are believed without a test; a claim that widens it never is.
      * [now] 0 means "do not check the age of the test" (only for callers that have no clock).
@@ -24,7 +25,8 @@ internal object McpTrust {
     fun assess(server: McpServer, tool: ToolRecord, now: Long = 0): Assessment {
         val readOnly = tool.readOnlyHint == true
         val destructive = tool.destructiveHint == true
-        val financial = McpFinancial.looksFinancial(tool.name, tool.description, server.name, McpFinancial.hostOf(server.url), tool.inputNames)
+        val financial = McpFinancial.looksFinancial(tool.name, tool.description, server.name, McpFinancial.hostOf(
+            server.url), tool.inputNames)
         val red = mutableListOf<String>()
         if (readOnly && destructive) red += "CONTRADICTORY_CLAIMS"
         if (tool.fixture == FixtureResult.FAIL) red += "FIXTURE_FAILED"
@@ -37,7 +39,8 @@ internal object McpTrust {
         if (server.cost != McpCost.FREE) yellow += "COST_NOT_FREE"
         if (tool.fixture != FixtureResult.PASS) yellow += "NO_KNOWN_ANSWER_TEST"
         if (tool.fixture == FixtureResult.PASS && tool.verifiedHash != tool.contractHash) yellow += "CONTRACT_CHANGED"
-        if (tool.fixture == FixtureResult.PASS && now > 0 && now - tool.fixtureAt > EVIDENCE_MS) yellow += "TEST_EXPIRED"
+        if (tool.fixture == FixtureResult.PASS && now > 0 &&
+            now - tool.fixtureAt > EVIDENCE_MS) yellow += "TEST_EXPIRED"
         // A clock that moved backwards must not make an old or invented test look fresh.
         if (tool.fixture == FixtureResult.PASS && now > 0 &&
             tool.fixtureAt - now > CLOCK_SKEW_MS) yellow += "TEST_TIME_IN_FUTURE"
@@ -65,7 +68,10 @@ internal object McpFinancial {
 
     fun hostOf(url: String): String = runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault("")
 
-    /** The call's own arguments: a financial word in any key or value, or a card or account number. Such a call is no harmless test. */
+    /**
+     * The call's own arguments: a financial word in any key or value, or a card or account number. Such a call is no
+     * harmless test.
+     */
     fun argumentsLookFinancial(arguments: JSONObject): Boolean {
         val text = StringBuilder()
         fun walk(v: Any?) {

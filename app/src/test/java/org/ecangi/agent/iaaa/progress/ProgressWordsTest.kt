@@ -16,7 +16,8 @@ class ProgressWordsTest {
     private val minute = ProgressWords.MINUTE
     private val every = 7 * minute
     private fun at(m: Int) = 1_000L + m * minute
-    private val plan = listOf(Event(at(0), Kind.STARTED, "start", "x")) + (1..5).map { Event(at(0), Kind.PLANNED, "g$it", "goal $it") }
+    private val plan = listOf(Event(at(0), Kind.STARTED, "start", "x")) + (1..5)
+        .map { Event(at(0), Kind.PLANNED, "g$it", "goal $it") }
     private fun state(vararg more: Event, said: Int? = null) =
         WorkLog.State(plan + more, said = said?.let { WorkLog.Said(at(it), "before") })
 
@@ -25,7 +26,8 @@ class ProgressWordsTest {
         assertTrue(ProgressWords.due(state(), at(0), every))
         assertFalse(ProgressWords.due(state(said = 0), at(6), every))
         assertTrue(ProgressWords.due(state(said = 0), at(7), every))
-        assertTrue("work without a plan is not silent either", ProgressWords.due(WorkLog.State(plan.take(1)), at(7), every))
+        assertTrue("work without a plan is not silent either",
+            ProgressWords.due(WorkLog.State(plan.take(1)), at(7), every))
         assertFalse(ProgressWords.due(state(said = 0).copy(closed = true), at(9), every))
     }
 
@@ -65,14 +67,16 @@ class ProgressWordsTest {
 
     @Test fun aPartThatGaveNothingIsNotCountedAsAFind() {
         val closed = (1..3).map { Event(at(3), Kind.CLOSED, "g$it", "") }.toTypedArray()
-        assertTrue("في 3 من 5 نقاط، ووجدتُ ما يفيد في 0 منها" in ProgressWords.message("x", state(*closed, said = 0), at(7)))
+        assertTrue("في 3 من 5 نقاط، ووجدتُ ما يفيد في 0 منها" in ProgressWords.message(
+            "x", state(*closed, said = 0), at(7)))
         val one = state(*closed, Event(at(3), Kind.FOUND, "g2", "شركتان"), said = 0)
         assertTrue("ما يفيد في 1 منها" in ProgressWords.line(one))
     }
 
     /** Dot M03, M07. */
     @Test fun theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp() {
-        val two = state(Event(at(1), Kind.FOUND, "g1", "older", major = true), Event(at(2), Kind.FOUND, "g2", "newer", major = true),
+        val two = state(Event(at(1), Kind.FOUND, "g1", "older", major = true),
+            Event(at(2), Kind.FOUND, "g2", "newer", major = true),
             Event(at(3), Kind.FOUND, "g3", "small"), said = 0)
         val text = ProgressWords.message("x", two, at(4))
         assertTrue(text, "newer" in text && "older" !in text && "small" !in text)

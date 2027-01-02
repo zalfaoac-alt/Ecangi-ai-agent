@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnswerLanguageTest {
@@ -74,7 +77,8 @@ class AnswerLanguageTest {
     }
 
     @Test fun anEnglishTranslationOfAnArabicTextIsNotSentBackToArabic() {
-        val english = "إليك الترجمة: We apologise for the delay in delivering the shipment because of the dock workers' strike, " +
+        val english = "إليك الترجمة: We apologise for the delay in delivering the shipment because of the dock " +
+            "workers' strike, " +
             "and we will inform you of the new date within two days."
         assertNull(AnswerLanguage.correction("ترجم إلى الإنجليزية: نعتذر عن التأخير", english))
     }
@@ -122,6 +126,7 @@ class AnswerLanguageTest {
     /** Dot M40. */
     @Test fun anAnswerDeclaredArabicAndWrittenInArabicStands() {
         assertNull(AnswerLanguage.correctionFor("ar", "الاجتماع صار نهار الثلاثاء في الساعة العاشرة صباحاً.", "x"))
-        assertNotNull(AnswerLanguage.correctionFor("ar", "The meeting has been moved to Tuesday at ten in the morning.", "x"))
+        assertNotNull(AnswerLanguage.correctionFor(
+            "ar", "The meeting has been moved to Tuesday at ten in the morning.", "x"))
     }
 }

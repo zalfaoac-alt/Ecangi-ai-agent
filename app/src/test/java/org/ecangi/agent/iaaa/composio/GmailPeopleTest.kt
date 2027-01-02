@@ -11,5 +11,6 @@ class GmailPeopleTest {
     }
 
     @Test fun anUnfinishedQuoteDoesNotSwallowThePeopleAfterIt() =
-        assertEquals(listOf("\"Doe", " John <j@x.org>", " Mona <m@x.org>"), GmailPeople.entries("\"Doe, John <j@x.org>, Mona <m@x.org>"))
+        assertEquals(listOf("\"Doe", " John <j@x.org>", " Mona <m@x.org>"),
+            GmailPeople.entries("\"Doe, John <j@x.org>, Mona <m@x.org>"))
 }

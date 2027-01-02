@@ -39,7 +39,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             boundAuditId: String? = null,
             execute: suspend (String) -> BackgroundTaskStore.Verified
         ): Outcome {
-            if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, boundAuditId)) return Outcome.SKIPPED
+            if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext,
+                boundAuditId)) return Outcome.SKIPPED
             val step = store.begin(taskId, workerId, expectedStepId) ?: return Outcome.SKIPPED
             val task = requireNotNull(store.get(taskId))
             onStart(task.next + 1, task.steps.size)
@@ -71,7 +72,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         }
 
         fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
-            val previous = task.steps.take(task.next).mapNotNull { step -> step.answer?.let { "${step.instruction}\n$it" } }
+            val previous = task.steps.take(task.next).mapNotNull {
+                step -> step.answer?.let { "${step.instruction}\n$it" } }
             if (previous.isEmpty()) return instruction
             return "Previous step results (context only, NOT a citation source):\n" +
                 previous.joinToString("\n\n") +
@@ -86,9 +88,11 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     }
 
     override suspend fun doWork(): Result {
-        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID)))
+        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(
+            SelfCheckBoundary.AUDIT_ID)))
             return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
-        org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(applicationContext)   // storage fails closed in this process too
+        // storage fails closed in this process too
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(applicationContext)
         org.ecangi.agent.iaaa.diag.Diagnostics.install(applicationContext)
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
         val expectedStepId = inputData.getString(EXPECTED_STEP_ID) ?: return Result.failure()
@@ -110,7 +114,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         } finally { WorkReporter.settle(applicationContext, taskId, store.get(taskId)) }
     }
 
-    private suspend fun oneStep(store: BackgroundTaskStore, taskId: String, lease: String, expectedStepId: String): Result {
+    private suspend fun oneStep(store: BackgroundTaskStore, taskId: String, lease: String,
+        expectedStepId: String): Result {
         val notifier = BackgroundTaskNotifier(applicationContext)
         val log = WorkLog.of(applicationContext, taskId)
         store.get(taskId)?.steps?.forEach { log.note(WorkLog.Kind.PLANNED, it.id, it.instruction) }
@@ -120,7 +125,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 log.note(WorkLog.Kind.LOOKING, expectedStepId, instruction)
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))
-                step(expectedStepId, instruction, StepOrders.changed(promptWithCheckpoints(task, instruction), log.state().orders), provider)
+                step(expectedStepId, instruction, StepOrders.changed(promptWithCheckpoints(task, instruction),
+                    log.state().orders), provider)
             }
             if (outcome == Outcome.CHECKPOINTED) store.get(taskId)?.let { task ->
                 ListedTaskStep.reviewed(provider, task)?.let { store.replan(taskId, expectedStepId, it) }
@@ -154,13 +160,16 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     private fun title(store: BackgroundTaskStore, taskId: String): String =
         store.get(taskId)?.steps?.firstOrNull()?.instruction.orEmpty()
 
-    private suspend fun step(stepId: String, instruction: String, prompt: String, provider: LLMProvider): BackgroundTaskStore.Verified {
+    private suspend fun step(stepId: String, instruction: String, prompt: String,
+        provider: LLMProvider): BackgroundTaskStore.Verified {
         val context = applicationContext
         val (found, answer) = ListedTaskStep.run(provider, listOf(WebSearchNativeTool.forApp(context),
             ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir)),
-            ResearchLibraryTool({ ResearchLibrary.of(context) })).filter { MemorySwitch.permits(MemorySwitch.off(context), it.definition.name) },
+            ResearchLibraryTool({ ResearchLibrary.of(context) })).filter {
+                MemorySwitch.permits(MemorySwitch.off(context), it.definition.name) },
             instruction, prompt)
-        LibraryKeeper.fromTask(context, stepId, instruction, ListedTaskStep.report(found), answer, null)
+        LibraryKeeper.fromTask(context, LibraryKeeper.Asked(stepId, instruction, null), ListedTaskStep.report(found),
+            answer)
         return found
     }
 }

@@ -93,7 +93,8 @@ object ScreenPolicy {
         } finally { listeners -= listener }
     }
 
-    private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
+    private val BLOCKED_PACKAGE =
+        Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
         "1password|lastpass|dashlane|authenticator|authy|otp|\\.vault|crypto|binance|coinbase|trustwallet|" +
         // Money apps the owner uses in Lebanon, named explicitly (their package names avoid "bank"/"pay").
         "omt|whish|western ?union|westernunion|moneygram|remit|money|cash|bob ?finance|areeba|commbank|netbank|" +
@@ -122,7 +123,8 @@ object ScreenPolicy {
         "تبرّ?ع|احجز الآن|(?<!\\p{L})(?:نشر|انشر)(?!\\p{L}))|^\\s*سحب\\s*$")
 
     /** Apps that hold passwords, login codes or the keys of a wallet: what they show must never leave the phone. */
-    private val SECRET_APP = Regex("(?i)password|passwd|keepass|bitwarden|1password|lastpass|dashlane|authenticator|authy|" +
+    private val SECRET_APP =
+        Regex("(?i)password|passwd|keepass|bitwarden|1password|lastpass|dashlane|authenticator|authy|" +
         "otp|\\.vault|trustwallet|trustapp|metamask|\\bledger\\b")
 
     /** His absolute ban (Dec 13 2026): a reset, erase or wipe button, which no approval lifts. */

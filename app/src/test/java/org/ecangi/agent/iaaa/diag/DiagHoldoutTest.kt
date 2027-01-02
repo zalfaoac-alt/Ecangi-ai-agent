@@ -8,7 +8,9 @@ import org.ecangi.agent.iaaa.execution.ExecutionStore.Task
 import org.ecangi.agent.iaaa.execution.GoalStore
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

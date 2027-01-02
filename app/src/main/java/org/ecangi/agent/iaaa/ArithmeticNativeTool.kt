@@ -45,7 +45,10 @@ internal fun decimalOperand(value: Any?): BigDecimal? {
         ?.takeIf { it.compareTo(BigDecimal.valueOf(d)) == 0 }
 }
 
-/** Integer addition, subtraction and multiplication must not silently lose exact bits. Fractions retain Double semantics. */
+/**
+ * Integer addition, subtraction and multiplication must not silently lose exact bits. Fractions retain Double
+ * semantics.
+ */
 internal fun integerResultMatches(op: String, a: BigDecimal, b: BigDecimal, result: BigDecimal): Boolean {
     if (a.stripTrailingZeros().scale() > 0 || b.stripTrailingZeros().scale() > 0) return true
     val exact = when (op) {

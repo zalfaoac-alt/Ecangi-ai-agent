@@ -29,8 +29,10 @@ class EagleDockTextTest {
 
     /** Before: the first 400 characters were shown and the approval covered all of them. */
     @Test fun whatDoesNotFitThePanelIsNeverApprovedThere() {
-        assertEquals(null, EagleDockText.approvalLine(PendingToolApproval("2", "remember", "key", "x".repeat(1000)), "en"))
-        val short = checkNotNull(EagleDockText.approvalLine(PendingToolApproval("3", "remember", "key", "tea at five"), "en"))
+        assertEquals(null, EagleDockText.approvalLine(PendingToolApproval("2", "remember", "key", "x".repeat(1000)),
+            "en"))
+        val short = checkNotNull(EagleDockText.approvalLine(PendingToolApproval("3", "remember", "key", "tea at five"),
+            "en"))
         assertTrue(short, "key" in short && "tea at five" in short)
     }
 

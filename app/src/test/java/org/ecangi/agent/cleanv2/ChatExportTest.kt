@@ -34,7 +34,8 @@ class ChatExportTest {
         val chat = ChatSession("fake", "Trial", listOf(
             ChatMessage("user", "Please summarize", 1_000L, attachment = "api_key=SYNTHETIC_ALPHA.pdf",
                 moreAttachments = listOf("ordinary.pdf")),
-            ChatMessage("assistant", "Done", 2_000L, outputs = listOf("password=SYNTHETIC_BETA.txt", "summary.docx"))), 2_000L)
+            ChatMessage("assistant", "Done", 2_000L, outputs = listOf("password=SYNTHETIC_BETA.txt", "summary.docx"))),
+                2_000L)
         val text = speaking("en") { ChatExport.markdown(chat) }
         assertFalse("attachment credential leaked", "SYNTHETIC_ALPHA" in text)
         assertFalse("output credential leaked", "SYNTHETIC_BETA" in text)

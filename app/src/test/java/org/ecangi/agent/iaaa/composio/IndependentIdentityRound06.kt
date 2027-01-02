@@ -25,7 +25,8 @@ class IndependentIdentityRound06 {
    store.save(a);val shown=a.id;store.save(b)
    val result=runCatching{ComposioKey(c).disconnect(shown)}
    val current=store.read()
-   println("stale approved account differs current; disconnect=${result.getOrNull()} currentAccountKept=${current?.id==b.id}")
+   println("stale approved account differs current; " +
+       "disconnect=${result.getOrNull()} currentAccountKept=${current?.id==b.id}")
    assertEquals("Stale consent must not disconnect a different account",b.id,current?.id)
  }
  @Test fun emailDomainCaseMustNotEscapeExcludedRule() {
@@ -37,13 +38,15 @@ class IndependentIdentityRound06 {
    assertTrue(AccountRules.excluded(a.id))
    AccountRules.install(c)
    val offered=AccountRules.visible("gmail",listOf(ComposioClient.Account(b.id,b.address)))
-   println("domain-only case change identityEqual=${a.id==b.id} excluded=${AccountRules.excluded(b.id)} offered=${offered.size}")
+   println("domain-only case change " +
+       "identityEqual=${a.id==b.id} excluded=${AccountRules.excluded(b.id)} offered=${offered.size}")
    assertTrue("Domain casing does not designate a new mailbox",AccountRules.excluded(b.id)&&offered.isEmpty())
  }
  @Test fun nonexistentRuleUpdateCannotReportSuccess() {
    val c=ctx();AccountRules.install(c)
    val result=AccountRules.update("ca_synthetic_unseen"){it.copy(excluded=true)}
-   println("unknown account restriction result=$result present=${AccountRules.all().containsKey("ca_synthetic_unseen")}")
+   println("unknown account restriction result=$result " +
+       "present=${AccountRules.all().containsKey("ca_synthetic_unseen")}")
    assertFalse("An update that does not establish restriction cannot report success",result)
  }
  @Test fun controlCurrentDisconnectAndKnownRestriction() {

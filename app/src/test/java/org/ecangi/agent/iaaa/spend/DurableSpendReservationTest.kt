@@ -87,7 +87,8 @@ class DurableSpendReservationTest {
             error("second attempt must never reach wire")
         }.build()
         val outer = OkHttpClient.Builder().addInterceptor(meter(s)).addInterceptor { chain ->
-            assertTrue(runCatching { inner.newCall(request(30)).execute() }.exceptionOrNull() is SpendMeter.BudgetReached)
+            assertTrue(runCatching { inner.newCall(request(30)).execute() }
+                .exceptionOrNull() is SpendMeter.BudgetReached)
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(429).message("synthetic")
                 .body("".toResponseBody()).build()
         }.build()
@@ -105,7 +106,8 @@ class DurableSpendReservationTest {
         }.build()
         client.newCall(request(80)).execute().use { it.body?.string() }
         assertEquals(80L, store().statusAt(account, at).atMost)
-        assertTrue(runCatching { client.newCall(request(null)).execute() }.exceptionOrNull() is SpendMeter.BudgetReached)
+        assertTrue(runCatching { client.newCall(request(null)).execute() }
+            .exceptionOrNull() is SpendMeter.BudgetReached)
         assertEquals(80L, store().statusAt(account, at).atMost)
         s.setBudget(account, null)
         assertTrue(runCatching { client.newCall(request(80)).execute() }.exceptionOrNull() is SpendMeter.BudgetReached)
@@ -152,10 +154,12 @@ class DurableSpendReservationTest {
                     val writes = mutableMapOf<String, Any?>()
                     return object : android.content.SharedPreferences.Editor by FakePreferences().edit() {
                         override fun putLong(key: String?, value: Long) = apply { writes[checkNotNull(key)] = value }
-                        override fun putBoolean(key: String?, value: Boolean) = apply { writes[checkNotNull(key)] = value }
+                        override fun putBoolean(key: String?, value: Boolean) = apply {
+                            writes[checkNotNull(key)] = value }
                         override fun remove(key: String?) = apply { writes[checkNotNull(key)] = null }
                         override fun commit(): Boolean {
-                            writes.forEach { (key, value) -> if (value == null) live.remove(key) else live[key] = value }
+                            writes.forEach { (key, value) -> if (value == null) live.remove(key) else live[key] =
+                                value }
                             if (failNext) { failNext = false; return false }
                             disk = live.toMutableMap()
                             return true

@@ -3,7 +3,9 @@ package org.ecangi.agent.iaaa.selfcheck
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy.Mode
 import org.ecangi.agent.iaaa.selfcheck.AuditScenarioCatalog.Run
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditCoverageRegistryTest {

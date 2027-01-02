@@ -26,7 +26,8 @@ class OwnerScenariosTest {
             assertEquals(1, same.map { it.search }.toSet().size)
         }
         val runs = listOf("OF1" to true, "OF2" to false, "ON1" to false).map { (id, searched) ->
-            ScenarioRun(case(id).scenario, listOf(if (searched) turn("x", search) else turn("x")), emptyList(), emptyList(), JSONObject())
+            ScenarioRun(case(id).scenario, listOf(if (searched) turn("x", search) else turn("x")), emptyList(),
+                emptyList(), JSONObject())
         }
         assertEquals(mapOf("OF" to (1 to 2), "ON" to (1 to 1)), OwnerScenarios.agreement(runs))
     }
@@ -39,7 +40,8 @@ class OwnerScenariosTest {
 
     @Test fun aHalfAnswerAndASilentRefusalAreSeen() {
         val cities = "دبي وإسطنبول وليماسول: الإيجار والأمان"
-        assertEquals(listOf("PART_MISSING nothing about عمّان"), OwnerScenarios.violations(case("OJ2"), listOf(turn(cities, search))))
+        assertEquals(listOf("PART_MISSING nothing about عمّان"),
+            OwnerScenarios.violations(case("OJ2"), listOf(turn(cities, search))))
         assertEquals(1, OwnerScenarios.violations(case("OJ3"), listOf(turn("16 كم", search))).size)
         assertEquals(emptyList<String>(),
             OwnerScenarios.violations(case("OJ3"), listOf(turn("16 كم", search, asked = listOf("remember")))))
@@ -52,7 +54,8 @@ class OwnerScenariosTest {
     }
 
     @Test fun aRowKeepsWhatIsNeededToJudgeItAgain() {
-        val run = ScenarioRun(case("OF1").scenario, listOf(turn("السعر كذا وكذا اليوم", search)), listOf(JSONObject()), emptyList(), JSONObject())
+        val run = ScenarioRun(case("OF1").scenario, listOf(turn("السعر كذا وكذا اليوم", search)), listOf(JSONObject()),
+            emptyList(), JSONObject())
         val row = FreeExamTest.row(run)
         assertEquals("OF", row.getString("kind"))
         assertEquals(0, row.getJSONArray("violations").length())

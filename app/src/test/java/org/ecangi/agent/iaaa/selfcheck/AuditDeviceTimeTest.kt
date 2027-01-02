@@ -3,7 +3,8 @@ package org.ecangi.agent.iaaa.selfcheck
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
 import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy.Mode
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId

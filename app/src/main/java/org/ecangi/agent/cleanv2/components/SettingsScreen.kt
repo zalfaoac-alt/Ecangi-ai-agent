@@ -80,7 +80,8 @@ internal fun settingsScreen(onClose: () -> Unit) {
                     Column(Modifier.widthIn(max = READABLE_WIDTH.dp).verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp).padding(bottom = 24.dp).testTag("eagle-settings-list")) {
                         SettingsPart.entries.forEach { part ->
-                            Text(part.title, Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp).testTag(part.tag)
+                            Text(part.title, Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp).testTag(
+                                part.tag)
                                 .semantics { heading() }, color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.titleSmall)
                             entries(part)
@@ -137,11 +138,13 @@ private fun voiceAndNotices() {
     voiceEntry()
     noticeEntry()
     var quiet by remember { mutableStateOf(QuietHours.preset(context)) }
-    settingRow(QuietHours.title(AppLanguage.current(context), quiet), Icons.Default.NotificationsOff, "drawer-quiet-hours") {
+    settingRow(QuietHours.title(AppLanguage.current(context), quiet), Icons.Default.NotificationsOff,
+        "drawer-quiet-hours") {
         quiet = QuietHours.next(quiet); QuietHours.set(context, quiet)
     }
     var floating by remember { mutableStateOf(FloatingButtons.shown(context)) }
-    settingSwitch(stringResource(R.string.drawer_floating_buttons), Icons.Default.TouchApp, "drawer-floating", floating) {
+    settingSwitch(stringResource(R.string.drawer_floating_buttons), Icons.Default.TouchApp, "drawer-floating",
+        floating) {
         floating = it; FloatingButtons.set(context, it)
     }
 }
@@ -151,7 +154,8 @@ private fun privacy() {
     val context = LocalContext.current
     dataPlacesEntry()
     var local by remember { mutableStateOf(StrictLocal.on()) }
-    settingSwitch(StrictLocal.title(AppLanguage.current(context), local), Icons.Default.PhonelinkLock, "drawer-strict-local", local) {
+    settingSwitch(StrictLocal.title(AppLanguage.current(context), local), Icons.Default.PhonelinkLock,
+        "drawer-strict-local", local) {
         local = it; StrictLocal.set(context, it)
     }
     var locked by remember { mutableStateOf(AppLock.enabled(context)) }
@@ -169,7 +173,8 @@ private fun services() {
     val language = AppLanguage.current(LocalContext.current)
     opens(tr("مفاتيح الخدمات"), Icons.Default.Key, "settings-keys") { serviceKeysDialog(it) }
     independenceEntry()
-    opens(AccountsText.title(language), Icons.Default.ManageAccounts, "drawer-accounts") { accountsDialog(language, it) }
+    opens(AccountsText.title(language), Icons.Default.ManageAccounts, "drawer-accounts") {
+        accountsDialog(language, it) }
 }
 
 @Composable

@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule

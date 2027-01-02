@@ -61,7 +61,8 @@ class SpendInterceptorTest {
         var now = start
         val recorded = mutableListOf<Pair<Instant, Long?>>()
         val admitted = mutableListOf<Instant>()
-        val meter = SpendInterceptor({ error("must use the sampled admission time") }, { whenSent, cost -> recorded += whenSent to cost },
+        val meter = SpendInterceptor({ error("must use the sampled admission time") },
+            { whenSent, cost -> recorded += whenSent to cost },
             { "fixture" }, { now },
             admission = SpendInterceptor.Admission({ admitted += it; SpendMeter.Status(0, 0, false, 1_000) }))
         val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->

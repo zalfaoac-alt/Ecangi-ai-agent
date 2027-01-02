@@ -100,14 +100,18 @@ class ContextFitTest {
             assertFalse(ContextFit.saysTooLong(500, "maximum context length"))
     }
 
-    /** A whole long page is the newest result itself: its end goes before any word of his, and his words go before its heart. */
+    /**
+     * A whole long page is the newest result itself: its end goes before any word of his, and his words go before its
+     * heart.
+     */
     @Test fun aVeryLongNewestResultIsCutBeforeHisWords() {
         val forms = ContextFit.shorter(talk(4).put(call("a")).put(result("a", "P".repeat(100_000)))).map(::texts)
         assertEquals(24_000, forms.first().last().count { it == 'P' })
         assertTrue(forms.first().any { it.startsWith("old 0") })
         assertEquals(8_000, forms.last().last().count { it == 'P' })
         assertTrue(forms.last().none { it.startsWith("old ") } && "THE QUESTION" in forms.last())
-        assertEquals(listOf(24_000, 8_000), ContextFit.shorter(talk(0).put(call("a")).put(result("a", "P".repeat(100_000)))).map { f -> texts(f).last().count { it == 'P' } })
+        assertEquals(listOf(24_000, 8_000), ContextFit.shorter(talk(0).put(call("a"))
+            .put(result("a", "P".repeat(100_000)))).map { f -> texts(f).last().count { it == 'P' } })
     }
 
     @Test fun eachKindOfServiceSaysALengthInItsOwnWords() {

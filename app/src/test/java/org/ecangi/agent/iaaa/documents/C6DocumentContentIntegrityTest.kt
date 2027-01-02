@@ -4,7 +4,10 @@ import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseBlocks
 import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseTable
 import org.json.JSONObject
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

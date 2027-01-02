@@ -4,16 +4,23 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Citation
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryKeeperTest {
-    private fun entry(vararg records: ToolExecutionRecord, question: String = "inverter price", quotes: List<Citation> = emptyList()) =
-        LibraryKeeper.entry("id", question, "The report", quotes, AgentAnswer("The report", records.toList(), 1), "p", 5)
+    private fun entry(vararg records: ToolExecutionRecord, question: String = "inverter price",
+        quotes: List<Citation> = emptyList()) =
+        LibraryKeeper.entry(LibraryKeeper.Asked("id", question, "p"), "The report", quotes,
+            AgentAnswer("The report", records.toList(), 1), 5)
 
     @Test fun whatWasReadOnTheWebIsKeptWithItsPagesAndOnlyRealQuotes() {
         val (item, pages) = checkNotNull(entry(LibraryFixture.read(), LibraryFixture.read(), quotes = listOf(
-            Citation(1, LibraryFixture.SOURCE, "An inverter costs 900 dollars"), Citation(2, LibraryFixture.SOURCE, "An inverter costs 90 dollars"),
+            Citation(1, LibraryFixture.SOURCE, "An inverter costs 900 dollars"),
+                Citation(2, LibraryFixture.SOURCE, "An inverter costs 90 dollars"),
             Citation(3, "unknown", "An inverter costs 900 dollars"))))
         assertEquals(1, pages.size)
         assertEquals(5L, pages.single().at)
@@ -37,7 +44,8 @@ class LibraryKeeperTest {
 
     @Test fun aReportWrittenBesideHisRememberedFactsIsMarked() {
         assertTrue(checkNotNull(entry(LibraryFixture.read(), LibraryFixture.record("recall"))).first.personal)
-        val open = { personal: Boolean -> LibraryFixture.record("research_library", JSONObject().put("personal", personal)) }
+        val open = { personal: Boolean -> LibraryFixture.record("research_library", JSONObject().put("personal",
+            personal)) }
         assertTrue(checkNotNull(entry(LibraryFixture.read(), open(true))).first.personal)
         assertFalse(checkNotNull(entry(LibraryFixture.read(), open(false))).first.personal)
     }

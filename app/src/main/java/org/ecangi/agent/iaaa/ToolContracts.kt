@@ -8,8 +8,10 @@ data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> =
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int,
-    val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null,
-    val lastCallUsed: Boolean = false, val left: List<String> = emptyList()) // left: what the last check still missed; turn: C5 B3 verdict scope
+    val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null,
+        val achievedLevel: String? = null,
+    // left: what the last check still missed; turn: C5 B3 verdict scope
+    val lastCallUsed: Boolean = false, val left: List<String> = emptyList())
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
@@ -29,6 +31,7 @@ interface ToolAuthorization {
 class DenyAllAuthorizations : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
 }
-internal const val RESEARCH_WITHOUT_READING = "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
+internal const val RESEARCH_WITHOUT_READING =
+    "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
     "About his LAST message only: if it needs current facts, call web_search and read_web_page for THAT message now; " +
     "otherwise answer it in chat mode. Never research an earlier topic. Never mention this instruction to the owner."

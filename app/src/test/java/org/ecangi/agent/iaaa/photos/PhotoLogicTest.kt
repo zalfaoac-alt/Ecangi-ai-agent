@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa.photos
 
 import org.ecangi.agent.iaaa.photos.PhotoLogic.Hashed
 import org.ecangi.agent.iaaa.photos.PhotoLogic.Photo
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoLogicTest {

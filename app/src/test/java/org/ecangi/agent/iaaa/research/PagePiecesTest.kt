@@ -16,7 +16,8 @@ class PagePiecesTest {
     }
 
     @Test fun shortPagesShareOneReading() {
-        val groups = PagePieces.of(listOf(page("a", "x".repeat(400)), page("b", "y".repeat(400)), page("c", "z".repeat(400))), size = 1_000)
+        val groups = PagePieces.of(listOf(page("a", "x".repeat(400)), page("b", "y".repeat(400)),
+            page("c", "z".repeat(400))), size = 1_000)
         assertEquals(listOf(listOf("a", "b"), listOf("c")), groups.map { g -> g.map { it.sourceId } })
         assertTrue(PagePieces.of(emptyList()).isEmpty())
     }
@@ -37,7 +38,10 @@ class PagePiecesTest {
         assertTrue(around, "Tyre" in around && "Zahle" !in around)
     }
 
-    /** Dot M5-03, M5-04: a page that fits exactly shares the reading, and a paragraph's end is a better cut than a line's. */
+    /**
+     * Dot M5-03, M5-04: a page that fits exactly shares the reading, and a paragraph's end is a better cut than a
+     * line's.
+     */
     @Test fun theLastRoomIsUsedAndAParagraphIsNotCutAtALineWhenItsEndIsNear() {
         val exact = PagePieces.of(listOf(page("a", "x".repeat(400)), page("b", "y".repeat(600))), size = 1_000)
         assertEquals(1, exact.size)

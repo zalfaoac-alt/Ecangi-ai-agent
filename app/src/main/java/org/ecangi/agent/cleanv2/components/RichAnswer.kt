@@ -65,14 +65,16 @@ internal fun layoutInlines(
                 is MarkdownLite.Bold -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.BOLD) }
                 is MarkdownLite.Italic -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.ITALIC) }
                 is MarkdownLite.Code -> { sb.append(node.text); runs += InlineRun(start, sb.length, RunKind.CODE) }
-                is MarkdownLite.Cite -> { sb.append("[${node.n}]"); runs += InlineRun(start, sb.length, RunKind.CITE, node.n) }
+                is MarkdownLite.Cite -> { sb.append("[${node.n}]")
+                    runs += InlineRun(start, sb.length, RunKind.CITE, node.n) }
                 is MarkdownLite.Strike, is MarkdownLite.Underline, is MarkdownLite.Link,
                 is MarkdownLite.Math, is MarkdownLite.Check -> RichExtras.extra(node, sb, runs) { walk(it) }
                 is MarkdownLite.Flag -> {
                     if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
                     val s = sb.length
                     sb.append(FlagNote.text(node, unverifiedLabel, derivedLabel, glyphOnly))
-                    runs += InlineRun(s, sb.length, if (node.derived || node.inferred) RunKind.DERIVED else RunKind.UNVERIFIED)
+                    runs += InlineRun(s, sb.length, if (node.derived || node.inferred) RunKind.DERIVED else
+                        RunKind.UNVERIFIED)
                 }
             }
         }
@@ -105,7 +107,8 @@ private const val NAMES_ALLOWED = 2
  */
 internal fun isRightToLeft(text: String): Boolean {
     fun arabic(c: Char) = c in '\u0590'..'\u08FF' || c in '\uFB1D'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
-    val words = NOT_SPEECH.replace(text, " ").split(' ', '\n', '\t').mapNotNull { word -> word.firstOrNull { it.isLetter() } }
+    val words = NOT_SPEECH.replace(text, " ").split(' ', '\n', '\t').mapNotNull {
+        word -> word.firstOrNull { it.isLetter() } }
     val rtl = words.count(::arabic)
     val other = words.size - rtl
     return rtl > other || (words.firstOrNull()?.let(::arabic) == true && rtl * NAMES_ALLOWED >= other)
@@ -121,7 +124,8 @@ private fun directionOf(text: String, answerRtl: Boolean): TextDirection = when 
 
 private data class InlineColors(val cite: Color, val error: Color, val muted: Color, val codeBg: Color)
 
-private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>, onCite: (Int) -> Unit): AnnotatedString =
+private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>, onCite: (Int) ->
+    Unit): AnnotatedString =
     buildAnnotatedString {
         append(laid.text)
         RichExtras.autolink(this, laid, colors.cite)
@@ -129,7 +133,8 @@ private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>,
             when (r.kind) {
                 RunKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), r.start, r.end)
                 RunKind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), r.start, r.end)
-                RunKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = colors.codeBg), r.start, r.end)
+                RunKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = colors.codeBg),
+                    r.start, r.end)
                 RunKind.CITE -> {
                     val active = r.n in clickable
                     addStyle(SpanStyle(color = if (active) colors.cite else colors.muted, fontSize = 0.85.em,
@@ -154,7 +159,8 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val style = FormatChoice.style
     val blocks = remember(markdown, style) { MarkdownLite.parse(Formats.show(markdown, style)) }
     val text: (List<MarkdownLite.Inline>) -> AnnotatedString = {
-        annotated(layoutInlines(it, unverified, derived, glyphOnly = true, NumberDirection::keep), colors, clickable, onCite) }
+        annotated(layoutInlines(it, unverified, derived, glyphOnly = true, NumberDirection::keep), colors, clickable,
+            onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
     // Arabic answers read right to left: alignment, list bullets and table columns follow.
     val rtl = remember(markdown) { isRightToLeft(markdown) }
@@ -164,9 +170,11 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
-                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, Modifier.semantics { heading() }, style = headingStyle(block.level)
+                    is MarkdownLite.Heading -> text(block.inlines).let {
+                        t -> Text(t, Modifier.semantics { heading() }, style = headingStyle(block.level)
                         .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface, textDirection = dir(t))) }
-                    is MarkdownLite.Paragraph -> text(block.inlines).let { t -> Text(t, style = body.copy(textDirection = dir(t))) }
+                    is MarkdownLite.Paragraph -> text(block.inlines).let {
+                        t -> Text(t, style = body.copy(textDirection = dir(t))) }
                     is MarkdownLite.BulletList, is MarkdownLite.OrderedList ->
                         RichExtras.listRows(block, text, body, dir)
                     is MarkdownLite.Quote -> RichExtras.quote(text(block.inlines), body, scheme.primary, dir)
@@ -176,7 +184,8 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                 }
             }
             val noteStyle = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
-            FlagNote.lines(markdown, unverified, derived).forEach { Text(it, color = scheme.onSurfaceVariant, style = noteStyle) }
+            FlagNote.lines(markdown, unverified, derived).forEach {
+                Text(it, color = scheme.onSurfaceVariant, style = noteStyle) }
         }
     } } }
     }
@@ -201,7 +210,8 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
             Row(Modifier.height(IntrinsicSize.Min)
                 .background(if (r == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)) {
                 widths.forEachIndexed { c, w ->
-                    Box(Modifier.width(w.dp).fillMaxHeight().border(0.5.dp, line).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Box(Modifier.width(w.dp).fillMaxHeight().border(0.5.dp, line).padding(
+                        horizontal = 8.dp, vertical = 6.dp)) {
                         val cell = text(row.getOrNull(c) ?: emptyList())
                         val cellStyle = style.copy(textDirection = directionOf(cell.text, rtl))
                         Text(cell, style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.Bold) else cellStyle)
@@ -239,14 +249,17 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
             memoryLabel?.let { Text(it, color = muted, style = label) }
         }
         else {
-            if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),
+            if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount,
+                cited.factualCount),
                 color = muted, style = label)
-            sourceNotes(SourceGroups.support(cited, urls), cited.usedPrivate).forEach { Text(it, color = muted, style = label) }
+            sourceNotes(SourceGroups.support(cited, urls), cited.usedPrivate).forEach {
+                Text(it, color = muted, style = label) }
             if (groups.isNotEmpty()) {
                 Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp).asHeading())
                 groups.forEach { g ->
-                    Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                    Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall.copy(
+                        textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.opensOnTouch(tr("عرض المصدر")) { open = listOf(g) })
                 }
@@ -266,6 +279,7 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
                     Spacer(Modifier.height(8.dp))
                 }
             } },
-            confirmButton = { TextButton(onClick = { open = emptyList() }) { Text(stringResource(R.string.action_close)) } })
+            confirmButton = { TextButton(onClick = { open = emptyList() }) {
+                Text(stringResource(R.string.action_close)) } })
     }
 }

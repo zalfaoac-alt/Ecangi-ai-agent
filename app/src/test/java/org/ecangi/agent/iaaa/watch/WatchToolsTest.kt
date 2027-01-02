@@ -8,7 +8,10 @@ import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.governance.ApprovalPolicy
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,7 +29,8 @@ class WatchToolsTest {
     @Test fun aWatchBeginsIsListedChangesAndStops() {
         val made = run("watch_start", "subject" to "gold", "tell_when" to "below 2000", "every_minutes" to 60)
         val id = made.getString("id")
-        assertEquals(listOf("gold", "below 2000", true), listOf(made.get("subject"), made.get("tell_when"), made.get("on")))
+        assertEquals(listOf("gold", "below 2000", true), listOf(made.get("subject"), made.get("tell_when"),
+            made.get("on")))
         store.update(id) { it.copy(known = WatchState("2600"), history = listOf(WatchState("2600"))) }
         assertEquals("2600", run("watch_list").getJSONArray("watches").getJSONObject(0).getString("state_now"))
         run("watch_start", "id" to id, "every_minutes" to 120)
@@ -38,8 +42,10 @@ class WatchToolsTest {
     }
 
     @Test fun badRequestsSaveNothing() {
-        listOf(run("watch_start"), run("watch_start", "subject" to "x", "every_minutes" to 3), run("watch_stop", "id" to "no"),
-            run("watch_start", "subject" to "x", "until" to "soon"), run("watch_start", "subject" to "x", "until" to "1969-01-01"),
+        listOf(run("watch_start"), run("watch_start", "subject" to "x", "every_minutes" to 3),
+            run("watch_stop", "id" to "no"),
+            run("watch_start", "subject" to "x", "until" to "soon"),
+                run("watch_start", "subject" to "x", "until" to "1969-01-01"),
             run("watch_start", "id" to "no", "subject" to "x")).forEach { assertFalse(it.getBoolean("ok")) }
         assertTrue(store.all().isEmpty())
         assertEquals(0, planned)
@@ -65,7 +71,8 @@ class WatchToolsTest {
     /** Dot M15. */
     @Test fun theListSaysHowManyChangesThereWereAndHowManyAreKept() {
         val id = run("watch_start", "subject" to "gold").getString("id")
-        store.update(id) { it.copy(known = WatchState("3"), history = listOf(WatchState("2"), WatchState("3")), changes = 7) }
+        store.update(id) { it.copy(known = WatchState("3"), history = listOf(WatchState("2"), WatchState("3")),
+            changes = 7) }
         val row = run("watch_list").getJSONArray("watches").getJSONObject(0)
         assertEquals(listOf(7, 2), listOf(row.getInt("changes_in_all"), row.getInt("states_kept")))
     }

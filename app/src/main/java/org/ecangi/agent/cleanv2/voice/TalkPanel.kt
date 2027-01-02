@@ -74,7 +74,8 @@ internal object TalkWords {
 }
 
 /** What the conversation must know of the chat around it. */
-internal data class TalkTurn(val busy: Boolean, val answer: () -> String?, val failed: Boolean, val error: String, val asking: Boolean)
+internal data class TalkTurn(val busy: Boolean, val answer: () -> String?, val failed: Boolean, val error: String,
+    val asking: Boolean)
 
 /** The button in the message bar that starts a conversation by voice. */
 @Composable
@@ -82,7 +83,8 @@ internal fun talkButton(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     if (remember { !VoiceInput(context).available }) return
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) TalkSwitch.start() else VoiceControls.fail(VoiceText.Key.NO_PERMISSION, AppLanguage.current(context))
+        if (granted) TalkSwitch.start() else VoiceControls.fail(VoiceText.Key.NO_PERMISSION, AppLanguage.current(
+            context))
     }
     IconButton(modifier = modifier.testTag("eagle-talk"), onClick = {
         if (VoiceInput.permitted(context)) TalkSwitch.start() else ask.launch(Manifest.permission.RECORD_AUDIO)
@@ -115,18 +117,21 @@ private fun openTalk(turn: TalkTurn, chat: TalkChat) {
     }
     Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("eagle-talk-panel")) {
         Column(Modifier.padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            Text(TalkWords.state(phase), Modifier.testTag("eagle-talk-state").semantics { liveRegion = LiveRegionMode.Polite },
+            Text(TalkWords.state(phase), Modifier.testTag("eagle-talk-state")
+                .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleMedium)
             if (words.isNotBlank()) Text(words, Modifier.fillMaxWidth().testTag("eagle-talk-words"),
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
             TalkWords.button(phase, words.isNotBlank())?.let { label ->
-                Button(onClick = { phone.talk.tap() }, Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("eagle-talk-tap")) {
+                Button(onClick = { phone.talk.tap() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .testTag("eagle-talk-tap")) {
                     Text(label, style = MaterialTheme.typography.titleMedium)
                 }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.Center) {
-                TextButton(onClick = { TalkSwitch.off() }, Modifier.testTag("eagle-talk-end")) { Text(tr("أنهِ الحديث")) }
+                TextButton(onClick = { TalkSwitch.off() }, Modifier.testTag("eagle-talk-end")) {
+                    Text(tr("أنهِ الحديث")) }
             }
         }
     }
@@ -141,7 +146,8 @@ private fun talkEndsWith(phone: TalkPhone) {
     DisposableEffect(phone, screen) {
         view.keepScreenOn = true  // a screen that goes dark would close the microphone in the middle of his sentence
         val away = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && (context as? Activity)?.isChangingConfigurations != true) TalkSwitch.off()
+            if (event == Lifecycle.Event.ON_STOP && (context as? Activity)
+                ?.isChangingConfigurations != true) TalkSwitch.off()
         }
         screen.lifecycle.addObserver(away)
         val stopped: (Boolean) -> Unit = { stop -> if (stop) TalkSwitch.off() }

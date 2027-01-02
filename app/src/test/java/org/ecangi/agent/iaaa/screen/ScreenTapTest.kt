@@ -46,8 +46,10 @@ class ScreenTapTest {
     }
 
     @Test fun aResetButtonIsNeitherAskedNorPressed() = runTest {
-        for (label in listOf("Erase all data", "إعادة ضبط المصنع")) assertFailure(ScreenTap.execute(arguments(), { element(label) },
-            { error("must not ask") }, { error("must not dispatch") }, { error("must not observe") }), "OWNER_ABSOLUTE_BAN")
+        for (label in listOf("Erase all data", "إعادة ضبط المصنع")) assertFailure(
+            ScreenTap.execute(arguments(), { element(label) },
+            { error("must not ask") }, { error("must not dispatch") }, { error("must not observe") }),
+                "OWNER_ABSOLUTE_BAN")
     }
 
     @Test fun changedScreenIsNotReportedAsAnAndroidDispatchRejection() = runTest {

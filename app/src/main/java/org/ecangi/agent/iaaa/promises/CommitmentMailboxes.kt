@@ -4,7 +4,7 @@ import android.content.Context
 import org.ecangi.agent.cleanv2.ConnectorSelection
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.composio.AccountRules
-import org.ecangi.agent.iaaa.composio.AccountRulesText
+import org.ecangi.agent.iaaa.composio.directMailbox
 
 /** The linked mailboxes the engine may read alone, through the same read-only scan as the owner's own tap. */
 internal class CommitmentMailboxes(
@@ -42,14 +42,14 @@ internal class CommitmentMailboxes(
         /** Personal mailboxes he left on. A work mailbox needs his approval each time, so it is not read here. */
         fun readable(rules: Map<String, AccountRules.Rule>): List<String?> {
             val known = rules.filterValues { it.toolkit.equals("gmail", ignoreCase = true) }
-            val (direct, linked) = free(known).partition(AccountRulesText::direct)
+            val (direct, linked) = free(known).partition(::directMailbox)
             return if (known.isEmpty()) listOf(null) else linked.ifEmpty { direct }
         }
 
         /** The direct route serves Gmail while Composio cannot, and only then; alone it is an ordinary mailbox. */
         fun standby(rules: Map<String, AccountRules.Rule>): List<String?> =
             free(rules.filterValues { it.toolkit.equals("gmail", ignoreCase = true) })
-                .filter(AccountRulesText::direct) - readable(rules).toSet()
+                .filter(::directMailbox) - readable(rules).toSet()
 
         private fun free(known: Map<String, AccountRules.Rule>): List<String> =
             known.filterValues { !it.excluded && it.kind == AccountRules.Kind.PERSONAL }.keys.toList()

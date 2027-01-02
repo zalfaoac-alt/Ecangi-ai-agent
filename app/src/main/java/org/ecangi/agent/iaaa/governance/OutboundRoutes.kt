@@ -24,17 +24,22 @@ internal object OutboundRoutes {
 
     val all = listOf(
         Route("DeepSeekNativeProvider", { "DeepSeek" }, { tr("رسالتك وما يلزم للجواب عنها") }, Guard.HIDDEN),
-        Route("OpenAiCompatibleProvider", { tr("نماذجك البديلة") }, { tr("رسالتك، أو سؤالك وحده إن لم تسمح بأكثر") }, Guard.HIDDEN),
-        Route("GeminiVisionClient", { "Google Gemini" }, { tr("الصور والتسجيلات والصفحات التي ترفقها أو توافق عليها") }, Guard.HIDDEN),
+        Route("OpenAiCompatibleProvider", { tr("نماذجك البديلة") }, { tr("رسالتك، أو سؤالك وحده إن لم تسمح بأكثر") },
+            Guard.HIDDEN),
+        Route("GeminiVisionClient", { "Google Gemini" },
+            { tr("الصور والتسجيلات والصفحات التي ترفقها أو توافق عليها") }, Guard.HIDDEN),
         Route("WebSearchNativeTool", { "Tavily / Exa / DuckDuckGo / Wikipedia" }, { tr("كلمات البحث") }, Guard.CLEANED),
         Route("ExaPages", { "Exa" }, { tr("كلمات البحث") }, Guard.CLEANED),
         Route("SafePublicPageFetcher", { tr("موقع الصفحة") }, { tr("عنوان الصفحة فقط") }, Guard.APPROVED),
         Route("ComposioClient", { "Composio" }, { tr("ما تطلب تنفيذه في تطبيقاتك المرتبطة") }, Guard.APPROVED),
         Route("ComposioAccounts", { "Composio" }, { tr("طلب ربط حساب أو فصله أو قراءة حالته") }, Guard.NOTHING_OF_HIS),
-        Route("ComposioAttachmentTransport", { "Composio" }, { tr("الملف الذي توافق على إرساله، بلا مكان الصورة ووقتها") }, Guard.APPROVED),
-        Route("McpTransport", { tr("خوادم الأدوات التي أضفتها") }, { tr("ما تراه على بطاقة الموافقة") }, Guard.APPROVED),
+        Route("ComposioAttachmentTransport", { "Composio" },
+            { tr("الملف الذي توافق على إرساله، بلا مكان الصورة ووقتها") }, Guard.APPROVED),
+        Route("McpTransport", { tr("خوادم الأدوات التي أضفتها") }, { tr("ما تراه على بطاقة الموافقة") },
+            Guard.APPROVED),
         Route("WhatsAppGateway", { "WhatsApp" }, { tr("الرسالة التي توافق على إرسالها") }, Guard.APPROVED),
-        Route("McpRegistrySource", { "registry.modelcontextprotocol.io" }, { tr("وصف الأداة التي تبحث عنها") }, Guard.CLEANED),
+        Route("McpRegistrySource", { "registry.modelcontextprotocol.io" }, { tr("وصف الأداة التي تبحث عنها") },
+            Guard.CLEANED),
         Route("ServiceCredentialCheck", { "DeepSeek / Gemini / Tavily / Composio" },
             { tr("مفتاح الخدمة في طلب تحقق تأذن به، دون محادثاتك") }, Guard.APPROVED),
         Route("UsageLedger", { "DeepSeek" }, { tr("سؤال عن رصيدك فقط") }, Guard.NOTHING_OF_HIS),
@@ -45,5 +50,6 @@ internal object OutboundRoutes {
     )
 
     /** One line for each service he can read in "Where is your data?". */
-    fun lines(): List<String> = all.distinctBy { it.service() to it.carries() }.map { it.service() + ": " + it.carries() + "." }
+    fun lines(): List<String> = all.distinctBy { it.service() to it.carries() }.map {
+        it.service() + ": " + it.carries() + "." }
 }

@@ -110,7 +110,8 @@ class VoiceInput(private val context: Context) {
         val stopped: (Boolean) -> Unit = { stop -> if (stop) main.post { cancel() } }
         ScreenPolicy.addStopListener(stopped)
         // The recognizer may ask for the sound itself, so losing it is no reason to stop listening.
-        val quiet = if (overReading) null else VoiceSound.take(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) {}
+        val quiet = if (overReading) null else VoiceSound.take(context,
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) {}
         return {
             runCatching { context.unregisterReceiver(screenOff) }
             ScreenPolicy.removeStopListener(stopped)

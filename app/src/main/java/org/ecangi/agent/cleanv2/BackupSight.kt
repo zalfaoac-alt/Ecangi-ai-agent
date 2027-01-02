@@ -61,10 +61,10 @@ internal object BackupSight {
     suspend fun described(context: Context, describe: suspend () -> String): String =
         described(SentPictures.leads(context), describe)
 
-    internal suspend fun described(seesItself: Boolean, describe: suspend () -> String): String = try {
+    internal suspend fun described(seesItself: Boolean, describe: suspend () -> String): String = runCatching {
         describe()
-    } catch (e: CancellationException) { throw e } catch (e: Exception) {
-        if (!seesItself) throw e
+    }.getOrElse { e ->
+        if (!seesItself || e !is Exception || e is CancellationException) throw e
         "(No description: only the picture itself. If it did not reach you, tell the owner so and describe nothing.)"
     }
 
@@ -72,7 +72,8 @@ internal object BackupSight {
                        gemini: suspend (List<ByteArray>) -> String): String =
         first({ gemini(pieces) }) {
             BackupMind.of(context)?.takeIf { it.model.shareAll && it.model.sees }?.let { mind ->
-                look(mind.provider(context), mind.model.name, pieces.map { Base64.encodeToString(it, Base64.NO_WRAP) }, question)
+                look(mind.provider(context), mind.model.name, pieces.map { Base64.encodeToString(it, Base64.NO_WRAP) },
+                    question)
             }
         }
 
@@ -86,8 +87,10 @@ internal object BackupSight {
 
     internal suspend fun look(provider: LLMProvider, name: String, pieces: List<String>, question: String): String? {
         val ask = "Examine this image carefully. Describe visible objects, layout and readable text. Do not invent " +
-            "details; mark uncertainty. " + (if (pieces.size == 1) "" else "It is one long picture in ${pieces.size} parts that follow " +
-            "each other; the edge of each part repeats, so read a repeated line once. ") + VisionReading.READING_RULE + "User question: " + question
+            "details; mark uncertainty. " + (if (pieces.size == 1) "" else
+                "It is one long picture in ${pieces.size} parts that follow " +
+            "each other; the edge of each part repeats, so read a repeated line once. ") + VisionReading.READING_RULE +
+                "User question: " + question
         val message = JSONObject().put("role", "user")
             .put("content", ModelExam.parts(ask, pieces.map { "data:image/jpeg;base64,$it" }))
         val reply = runCatching { provider.ask(JSONArray().put(message)).content }

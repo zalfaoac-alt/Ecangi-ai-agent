@@ -6,7 +6,9 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +50,7 @@ class MeaningFilesTest {
     }
 
     @Test fun theRealFilesComeFromOneFixedRevision() {
-        assertTrue(MeaningFiles.PARTS.all { it.url.startsWith("https://huggingface.co/") && "/resolve/5090578d" in it.url && it.sha256.length == 64 })
+        assertTrue(MeaningFiles.PARTS.all { it.url.startsWith("https://huggingface.co/") &&
+            "/resolve/5090578d" in it.url && it.sha256.length == 64 })
     }
 }

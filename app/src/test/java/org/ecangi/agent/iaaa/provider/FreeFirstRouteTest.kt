@@ -119,12 +119,15 @@ class FreeFirstRouteTest {
         val reviewer = r.pinnedProvider()!!
         assertEquals("ok", reviewer.complete(messages, noTools, "none").content)
         ready = false
-        assertTrue(runCatching { reviewer.complete(messages, noTools, "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(runCatching { reviewer.complete(messages, noTools, "none") }
+            .exceptionOrNull() is ProviderFailure.Unavailable)
         assertEquals("nothing is sent to it any more", 2, calls.size)
         // Taken away while it was answering: that answer is not used either.
         ready = true
-        val late = route(candidate("B", { ready }) { calls.count { it == "B" }.let { if (it > 1) ready = false }; ModelTurn("ok") })
+        val late = route(candidate("B", { ready }) { calls.count { it == "B" }.let { if (it > 1) ready = false }
+            ModelTurn("ok") })
         use(late)
-        assertTrue(runCatching { late.pinnedProvider()!!.complete(messages, noTools, "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(runCatching { late.pinnedProvider()!!.complete(messages, noTools, "none") }
+            .exceptionOrNull() is ProviderFailure.Unavailable)
     }
 }

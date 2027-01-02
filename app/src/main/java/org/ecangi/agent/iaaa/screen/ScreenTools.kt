@@ -19,10 +19,12 @@ import org.json.JSONObject
  */
 class ScreenTools(private val context: Context, private val settleMs: Long = ScreenReady.FIRST_MS) {
     companion object {
-        val NAMES = listOf("screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app")
+        val NAMES = listOf("screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home",
+            "open_app")
 
         internal const val MONEY_APP = "MONEY_APP_NEEDS_YES"
-        private const val SECRET_APP_CLOSED = "Password and login-code apps are never opened or read. The owner does this himself."
+        private const val SECRET_APP_CLOSED =
+            "Password and login-code apps are never opened or read. The owner does this himself."
 
         /** Why an admitted operation may not go on. Off is not Stop: «فعّل الخدمة» does not lift it. */
         internal fun refusal(permit: ScreenPermit, connected: Boolean, currentPackage: String): String? = when {
@@ -74,9 +76,11 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
 
     /** He is asked once, for this request, before Eagle looks into a money app. */
     private suspend fun enter(app: String, permit: ScreenPermit): String? =
-        ScreenConsent.refusal(ScreenAct(ScreenAct.Kind.ENTER, app, money = true), asker) ?: run { permit.enter(app); null }
+        ScreenConsent.refusal(ScreenAct(ScreenAct.Kind.ENTER, app, money = true), asker) ?: run { permit.enter(app)
+            null }
 
-    private suspend fun consent(kind: ScreenAct.Kind, element: ScreenElement, words: String, permit: ScreenPermit): String? {
+    private suspend fun consent(kind: ScreenAct.Kind, element: ScreenElement, words: String,
+        permit: ScreenPermit): String? {
         val app = service()?.currentPackage.orEmpty()
         if (!permit.asksFirst(element, app)) return null
         return ScreenConsent.refusal(ScreenAct(kind, app, words, permit.money(app)), asker)
@@ -113,10 +117,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
             override val definition = ToolDefinition(name, description, JSONObject(schema))
             override suspend fun execute(arguments: JSONObject): String {
                 val permit = ScreenPermit.take(kotlin.coroutines.coroutineContext[ScreenRun])
-                if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext))
+                if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(
+                    kotlin.coroutines.coroutineContext))
                     return ScreenPolicy.error("SELFCHECK_EFFECT_BLOCKED", "Self-Audit cannot act on the screen.")
                 val app = service()?.currentPackage.orEmpty()
-                val closed = guard(permit)?.let { no -> if (MONEY_APP in no) enter(app, permit) ?: guard(permit) else no }
+                val closed = guard(permit)?.let { no -> if (MONEY_APP in no) enter(app, permit) ?: guard(permit) else
+                    no }
                 return closed?.let { error -> if (name == "screen_tap") ScreenTap.withFailureReason(error) else error }
                     ?: run(arguments, permit)
             }
@@ -133,7 +139,8 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
             "Never guess an index, blindly repeat a tap, or use it to bypass a denied permission.",
             indexArg) { a, permit ->
             val s = service() ?: return@tool ScreenTap.withFailureReason(guardFor(false, false, "")!!)
-            ScreenTap.execute(a, s::element, { consent(ScreenAct.Kind.TAP, it, it.text, permit) }, { s.tap(it, permit) }) {
+            ScreenTap.execute(a, s::element, { consent(ScreenAct.Kind.TAP, it, it.text, permit) },
+                { s.tap(it, permit) }) {
                 settle()
                 readNow(permit, s)
             }
@@ -147,19 +154,25 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
                 else -> null
             }
             val value = a.opt("text") as? String
-            if (index == null || index !in 1..ScreenPolicy.PUBLISHED_ELEMENTS || value == null || value.length > 2_000) {
-                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Typing needs a published integer index and text up to 2000 characters.")
+            if (index == null || index !in 1..ScreenPolicy.PUBLISHED_ELEMENTS || value == null ||
+                value.length > 2_000) {
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT",
+                    "Typing needs a published integer index and text up to 2000 characters.")
             }
-            val target = s.element(index) ?: return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended screen again before typing.")
-            if (target.index != index || !target.editable) return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended editable field again before typing.")
-            (ScreenConsent.privateText(value) ?: consent(ScreenAct.Kind.TYPE, target, value, permit))?.let { return@tool it }
+            val target = s.element(index) ?: return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED",
+                "Read the intended screen again before typing.")
+            if (target.index != index || !target.editable) return@tool ScreenPolicy.error(
+                "TYPE_SCREEN_CHANGED", "Read the intended editable field again before typing.")
+            (ScreenConsent.privateText(value) ?: consent(ScreenAct.Kind.TYPE, target, value, permit))?.let {
+                return@tool it }
             when (s.type(target, value, permit)) {
                 TapDispatch.COMPLETED -> {
                     settle()
                     val next = ScreenPolicy.readableObservation(readNow(permit, s))
                     if (next != null) {
                         next.put("set_text_accepted", true)
-                            .put("note", "Android accepted the text action; verify the intended field before continuing.").toString()
+                            .put("note", "Android accepted the text action; verify the intended field before " +
+                                "continuing.").toString()
                     } else ScreenPolicy.error("TYPE_OUTCOME_UNVERIFIED",
                         "Android accepted typing but the result could not be observed. Do not repeat automatically.")
                 }
@@ -189,10 +202,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = Scr
             val app = AppLauncher.find(context, a.getString("name"))
                 ?: return@tool ScreenPolicy.error("NOT_FOUND", "No installed app matches that name.")
             val names = listOf(app.second, app.first)
-            if (names.any(ScreenPolicy::isSecretApp)) return@tool ScreenPolicy.error("PERMISSION_DENIED", SECRET_APP_CLOSED)
+            if (names.any(ScreenPolicy::isSecretApp)) return@tool ScreenPolicy.error(
+                "PERMISSION_DENIED", SECRET_APP_CLOSED)
             if (names.any(permit::money)) enter(app.second, permit)?.let { return@tool it }
             val intent = context.packageManager.getLaunchIntentForPackage(app.second)
-                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?:
+                    return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")
             PhoneActionTools.requestHandoff(context, intent, "app", "open_app") { guard(permit) }
         }
     )

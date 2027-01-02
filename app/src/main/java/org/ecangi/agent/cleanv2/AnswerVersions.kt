@@ -32,7 +32,8 @@ internal object AnswerVersions {
 
     /** Where [message] stands among its versions, or null when it is the only answer. */
     fun place(messages: List<ChatMessage>, message: ChatMessage): Place? {
-        val group = groups(messages).firstOrNull { all -> all.size > 1 && all.any { messages[it] == message } } ?: return null
+        val group = groups(messages).firstOrNull { all -> all.size > 1 && all.any { messages[it] == message } } ?:
+            return null
         return Place(messages[group.first()].timestamp, group.indexOfFirst { messages[it] == message } + 1, group.size)
     }
 

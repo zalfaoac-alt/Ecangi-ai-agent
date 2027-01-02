@@ -16,7 +16,8 @@ class ServiceCredentialCheckTest {
             assertNull(r.body)
             assertTrue(r.url.isHttps)
             assertFalse(r.url.toString().contains(fake))
-            assertEquals(1, r.headers.values(if (p == "gemini") "x-goog-api-key" else if (p == "composio") "x-api-key" else "Authorization").size)
+            assertEquals(1, r.headers.values(if (p == "gemini") "x-goog-api-key" else
+                if (p == "composio") "x-api-key" else "Authorization").size)
         }
         assertNull(ServiceCredentialCheck.request("exa", fake))
         assertNull(ServiceCredentialCheck.request("unknown", fake))
@@ -39,7 +40,8 @@ class ServiceCredentialCheckTest {
         assertEquals(ServiceCredentialCheck.Status.UNVERIFIED, status("deepseek", 302, ""))
     }
     @Test fun evidenceIsNotPerpetualAndCannotCarrySecrets() {
-        val proof = ServiceCredentialCheck.Evidence(ServiceCredentialCheck.Status.AUTHORIZED, 1000, ServiceCredentialCheck.Basis.METADATA)
+        val proof = ServiceCredentialCheck.Evidence(ServiceCredentialCheck.Status.AUTHORIZED, 1000,
+            ServiceCredentialCheck.Basis.METADATA)
         assertEquals(proof, ServiceCredentialCheck.Evidence.decode(proof.encode()))
         assertFalse(proof.encode().contains(fake))
         assertEquals(ServiceCredentialCheck.Status.AUTHORIZED, proof.atTime(1000))
@@ -60,7 +62,8 @@ class ServiceCredentialCheckTest {
                 .code(302).message("synthetic redirect").header("Location", "https://untrusted.invalid/")
                 .body("".toResponseBody(null)).build()
         }.build()
-        assertEquals(ServiceCredentialCheck.Status.UNVERIFIED, ServiceCredentialCheck.check("deepseek", fake, client).status)
+        assertEquals(ServiceCredentialCheck.Status.UNVERIFIED, ServiceCredentialCheck.check("deepseek", fake, client)
+            .status)
         assertEquals(1, attempts)
         assertEquals(ServiceCredentialCheck.Status.UNVERIFIED, ServiceCredentialCheck.check("exa", fake, client).status)
         assertEquals(1, attempts)

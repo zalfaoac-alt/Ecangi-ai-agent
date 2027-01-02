@@ -7,7 +7,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.phone.PhoneIntents
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PdfVisionConsentTest {

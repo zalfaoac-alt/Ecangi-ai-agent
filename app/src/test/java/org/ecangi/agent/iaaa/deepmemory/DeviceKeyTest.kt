@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import javax.crypto.KeyGenerator
 

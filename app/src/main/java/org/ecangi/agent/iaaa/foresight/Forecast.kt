@@ -7,7 +7,9 @@ import org.ecangi.agent.iaaa.diag.Stamp
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What Eagle expects and how sure it is, written down before the day that decides it, so that it can be proved wrong. */
+/**
+ * What Eagle expects and how sure it is, written down before the day that decides it, so that it can be proved wrong.
+ */
 data class Forecast(
     val id: String, val question: String,
     /** What exactly has to be true on the day for the answer to be yes. */
@@ -26,7 +28,9 @@ data class Forecast(
     val end: End = End.OPEN, val settledAt: Long = 0, val proof: String = "",
     /** Looks at the result that brought no proof, and when to look again. */
     val misses: Int = 0, val lookAt: Long = due,
-    /** The day as it was named (a date is that whole day) and the place whose clock counts: a journey does not move it. */
+    /**
+     * The day as it was named (a date is that whole day) and the place whose clock counts: a journey does not move it.
+     */
     val day: String = "", val zone: String = "",
     /** Who showed how it ended: "owner", "source", or empty for one settled before this was kept. */ val shownBy: String = ""
 ) {
@@ -52,13 +56,15 @@ data class Forecast(
 
     /** A look that brought no proof: again a day later, and after a week of that he is asked. */
     fun unseen(now: Long): Forecast =
-        if (misses + 1 < LOOKS) copy(misses = misses + 1, lookAt = now + DAY) else copy(misses = misses + 1, end = End.UNCLEAR, settledAt = now)
+        if (misses + 1 < LOOKS) copy(misses = misses + 1, lookAt = now + DAY) else
+            copy(misses = misses + 1, end = End.UNCLEAR, settledAt = now)
 
     companion object {
         const val DAY = 86_400_000L
         const val OWNER = "owner"
         const val SOURCE = "source"
-        fun decides(day: String, zone: String, due: Long) = if (day.isEmpty()) Stamp.full(due) else day.replace('T', ' ') + " ($zone)"
+        fun decides(day: String, zone: String, due: Long) = if (day.isEmpty()) Stamp.full(due) else
+            day.replace('T', ' ') + " ($zone)"
         private const val LOOKS = 7
     }
 }
@@ -67,7 +73,10 @@ data class Forecast(
 internal data class ForecastScore(val decided: Int, val miss: Double, val bands: List<Band>,
                                   /** Nineteen times in twenty the true error lies this close to [miss]. */ val margin: Double = 0.0,
                                   /** The error of what was said first. */ val first: Double = 0.0,
-                                  /** What always naming the usual rate of these questions would score: to be better than this is skill. */
+                                  /**
+                                   * What always naming the usual rate of these questions would score: to be better
+                                   * than this is skill.
+                                   */
                                   val usual: Double = 0.0) {
     data class Band(val from: Int, val to: Int, val count: Int, val saidPercent: Int, val happenedPercent: Int)
     val known: Boolean get() = decided >= ENOUGH
@@ -82,22 +91,28 @@ internal data class ForecastScore(val decided: Int, val miss: Double, val bands:
 
         fun of(all: List<Forecast>): ForecastScore {
             val done = all.filter { it.decided }
-            val bands = done.groupBy { ((it.chance * PERCENT).toInt() / WIDTH).coerceAtMost(PERCENT / WIDTH - 1) }.toSortedMap().map { (band, rows) ->
+            val bands = done.groupBy { ((it.chance * PERCENT).toInt() / WIDTH).coerceAtMost(PERCENT / WIDTH - 1) }
+                .toSortedMap().map { (band, rows) ->
                 Band(band * WIDTH, (band + 1) * WIDTH, rows.size, percent(rows.map { it.chance }.average()),
                     percent(rows.count { it.end == Forecast.End.YES }.toDouble() / rows.size))
             }
             if (done.isEmpty()) return ForecastScore(0, 0.0, bands)
             val miss = done.map { it.miss }.average()
-            val spread = if (done.size < 2) 0.0 else sqrt(done.sumOf { (it.miss - miss) * (it.miss - miss) } / (done.size - 1))
+            val spread = if (done.size < 2) 0.0 else sqrt(done.sumOf { (it.miss - miss) * (it.miss - miss) } / (
+                done.size - 1))
             val rate = done.count { it.end == Forecast.End.YES }.toDouble() / done.size
-            return ForecastScore(done.size, miss, bands, SURE * spread / sqrt(done.size.toDouble()), done.map { it.firstMiss }.average(), rate * (1 - rate))
+            return ForecastScore(done.size, miss, bands, SURE * spread / sqrt(done.size.toDouble()),
+                done.map { it.firstMiss }.average(), rate * (1 - rate))
         }
 
         fun percent(chance: Double): Int = Math.round(chance * PERCENT).toInt()
     }
 }
 
-/** Several separate estimates in one: the mean of the odds' logarithms, so one timid estimate does not drown a sure one. */
+/**
+ * Several separate estimates in one: the mean of the odds' logarithms, so one timid estimate does not drown a sure
+ * one.
+ */
 internal object Estimates {
     private const val LEAST = 0.01
 
@@ -111,23 +126,29 @@ internal object Estimates {
 internal object ForecastCodec {
     fun encode(all: List<Forecast>): JSONArray = JSONArray(all.map(::one))
 
-    private fun one(f: Forecast) = JSONObject().put("id", f.id).put("question", f.question).put("yesWhen", f.yesWhen).put("chance", f.chance)
-        .put("said", f.said).put("due", f.due).put("for", JSONArray(f.reasonsFor)).put("against", JSONArray(f.reasonsAgainst))
+    private fun one(f: Forecast) = JSONObject().put("id", f.id).put("question", f.question).put("yesWhen", f.yesWhen)
+        .put("chance", f.chance)
+        .put("said", f.said).put("due", f.due).put("for", JSONArray(f.reasonsFor)).put(
+            "against", JSONArray(f.reasonsAgainst))
         .put("wouldChange", f.wouldChange).put("estimates", JSONArray(f.estimates))
         .put("earlier", JSONArray(f.earlier.map { JSONObject().put("at", it.at).put("chance", it.chance) }))
-        .put("end", f.end.name).put("settledAt", f.settledAt).put("proof", f.proof).put("misses", f.misses).put("lookAt", f.lookAt)
+        .put("end", f.end.name).put("settledAt", f.settledAt).put("proof", f.proof).put("misses", f.misses).put(
+            "lookAt", f.lookAt)
         .put("day", f.day).put("zone", f.zone).put("shownBy", f.shownBy)
 
     /** Throws on anything malformed: a copy of his memory is checked whole before a line of it is written. */
     fun decode(rows: JSONArray): List<Forecast> = (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
-        Forecast(o.getString("id"), o.getString("question"), o.getString("yesWhen"), chance(o.getDouble("chance")), o.getLong("said"), o.getLong("due"),
+        Forecast(o.getString("id"), o.getString("question"), o.getString("yesWhen"), chance(o.getDouble("chance")),
+            o.getLong("said"), o.getLong("due"),
             words(o.getJSONArray("for")), words(o.getJSONArray("against")), o.getString("wouldChange"),
             o.getJSONArray("estimates").let { a -> (0 until a.length()).map { chance(a.getDouble(it)) } },
             o.getJSONArray("earlier").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
                 .map { Forecast.Said(it.getLong("at"), chance(it.getDouble("chance"))) },
-            Forecast.End.valueOf(o.getString("end")), o.getLong("settledAt"), o.getString("proof"), o.getInt("misses"), o.getLong("lookAt"),
+            Forecast.End.valueOf(o.getString("end")), o.getLong("settledAt"), o.getString("proof"), o.getInt("misses"),
+                o.getLong("lookAt"),
             o.optString("day"), o.optString("zone"), o.optString("shownBy"))
-    }.also { all -> require(all.map { it.id }.toSet().size == all.size && all.all { it.id.isNotBlank() && it.question.isNotBlank() }) { "invalid forecast" } }
+    }.also { all -> require(all.map { it.id }.toSet().size == all.size &&
+        all.all { it.id.isNotBlank() && it.question.isNotBlank() }) { "invalid forecast" } }
 
     private fun chance(raw: Double) = raw.also { require(it in 0.0..1.0) { "invalid chance" } }
     private fun words(a: JSONArray) = (0 until a.length()).map { a.getString(it) }

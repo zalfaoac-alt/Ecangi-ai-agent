@@ -6,7 +6,11 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.library.LibraryFixture
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ForecastMindTest {
@@ -20,11 +24,11 @@ class ForecastMindTest {
 
     @Test fun theSameFactsAreWeighedFromThreeSidesThatDoNotSeeEachOther() = runBlocking {
         val mind = says("""{"chance":20,"why":"a"}""", """{"chance":80,"why":"b"}""", "broken")
-        val found = ForecastMind.estimates(mind, "q", "yes", "2999-03-31 (UTC)", "THE FACTS", 1)
+        val found = ForecastMind.estimates(mind, ForecastMind.Asked("q", "yes", "2999-03-31 (UTC)", "THE FACTS"), 1)
         assertEquals(listOf(0.2, 0.8), found.map { it.chance }.sorted())
         assertEquals(3, mind.asked.toSet().size)
         assertTrue(mind.asked.all { "THE FACTS" in it && "\\\"a\\\"" !in it })
-        assertEquals(emptyList<Any>(), ForecastMind.estimates(says("""{"chance":120}"""), "q", "yes", "2999-03-31 (UTC)", "", 1))
+        assertEquals(emptyList<Any>(), ForecastMind.estimates(says("""{"chance":120}"""), ForecastMind.Asked("q", "yes", "2999-03-31 (UTC)", ""), 1))
     }
 
     private fun judged(reply: String, answer: AgentAnswer = AgentAnswer("x", listOf(LibraryFixture.read()), 1)) =
@@ -54,8 +58,9 @@ class ForecastMindTest {
 
     /** Dot M6-12, M6-13. */
     @Test fun theReasonKeepsItsLinesAndTheMaterialReachesAsFarAsItSays() = runBlocking {
-        assertEquals("a\nb", ForecastMind.estimates(says("""{"chance":20,"why":"a\nb"}"""), "q", "yes", "2999-03-31 (UTC)", "", 1).first().why)
-        fun seen(size: Int) = judged("{}", AgentAnswer("x", listOf(LibraryFixture.record("read_web_page", org.json.JSONObject().put("text", "ok ".repeat(size).take(size - 2) + "ZQ"))), 1)).first.asked.first()
+        assertEquals("a\nb", ForecastMind.estimates(says("""{"chance":20,"why":"a\nb"}"""), ForecastMind.Asked("q", "yes", "2999-03-31 (UTC)", ""), 1).first().why)
+        fun seen(size: Int) = judged("{}", AgentAnswer("x", listOf(LibraryFixture.record("read_web_page",
+            org.json.JSONObject().put("text", "ok ".repeat(size).take(size - 2) + "ZQ"))), 1)).first.asked.first()
         assertTrue("ZQ" in seen(24_000))
         assertTrue(seen(24_001).let { "Z" in it && "ZQ" !in it })
     }

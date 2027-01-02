@@ -5,7 +5,8 @@ import org.junit.Assert.assertTrue
 class IndependentBoundary08{
  private val checker=SourceSupportChecker()
  private val id="123e4567-e89b-12d3-a456-426614174000"
- private fun verify(text:String,page:String)=checker.check(SentenceSourceLinker.Sentence(text,listOf(id),"LINKED",null),mapOf(id to page))
+ private fun verify(text:String,page:String)=checker.check(SentenceSourceLinker.Sentence(
+     text,listOf(id),"LINKED",null),mapOf(id to page))
  @Test fun alternateLegacyPathCannotCutNumericTokens(){
   val cases=listOf("000 dollars for this period." to "The grant was 5\u202f000 dollars for this period.",
     "4500 dollars were lost." to "−4500 dollars were lost.",

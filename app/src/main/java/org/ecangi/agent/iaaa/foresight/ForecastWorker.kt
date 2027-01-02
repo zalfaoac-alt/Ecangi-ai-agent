@@ -23,19 +23,23 @@ import org.ecangi.agent.iaaa.notice.Notice
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.Notices
+import org.ecangi.agent.iaaa.modules.ModulePermit
 import org.ecangi.agent.iaaa.schedule.DailyWork
 import org.ecangi.agent.iaaa.schedule.ScheduleModule
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 
-/** On the day of a forecast Eagle looks up what happened, writes it down and says whether it was right. It only reads. */
+/**
+ * On the day of a forecast Eagle looks up what happened, writes it down and says whether it was right. It only reads.
+ */
 class ForecastWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     companion object {
         private const val NAME = "eagle-forecast"
         private const val STOPPED_MINUTES = 30L
         private const val MINUTE = 60_000L
 
-        fun plan(context: Context, now: Long = System.currentTimeMillis(), policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
+        fun plan(context: Context, now: Long = System.currentTimeMillis(), policy: ExistingWorkPolicy =
+            ExistingWorkPolicy.REPLACE,
                  notBefore: Long = 0) = runCatching {
             val work = WorkManager.getInstance(context)
             val next = next(ForecastStore.of(context).all()) ?: return@runCatching work.cancelUniqueWork(NAME)
@@ -44,7 +48,8 @@ class ForecastWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 .setInitialDelay((maxOf(next, notBefore) - now).coerceAtLeast(0), TimeUnit.MILLISECONDS).build())
         }
 
-        internal fun next(all: List<Forecast>): Long? = all.filter { it.end == Forecast.End.OPEN }.minOfOrNull { it.lookAt }
+        internal fun next(all: List<Forecast>): Long? = all.filter { it.end == Forecast.End.OPEN }.minOfOrNull {
+            it.lookAt }
 
         /** What he reads on the day; null while it is still open. */
         internal fun words(f: Forecast, score: ForecastScore, outcome: String): String? {
@@ -60,44 +65,50 @@ class ForecastWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     override suspend fun doWork(): Result {
-        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID))) return Result.failure()
+        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(
+            SelfCheckBoundary.AUDIT_ID))) return Result.failure()
         val context = applicationContext
         ScreenPolicy.attach(context)
         var notBefore = 0L
-        try {
+        return try {
             val store = ForecastStore.of(context)
             val permit = DailyWork.permit(context)
             if (DailyWork.refusal(permit, ScreenPolicy.stopped.get()) != null) {
                 notBefore = System.currentTimeMillis() + STOPPED_MINUTES * MINUTE
-                return Result.success()
-            }
-            for (f in store.all().filter { it.end == Forecast.End.OPEN && it.lookAt <= System.currentTimeMillis() }) {
-                if (permit?.holds() != true) break
-                val seen = try { DailyWork.whileOn(permit, { store.get(f.id) == f }) { look(context, f) } }
-                catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
-                if (permit?.holds() == true) settle(context, store, f, seen)
-            }
+            } else each(context, store, permit)
+            Result.success()
         } catch (_: SecureJson.Damaged) {
-            return Result.retry()   // the phone's key is not there yet, such as right after a restart
+            Result.retry()   // the phone's key is not there yet, such as right after a restart
         } finally {
             plan(context, policy = ExistingWorkPolicy.APPEND_OR_REPLACE, notBefore = notBefore)
         }
-        return Result.success()
+    }
+
+    private suspend fun each(context: Context, store: ForecastStore, permit: ModulePermit?) {
+        for (f in store.all().filter { it.end == Forecast.End.OPEN && it.lookAt <= System.currentTimeMillis() }) {
+            if (permit?.holds() != true) break
+            val seen = try { DailyWork.whileOn(permit, { store.get(f.id) == f }) { look(context, f) } }
+            catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
+            if (permit?.holds() == true) settle(context, store, f, seen)
+        }
     }
 
     private suspend fun look(context: Context, f: Forecast): ForecastMind.Outcome? = AssessmentTurns.owned { turn ->
         val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
         val question = ForecastMind.question(f)
         val answer = ChatTurn.run(context, memory, DenyAllAuthorizations(), question, emptyList(), turn)
-        ForecastMind.judge(ModelProviderFactory.create(context), f, answer, ChatTurn.reply(answer, AnswerSourceFlow(), { it }, question = question).message.content)
+        ForecastMind.judge(ModelProviderFactory.create(context), f, answer,
+            ChatTurn.reply(answer, AnswerSourceFlow(), { it }, question = question).message.content)
     }
 
     private fun settle(context: Context, store: ForecastStore, begun: Forecast, seen: ForecastMind.Outcome?) {
         val now = System.currentTimeMillis()
         // He may have settled or changed it himself meanwhile: then his word stands.
-        val done = store.update(begun.id) { if (it != begun) it else if (seen == null) it.unseen(now) else it.settled(seen.yes, seen.proof, now) } ?: return
-        if (done.settledAt != now) return
+        val done = store.update(begun.id) { if (it != begun) it else if (seen == null) it.unseen(now) else it.settled(
+            seen.yes, seen.proof, now) }
+        if (done?.settledAt != now) return
         val text = words(done, ForecastScore.of(store.all()), seen?.words.orEmpty()) ?: return
-        Notices.post(context, Notice(NoticeKind.FORECAST, "forecast-" + done.id, done.question, text, NoticePlace.FORECAST, done.id, occasion = now.toString()))
+        Notices.post(context, Notice(NoticeKind.FORECAST, "forecast-" + done.id, done.question, text,
+            NoticePlace.FORECAST, done.id, occasion = now.toString()))
     }
 }

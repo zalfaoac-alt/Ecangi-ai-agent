@@ -54,7 +54,8 @@ internal class DeepResearchEngine(
     internal suspend fun runAccepted(asked: String, lessons: String = ""): AgentAnswer {
         // Phase 12: the owner's lessons shape the final report's form too (they never relax the citation rules).
         val system = if (lessons.isBlank()) JSONArray() else JSONArray().put(JSONObject().put("role", "system")
-            .put("content", OutboundPolicy.LESSONS_HEAD + " below to the final report where they do not conflict with " +
+            .put("content", OutboundPolicy.LESSONS_HEAD +
+                " below to the final report where they do not conflict with " +
                 "the citation and JSON rules:\n" + lessons))
         var report = run(asked, system)
         val question = rounds.steering.request(asked)
@@ -64,7 +65,8 @@ internal class DeepResearchEngine(
         // The report is compared with his own words. What it still lacks is looked for, as long as that closes gaps; an
         // uncertain provider call is never restarted and a better-backed report never discarded.
         var gaps = review.result.missing
-        while (gaps.isNotEmpty() && calls.providerFailure == null && calls.toolCalls < maxToolCalls && !rounds.steering.finish) {
+        while (gaps.isNotEmpty() && calls.providerFailure == null && calls.toolCalls < maxToolCalls &&
+            !rounds.steering.finish) {
             val before = rounds.plan.parts.sumOf { it.found.size }
             rounds.more(question, gaps.map { "Still missing from the report: $it" })
             if (rounds.plan.parts.sumOf { it.found.size } == before || calls.providerFailure != null) break
@@ -82,7 +84,8 @@ internal class DeepResearchEngine(
         val evidence = DeepResearchGate.assess(all).also {
             it.lang = lang; it.goalAssessment = review.result
             // Parts are answered in a report, or not at all.
-            if (synthesized) it.plan = rounds.plan.short.filter { p -> p.own }.partition { p -> p.unsure }.let { (unsure, short) ->
+            if (synthesized) it.plan = rounds.plan.short.filter { p -> p.own }.partition { p -> p.unsure }.let {
+                (unsure, short) ->
                 // The reading of the finished report against his own words, passage by passage, is a judgement too.
                 val open = if (review.result.status == ResearchGoalAssessment.Status.ASSESSED) emptyList() else unsure
                 DeepResearchGate.Coverage(rounds.plan.parts.size, short.map { p -> p.ask }, open.map { p -> p.ask }) }
@@ -117,20 +120,24 @@ internal class DeepResearchEngine(
         val sources = found.map { it.sourceId }.toSet()
         val read = calls.records.filter { DeepResearchGate.page(it)?.optString("sourceId") in sources }
         val numbers = FreeAnswer.pages(read)
-        val report = DeepResearchPrompts.report(question, found, rounds.plan, earlier) { numbers.indexOf(it.sourceId) + 1 } +
+        val report = DeepResearchPrompts.report(question, found, rounds.plan, earlier) {
+            numbers.indexOf(it.sourceId) + 1 } +
             changes.joinToString("\n", prefix = "\nComputed changes from tool receipts only:\n") {
             "${it.row.scope} (${it.row.unit}), ${it.base.period} to ${it.row.period}: ${it.percent}% (${it.base.sourceId}, ${it.row.sourceId})"
-        } + ResearchMeasurements.told(conflicts) + "\nNever claim the search is complete; the app determines that from execution evidence."
+        } + ResearchMeasurements.told(conflicts) +
+            "\nNever claim the search is complete; the app determines that from execution evidence."
         val messages = JSONArray(system.toString()).put(JSONObject().put("role", "user").put("content", report))
         // Recover once from an acknowledged empty response, never a provider exception or uncertain outcome.
         val initialDraft = calls.complete(messages)
         val draft = (initialDraft ?: if (calls.providerFailure == null) calls.complete(messages) else null)
             ?: return observedOnly(question, found)
         val settled = EvidenceReader.settled(provider, draft, read)
-        val kept = EnvelopeReplyGuard.finalize(provider, messages, question, settled, records = read)
+        val kept = EnvelopeReplyGuard.finalize(provider, messages, question,
+            EnvelopeReplyGuard.Draft(settled, records = read))
         synthesized = true
         val lang = org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)
-        return AgentAnswer(ResearchMeasurements.withBothSides(kept.text, conflicts, changes, lang), calls.records.toList(),
+        return AgentAnswer(ResearchMeasurements.withBothSides(kept.text, conflicts, changes, lang),
+            calls.records.toList(),
             calls.modelCalls + kept.extraRounds)
     }
 
@@ -146,12 +153,17 @@ internal class DeepResearchEngine(
             citations.put(JSONObject().put("n", n).put("sourceId", item.sourceId).put("quote", item.quote))
             "«${item.quote}» [$n]"
         }
-        return AgentAnswer(JSONObject().put("mode", "research").put("answer", (listOf(heading) + quotes).joinToString("\n"))
+        return AgentAnswer(JSONObject().put("mode", "research").put(
+            "answer", (listOf(heading) + quotes).joinToString("\n"))
             .put("citations", citations).toString(), calls.records.toList(), calls.modelCalls)
     }
 
-    /** [unread]: what of the page could not be read, empty when all of it was. [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
-    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "", val publisher: String = "",
+    /**
+     * [unread]: what of the page could not be read, empty when all of it was. [about]: the page's declared publisher,
+     * author, dates and language (C5.1), shown to the model beside the text.
+     */
+    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "",
+        val publisher: String = "",
                     val unread: String = "")
 
     /** The app's own form knows three-digit numbers. */

@@ -29,7 +29,8 @@ internal object FreeAnswer {
     private val CLAIMS = setOf("fact", "analysis")
 
     /** The pages of this reply in the order they were read: the first is 1. */
-    fun pages(records: List<ToolExecutionRecord>): List<String> = AnswerSourceFlow().sessionSources(records).keys.toList()
+    fun pages(records: List<ToolExecutionRecord>): List<String> = AnswerSourceFlow().sessionSources(records)
+        .keys.toList()
 
     /** What the model is shown beside a page it has just read: the number to put after what it takes from it. */
     fun citeAs(record: ToolExecutionRecord, records: List<ToolExecutionRecord>): JSONObject? {
@@ -46,7 +47,8 @@ internal object FreeAnswer {
     /** The older form: a list whose every entry is a claim with its kind and its text. */
     private fun isClaims(raw: String): Boolean = runCatching {
         val all = JSONArray(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
-        all.length() > 0 && (0 until all.length()).all { i -> all.getJSONObject(i).let { it.optString("type") in CLAIMS && it.has("text") } }
+        all.length() > 0 && (0 until all.length()).all { i -> all.getJSONObject(i).let {
+            it.optString("type") in CLAIMS && it.has("text") } }
     }.getOrDefault(false)
 
     /** The answer he reads, and the notes under it. A heading underlined with === is part of the answer. */
@@ -55,12 +57,16 @@ internal object FreeAnswer {
         val at = lines.indexOfLast { LINE.matches(it.trim()) }
         val under = if (at < 0) emptyList() else lines.drop(at + 1).map { it.trim() }.filter { it.isNotEmpty() }
         if (at < 0 || under.any { QUOTE.find(it) == null && FIELD.find(it) == null }) return raw.trim() to Notes()
-        fun field(name: String) = under.firstNotNullOfOrNull { l -> FIELD.find(l)?.takeIf { it.groupValues[1].equals(name, true) } }?.groupValues?.get(2)
+        fun field(name: String) = under.firstNotNullOfOrNull {
+            l -> FIELD.find(l)?.takeIf { it.groupValues[1].equals(name, true) } }?.groupValues?.get(2)
         fun names(name: String) = field(name)?.lowercase(java.util.Locale.ROOT)?.split(',', '،', ' ')
-            ?.map { it.trim(*OUTER.toCharArray(), '.', '[', ']') }?.filter { it.matches(Regex("[a-z0-9_-]{1,80}")) && it != "none" }
+            ?.map { it.trim(*OUTER.toCharArray(), '.', '[', ']') }?.filter {
+                it.matches(Regex("[a-z0-9_-]{1,80}")) && it != "none" }
         fun yes(name: String) = field(name)?.trim()?.lowercase(java.util.Locale.ROOT)?.startsWith("y") == true
-        val quotes = under.mapNotNull { l -> QUOTE.find(l)?.let { it.groupValues[1].toInt() to it.groupValues[2].trim(*OUTER.toCharArray()) } }
-        return lines.take(at).joinToString("\n").trim() to Notes(quotes.filter { it.second.isNotEmpty() }, names("done"),
+        val quotes = under.mapNotNull { l -> QUOTE.find(l)?.let { it.groupValues[1].toInt() to it.groupValues[2]
+            .trim(*OUTER.toCharArray()) } }
+        return lines.take(at).joinToString("\n").trim() to Notes(
+            quotes.filter { it.second.isNotEmpty() }, names("done"),
             names("apps").orEmpty(), yes("current"), yes("unread"))
     }
 
@@ -76,12 +82,13 @@ internal object FreeAnswer {
         val out = JSONObject()
         // The language is the mind's own choice; the word "own" is read by nobody as a language to correct to.
         fun fields(answer: String, citations: JSONArray) = out
-            .put("mode", if (sources.isEmpty()) "chat" else "research").put("answer", answer).put("citations", citations)
-            .put("apps", JSONArray(notes.apps)).put("current", notes.current).put("unread", notes.unread).put("language", "own")
+            .put("mode", if (sources.isEmpty()) "chat" else "research").put("answer", answer).put(
+                "citations", citations)
+            .put("apps", JSONArray(notes.apps)).put("current", notes.current).put("unread", notes.unread).put(
+                "language", "own")
             .apply { notes.done?.let { put("claimed_actions", JSONArray(it)) } }.toString()
-        if (sources.isEmpty()) return fields(body, JSONArray())
         val numbered = Numbering(sources, notes, found)
-        return fields(numbered.rewrite(CitationMarkers.normalize(body)), numbered.citations())
+        return if (sources.isEmpty()) fields(body, JSONArray()) else fields(numbered.rewrite(CitationMarkers.normalize(body)), numbered.citations())
     }
 
     /** The sentences whose page was named but where nothing close to them was found by letters and figures alone. */
@@ -93,7 +100,8 @@ internal object FreeAnswer {
             else Numbering(sources, notes, emptyMap()).also { it.rewrite(CitationMarkers.normalize(body)) }.lost
     }
 
-    private class Numbering(sources: Map<String, String>, private val notes: Notes, private val found: Map<Lost, String>) {
+    private class Numbering(sources: Map<String, String>, private val notes: Notes, private val found: Map<Lost,
+        String>) {
         private val ids = sources.keys.toList()
         private val passages = PagePassages(sources)
         private val given = LinkedHashMap<Pair<Int, List<String>>, Int>()
@@ -107,7 +115,8 @@ internal object FreeAnswer {
                 if (at < 0 || MARKER.find(sentence) == null) continue
                 out.append(body, cursor, at)
                 val claim = CitedAnswerVerifier.stripMarkers(sentence)
-                out.append(LiteralSpans.prose(sentence) { part -> MARKER.replace(part) { m -> number(claim, m.groupValues[1].toInt()) } })
+                out.append(LiteralSpans.prose(sentence) { part -> MARKER.replace(part) {
+                    m -> number(claim, m.groupValues[1].toInt()) } })
                 cursor = at + sentence.length
             }
             return out.append(body, cursor, body.length).toString()
@@ -121,8 +130,8 @@ internal object FreeAnswer {
             if (near.isEmpty()) missing += Lost(claim, page)
             val key = page to near
             val n = given[key] ?: if (given.size < MOST) (given.size + 1).also { given[key] = it }
-                else given.entries.lastOrNull { it.key.first == page }?.value ?: return ""
-            return "[$n]"
+                else given.entries.lastOrNull { it.key.first == page }?.value
+            return if (n == null) "" else "[$n]"
         }
 
         fun citations() = JSONArray().apply {

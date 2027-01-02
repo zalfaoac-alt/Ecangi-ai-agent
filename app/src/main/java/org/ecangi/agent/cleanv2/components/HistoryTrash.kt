@@ -21,10 +21,10 @@ import org.ecangi.agent.cleanv2.tr
 
 /** What he is asked before anything is deleted: how much, that it cannot be undone, and what stays. */
 internal fun deletionWarning(chats: List<ChatSession>): String =
-    (if (chats.size == 1) tr("ستُحذف المحادثة «%s» وكل رسائلها (%s).", chats.single().title, chats.single().messages.size)
+    (if (chats.size == 1) tr("ستُحذف المحادثة «%s» وكل رسائلها (%s).", chats.single().title, chats.single()
+        .messages.size)
     else tr("ستُحذف كل المحادثات الموجودة في السلة (%s).", chats.size)) + "\n\n" +
-        tr("لا يمكن التراجع عن ذلك. تُحذف أيضًا بحوثها من مكتبة البحوث وملخصها وما بقي منها في البحث. " +
-            "تبقى الملفات التي أنشأها Eagle والأشياء التي طلبت منه تذكّرها. وتبقى المحادثة في أي نسخة احتياطية قديمة تحتفظ بها.")
+        tr("لا يمكن التراجع عن ذلك. تُحذف أيضًا بحوثها من مكتبة البحوث وملخصها وما بقي منها في البحث. تبقى الملفات التي أنشأها Eagle والأشياء التي طلبت منه تذكّرها. وتبقى المحادثة في أي نسخة احتياطية قديمة تحتفظ بها.")
 
 /** Asks, deletes for good, and reports the chats that are gone; [onFailed] when the phone could not save. */
 @Composable
@@ -38,7 +38,8 @@ internal fun deleteChatsDialog(
         title = { Text(tr("حذف نهائي")) },
         text = { Text(deletionWarning(chats)) },
         confirmButton = {
-            TextButton(enabled = !working, modifier = Modifier.testTag("eagle-chat-delete-confirm").why(WhyNot.working(working)), onClick = {
+            TextButton(enabled = !working, modifier = Modifier.testTag("eagle-chat-delete-confirm")
+                .why(WhyNot.working(working)), onClick = {
                 working = true
                 scope.launch {
                     val gone = offMain { runCatching { ChatDeletion.forGood(context, chats) }.getOrNull() }
@@ -47,5 +48,6 @@ internal fun deleteChatsDialog(
                 }
             }) { Text(tr("احذف نهائيًا"), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
         },
-        dismissButton = { TextButton(enabled = !working, modifier = Modifier.why(WhyNot.working(working)), onClick = onClose) { Text(tr("إلغاء")) } })
+        dismissButton = { TextButton(enabled = !working, modifier = Modifier.why(WhyNot.working(working)), onClick =
+            onClose) { Text(tr("إلغاء")) } })
 }

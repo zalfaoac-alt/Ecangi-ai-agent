@@ -24,7 +24,9 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
                     val history: List<Version> = emptyList(), val trashed: Boolean = false, val source: String = "chat",
                     val status: Status = Status.CONFIRMED, val sensitive: Boolean = false, val project: String = "",
                     val contradicts: String = "",
-                    /** One current value per slot (name, residence, work, job, family:…); a new value is a correction. */
+                    /**
+                     * One current value per slot (name, residence, work, job, family:…); a new value is a correction.
+                     */
                     val slot: String = "",
                     /** C4-AUD-03: the record this one was derived from ("note:<id>"); empty when it stands on its own. */
                     val origin: String = "")

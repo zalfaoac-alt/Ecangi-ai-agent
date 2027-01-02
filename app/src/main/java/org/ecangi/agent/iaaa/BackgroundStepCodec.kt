@@ -29,9 +29,11 @@ internal object BackgroundStepCodec {
             BackgroundTaskStore.StepState.valueOf(row.getString("state")),
             (0 until citations.length()).map { k ->
                 val item = citations.getJSONObject(k)
-                BackgroundTaskStore.Citation(item.getString("text"), item.getString("quote"), item.getString("sourceId"))
+                BackgroundTaskStore.Citation(item.getString("text"), item.getString("quote"), item.getString(
+                    "sourceId"))
             }, row.optInt("discarded", 0),
             if (row.has("completedAt") && !row.isNull("completedAt")) row.getLong("completedAt") else null,
-            row.optString("text"), row.opt("verification") as? String, row.optBoolean("own", true), row.opt("asked") as? String)
+            row.optString("text"), row.opt("verification") as? String, row.optBoolean("own", true),
+                row.opt("asked") as? String)
     }
 }

@@ -14,7 +14,8 @@ class ToolLimitEndingTest {
         assertEquals("بحث جزئي فقط (%s). ما يلي مقتطفات غير متحقق منها من المصادر، وليس جوابًا نهائيًا.",
         ToolLimitEnding.fallbackHeader("ar"))
     @Test fun frenchHeader() =
-        assertEquals("Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et ne constituent pas une réponse finale.", ToolLimitEnding.fallbackHeader("fr"))
+        assertEquals("Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et " +
+            "ne constituent pas une réponse finale.", ToolLimitEnding.fallbackHeader("fr"))
 
     @Test fun preservesExtracts() {
         val records = listOf(
@@ -29,7 +30,9 @@ class ToolLimitEndingTest {
         assertEquals(2, answer.modelRounds)
     }
     @Test fun emptyEvidenceUnchanged() {
-        assertEquals("Partial research only (limit). The following are unverified source extracts, not a final answer. No usable research results were retrieved. Please retry with a narrower query.", ToolLimitEnding.partialAnswer(emptyList(), 1, "limit", emptyMap(), "en").text)
+        assertEquals("Partial research only (limit). The following are unverified source extracts, not a final " +
+            "answer. No usable research results were retrieved. Please retry with a narrower query.",
+            ToolLimitEnding.partialAnswer(emptyList(), 1, "limit", emptyMap(), "en").text)
     }
 
     @Test fun theWholeEndingIsInTheLanguageOfTheQuestion() {
@@ -39,9 +42,11 @@ class ToolLimitEndingTest {
         val arabic = ToolLimitEnding.partialAnswer(records, 1, "الحد", rights, "ar").text
         org.junit.Assert.assertTrue(arabic, "المصدر: https://example.org/a" in arabic && "مقتطف" in arabic)
         org.junit.Assert.assertFalse(arabic, "Source" in arabic || "Page" in arabic || "Extract" in arabic)
-        val none = ToolLimitEnding.partialAnswer(emptyList(), 1, "Research reached its tool-round limit", rights, "ar").text
+        val none = ToolLimitEnding.partialAnswer(emptyList(), 1, "Research reached its tool-round limit", rights, "ar")
+            .text
         org.junit.Assert.assertTrue(none, "بلغ البحث حده" in none && "Research" !in none)
         org.junit.Assert.assertFalse(none, "No usable" in none)
-        org.junit.Assert.assertTrue("Aucun résultat" in ToolLimitEnding.partialAnswer(emptyList(), 1, "x", rights, "fr").text)
+        org.junit.Assert.assertTrue("Aucun résultat" in ToolLimitEnding.partialAnswer(emptyList(), 1, "x", rights, "fr")
+            .text)
     }
 }

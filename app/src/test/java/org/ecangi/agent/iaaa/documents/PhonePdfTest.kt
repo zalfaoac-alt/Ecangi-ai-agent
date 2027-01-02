@@ -82,7 +82,10 @@ class PhonePdfTest {
         assertEquals(1, asked)
     }
 
-    /** Dot's witness FD-01: the phone's reader is out of work, and a damaged, empty or locked file is still named as one. */
+    /**
+     * Dot's witness FD-01: the phone's reader is out of work, and a damaged, empty or locked file is still named as
+     * one.
+     */
     @Test fun afterARefusalEveryFileIsStillReadByEagleItself() {
         val broken = File(folder.root, "broken.pdf").apply { writeText("%PDF-1.4\nnot a valid pdf\n") }
         assertThrows(IOException::class.java) { PhonePdf.checked(pdf("sound.pdf")) { throw IOException("refused") } }

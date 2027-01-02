@@ -38,11 +38,13 @@ internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) 
         scope.launch { try { onChanged(job()) } finally { busy = false } }
     }
     AccountLinkWords.state(entry.state)?.let {
-        Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error, style =
+            MaterialTheme.typography.bodySmall)
     }
     Row {
         if (entry.ended) TextButton(enabled = !busy, onClick = { work { renew(context, entry.rule.toolkit) } },
-            modifier = Modifier.why(WhyNot.working(busy)).testTag("account-renew-${entry.id}")) { Text(tr("جدّد الربط")) }
+            modifier = Modifier.why(WhyNot.working(busy)).testTag("account-renew-${entry.id}")) {
+                Text(tr("جدّد الربط")) }
         TextButton(enabled = !busy, onClick = { asking = true },
             modifier = Modifier.why(WhyNot.working(busy)).testTag("account-end-${entry.id}")) {
             Text(if (entry.state == AccountList.GONE) tr("إزالة من القائمة") else tr("افصل الحساب"))
@@ -51,8 +53,7 @@ internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) 
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text(tr("فصل %s؟", entry.rule.shownName.ifBlank { entry.rule.toolkit })) },
-        text = { Text(tr("لن يستطيع Eagle قراءة هذا الحساب ولا التصرف فيه بعد ذلك. لا يُحذف شيء من الحساب نفسه، " +
-            "وتستطيع ربطه من جديد لاحقاً. حدوده هنا (عمل أو مستثنى) تُمحى معه.")) },
+        text = { Text(tr("لن يستطيع Eagle قراءة هذا الحساب ولا التصرف فيه بعد ذلك. لا يُحذف شيء من الحساب نفسه، وتستطيع ربطه من جديد لاحقاً. حدوده هنا (عمل أو مستثنى) تُمحى معه.")) },
         confirmButton = { TextButton(modifier = Modifier.testTag("account-end-yes"), onClick = {
             asking = false
             work { finish(context, entry) }

@@ -200,7 +200,8 @@ class SemanticJudgeTest {
             ToolExecutionRecord("page", "read_web_page", true, JSONObject().put("success", true)
                 .put("sourceId", id).put("url", url).put("text", page).toString()))
         val question = "ما هو سعر صرف الدولار في لبنان اليوم؟"
-        val answer = envelope("سعر الدولار الأمريكي 89541.17 ليرة لبنانية. اليورو 97,444.30 ليرة لبنانية والجنيه الإسترليني 116,817.97 ليرة لبنانية.")
+        val answer = envelope("سعر الدولار الأمريكي 89541.17 ليرة لبنانية. اليورو 97,444.30 ليرة لبنانية والجنيه " +
+            "الإسترليني 116,817.97 ليرة لبنانية.")
         val judge = Script { prompt ->
             assertTrue(prompt.contains("EVIDENCE:"))
             assertTrue(prompt.contains("89,541.17"))
@@ -225,10 +226,12 @@ class SemanticJudgeTest {
     /** Owner-reported values, deliberately synthetic because the original fetched page was not supplied. */
     @Test fun ownerReportedThreeRatesNeedContextAcrossCellsAndStillRejectWrongClaims() = runBlocking {
         val url = "https://rates.example.test/lebanon"
-        val page = "Exchange rates in Lebanon (LBP)\n\nUS Dollar\n\n89,533.34 LBP\n\nEuro\n\n96,370.33 LBP\n\nBritish Pound\n\n115,601.62 LBP"
+        val page = "Exchange rates in Lebanon (LBP)\n\nUS Dollar\n\n89,533.34 LBP\n\nEuro\n\n96,370.33 " +
+            "LBP\n\nBritish Pound\n\n115,601.62 LBP"
         val fetched = listOf(ToolExecutionRecord("page", "read_web_page", true,
             JSONObject().put("success", true).put("sourceId", id).put("url", url).put("text", page).toString()))
-        val raw = envelope("الدولار 89533.34 ليرة لبنانية. اليورو 96,370.33 ليرة لبنانية والجنيه الإسترليني 115,601.62 ليرة لبنانية.")
+        val raw = envelope("الدولار 89533.34 ليرة لبنانية. اليورو 96,370.33 ليرة لبنانية والجنيه الإسترليني " +
+            "115,601.62 ليرة لبنانية.")
         val judge = Script { prompt ->
             assertTrue(prompt.contains("EVIDENCE:"))
             assertTrue(prompt.contains("US Dollar"))
@@ -252,14 +255,17 @@ class SemanticJudgeTest {
         fun word(n: Int) = "w" + n.toString().map { 'a' + (it - '0') }.joinToString("")
         for (count in listOf(73, 145)) {
             SemanticSupport.clear()
-            val text = envelope((1..count).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." }, "Le port a rouvert en mars.")
+            val text = envelope((1..count).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." },
+                "Le port a rouvert en mars.")
             val all = Script { p -> """{"items":[${Regex("\\[(\\d+)] SENTENCE").findAll(p).joinToString(",") { """{"i":${it.groupValues[1]},"verdict":"supported"}""" }}]}""" }
-            assertEquals((count + SemanticJudge.MAX_ITEMS - 1) / SemanticJudge.MAX_ITEMS, SemanticJudge.assess(all, text, records))
+            assertEquals((count + SemanticJudge.MAX_ITEMS - 1) / SemanticJudge.MAX_ITEMS,
+                SemanticJudge.assess(all, text, records))
             assertEquals(count, segments(text).count { it.status == Status.SUPPORTED })
         }
         SemanticSupport.clear()
         val down = Script { null }
-        val text = envelope((1..90).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." }, "Le port a rouvert en mars.")
+        val text = envelope((1..90).joinToString("\n\n") { "The harbour named ${word(it)} was reopened [1]." },
+            "Le port a rouvert en mars.")
         assertEquals("nobody answers: one try is enough", 1, SemanticJudge.assess(down, text, records))
     }
 }

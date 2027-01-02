@@ -9,7 +9,9 @@ import org.ecangi.agent.iaaa.projects.ProjectModule
 import org.ecangi.agent.iaaa.projects.ProjectTools
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,7 +27,8 @@ class IntegrationAuthorityWitnessTest {
         var first = true
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             offered.clear()   // what the mind is offered in the end, after it wrote down his limit
-            for (i in 0 until tools.length()) offered += tools.getJSONObject(i).getJSONObject("function").getString("name")
+            for (i in 0 until tools.length()) offered += tools.getJSONObject(i).getJSONObject("function").getString(
+                "name")
             if (first) {
                 first = false
                 return ModelTurn(null, calls)
@@ -70,7 +73,8 @@ class IntegrationAuthorityWitnessTest {
         val tools = listOf(probe("web_search", calls), probe("read_web_page", calls))
         val provider = Provider(listOf(call("web_search", """{"query":"public test"}"""), call("read_web_page", """{"url":"https://example.invalid/public"}"""), call("project_list")), "Public result")
         // The very function the background worker and the night run call for a step.
-        val result = runBlocking { org.ecangi.agent.iaaa.progress.ListedTaskStep.run(provider, tools, publicPrompt, publicPrompt).second }
+        val result = runBlocking { org.ecangi.agent.iaaa.progress.ListedTaskStep.run(provider, tools, publicPrompt,
+            publicPrompt).second }
         val projectResult = result.toolResults.single { it.name == "project_list" }
         // A successful read (not merely definition exposure) is a privacy breach.
         assertFalse("Private project data reached a public-only research turn: " + projectResult.output,
@@ -88,11 +92,13 @@ class IntegrationAuthorityWitnessTest {
         val provider = Provider(listOf(planOnly("Only plan the steps"), call("project_update", """{"op":"create","name":"Synthetic unauthorized project","objective":"fixture"}"""),
             call("schedule_daily"), call("task_start"), call("arithmetic")), plan)
         val result = runBlocking(PhoneIntents.Owner(question)) {
-            NativeToolOrchestrator(provider, tools, permissions, moduleRegistry = registry).run(question, envelopeMode = true)
+            NativeToolOrchestrator(provider, tools, permissions, moduleRegistry = registry).run(
+                question, envelopeMode = true)
         }
         assertEquals("Plan must not create projects or dispatch schedule/task; arithmetic still allowed",
             emptyList<String>() to listOf("arithmetic"), store.all().map { it.name } to calls)
-        assertTrue(result.toolResults.filter { it.name !in setOf("arithmetic", note.definition.name) }.none { it.success })
+        assertTrue(result.toolResults.filter { it.name !in setOf("arithmetic", note.definition.name) }.none {
+            it.success })
         assertTrue(provider.offered.intersect(setOf("project_update","schedule_daily","task_start")).isEmpty())
         assertTrue(result.text.contains("Step one"))
     }
@@ -137,7 +143,8 @@ class IntegrationAuthorityWitnessTest {
         val question = "Only plan the steps and calculate the synthetic total."
         val provider = Provider(listOf(planOnly("Only plan the steps"), call("arithmetic", """{"operation":"add","a":2,"b":3}""")), plan)
         val result = NativeToolOrchestrator(provider, listOf(note, ArithmeticNativeTool()),
-            mapOf(noted, "arithmetic" to ToolPermission.READ_ONLY), allowModules = false).run(question, envelopeMode = true)
+            mapOf(noted, "arithmetic" to ToolPermission.READ_ONLY), allowModules = false).run(
+                question, envelopeMode = true)
         assertTrue(result.toolResults.last().success)
         assertEquals(5.0, JSONObject(result.toolResults.last().output).getDouble("result"), 0.0)
         assertTrue(result.text.contains("Step one"))

@@ -8,7 +8,9 @@ import org.ecangi.agent.iaaa.execution.GoalStore
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Phase 5A faults 5, 6, 7, 8, 9, 10, 12, 16, 26: one failing and one clean case per rule, and rule isolation. */

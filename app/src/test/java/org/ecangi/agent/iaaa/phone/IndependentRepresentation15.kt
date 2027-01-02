@@ -10,7 +10,8 @@ class IndependentRepresentation15 {
    val first=zone.rules.nextTransition(year)!!
    val second=zone.rules.nextTransition(first.instant.plusSeconds(1))!!
    for(local in listOf(first,second).flatMap { candidates(it) }){
-    val offsets=zone.rules.getValidOffsets(local);val oracle=offsets.singleOrNull()?.let{local.toInstant(it).toEpochMilli()}
+    val offsets=zone.rules.getValidOffsets(local);val oracle=offsets.singleOrNull()
+        ?.let{local.toInstant(it).toEpochMilli()}
     val actual=PhoneIntents.epochMillis(local.toString(),zone);checked++
     if(actual!=oracle)errors+="$name $local expected=$oracle actual=$actual"
    }

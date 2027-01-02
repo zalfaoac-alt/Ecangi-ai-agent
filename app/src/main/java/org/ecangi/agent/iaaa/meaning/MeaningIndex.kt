@@ -28,10 +28,11 @@ internal class MeaningIndex(private val file: File) {
         }
     }
 
-    @Synchronized fun want(docs: List<String>) { load(); docs.forEach { doc -> val key = key(doc); met?.add(key); if (key !in kept && doc.isNotBlank()) wanted += doc } }
+    @Synchronized fun want(docs: List<String>) { load(); docs.forEach { doc -> val key = key(doc); met?.add(key)
+        if (key !in kept && doc.isNotBlank()) wanted += doc } }
 
     @Synchronized fun next(): String? = wanted.firstOrNull()
-    @Synchronized fun waiting(): Int = wanted.size
+    val waiting: Int @Synchronized get() = wanted.size
     @Synchronized fun size(): Int { load(); return kept.size }
 
     @Synchronized fun learnt(text: String, meaning: FloatArray?) {
@@ -61,18 +62,21 @@ internal class MeaningIndex(private val file: File) {
     private fun load() {
         if (loaded) return
         loaded = true
-        runCatching { SecureJson.read(file) { text -> val all = JSONObject(text); all.keys().forEach { kept[it] = Base64.getDecoder().decode(all.getString(it)) } } }
+        runCatching { SecureJson.read(file) { text -> val all = JSONObject(text)
+            all.keys().forEach { kept[it] = Base64.getDecoder().decode(all.getString(it)) } } }
             .onFailure { kept.clear() }
     }
 
     companion object {
         private const val STEP = 127f
-        fun key(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).let { Base64.getEncoder().withoutPadding().encodeToString(it.copyOf(KEY)) }
+        fun key(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).let {
+            Base64.getEncoder().withoutPadding().encodeToString(it.copyOf(KEY)) }
         private const val KEY = 15
         /** A byte for each number: a quarter of the space, and no order of two texts changed in the trial. */
         internal fun pack(v: FloatArray): ByteArray = ByteArray(v.size) { Math.round(v[it] * STEP).toByte() }
         /** A long text is kept in parts, one after another: it is as near as its nearest part. */
-        internal fun near(q: FloatArray, d: ByteArray): Float = if (q.isEmpty() || d.size < q.size || d.size % q.size != 0) -1f
+        internal fun near(q: FloatArray, d: ByteArray): Float = if (
+            q.isEmpty() || d.size < q.size || d.size % q.size != 0) -1f
             else (d.indices step q.size).maxOf { dot(q, d.copyOfRange(it, it + q.size)) }
         internal fun dot(q: FloatArray, d: ByteArray): Float {
             if (q.size != d.size) return -1f

@@ -28,7 +28,8 @@ class ServiceToldTest {
     }
 
     @Test fun whatHeCanDoIsSaidWhereHeCanDoSomething() = speaking("ar") {
-        assertTrue("الميزانية" in ServiceTold.remedy(reached, "DeepSeek") || "ميزانيته" in ServiceTold.remedy(reached, "DeepSeek"))
+        assertTrue("الميزانية" in ServiceTold.remedy(reached, "DeepSeek") ||
+            "ميزانيته" in ServiceTold.remedy(reached, "DeepSeek"))
         assertTrue("اشحن" in ServiceTold.remedy(IOException("DeepSeek HTTP 402"), "DeepSeek"))
         assertEquals("", ServiceTold.remedy(IOException("DeepSeek HTTP 503"), "DeepSeek"))
     }

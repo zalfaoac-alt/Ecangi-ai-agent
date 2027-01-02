@@ -34,6 +34,7 @@ class UsageUncountedTest {
         val file = File(tmp.root, "usage.json")
         assertNull(UsageUncounted.time(file, File(tmp.root, "usage.json.damaged-5")))
         assertNull(UsageUncounted.time(file, File(tmp.root, "usage.json.uncounted-x")))
-        assertTrue(runCatching { UsageUncounted.mark(File(File(tmp.root, "f").apply { writeText("x") }, "usage.json")) }.isFailure)
+        assertTrue(runCatching { UsageUncounted.mark(File(File(tmp.root, "f").apply { writeText("x") }, "usage.json")) }
+            .isFailure)
     }
 }

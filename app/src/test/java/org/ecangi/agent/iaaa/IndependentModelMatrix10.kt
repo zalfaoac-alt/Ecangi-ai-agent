@@ -7,7 +7,8 @@ class IndependentModelMatrix10 {
   val prior=listOf("web_search","read_document","get_time",null)
   val errors=mutableListOf<String>();var checked=0
   val flags = listOf(false, true)
-  val contexts = prior.flatMap { p -> flags.flatMap { transport -> flags.map { unattended -> Triple(p, transport, unattended) } } }
+  val contexts = prior.flatMap { p -> flags.flatMap { transport -> flags.map { unattended -> Triple(p, transport,
+      unattended) } } }
   for(a in actions) for((p, transport, unattended) in contexts) {
    val policy=RunPolicy("synthetic request")
    if(p!=null)policy.observe(p,ToolExecutionRecord("fixture",p,false,"{}",transportSuccess=transport))

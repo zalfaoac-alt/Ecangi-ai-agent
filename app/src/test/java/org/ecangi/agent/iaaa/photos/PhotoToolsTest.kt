@@ -1,7 +1,11 @@
 package org.ecangi.agent.iaaa.photos
 
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhotoToolsTest {
@@ -12,7 +16,8 @@ class PhotoToolsTest {
     }
 
     @Test fun aNewPictureIsMadeFromAndroidTenOn() {
-        assertEquals(listOf(true, true, false, false), listOf(26, 28, 29, 35).map { PhotoTools.tooOldForNewPictures(it) })
+        assertEquals(listOf(true, true, false, false), listOf(26, 28, 29, 35)
+            .map { PhotoTools.tooOldForNewPictures(it) })
     }
 
     @Test fun photoIdsAreRequiredAndLimited() {

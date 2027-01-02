@@ -27,7 +27,8 @@ internal class WorkReporter(private val context: Context, private val taskId: St
     /** [raise] asks Android for the foreground. Refused, the work runs as ordinary background work and may be cut. */
     suspend fun <T> during(raise: suspend (ForegroundInfo) -> Unit, work: suspend () -> T): T = coroutineScope {
         log.reopen()
-        if (!log.note(WorkLog.Kind.STARTED, "start", title) && cutOff(log.state().events)) log.note(WorkLog.Kind.CUT, "cut")
+        if (!log.note(WorkLog.Kind.STARTED, "start", title) && cutOff(log.state().events)) log.note(
+            WorkLog.Kind.CUT, "cut")
         val front = front(raise)
         if (!front) BackgroundTaskNotifier(context).show(taskId, ProgressWords.line(log.state()))
         val clock = launch {

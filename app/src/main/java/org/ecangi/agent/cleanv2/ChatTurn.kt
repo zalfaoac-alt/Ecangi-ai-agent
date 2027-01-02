@@ -44,7 +44,8 @@ object ChatTurn {
             .put("content", ChatPrompts.system(CapabilityManifest.build(tools, modules, mind = mind), today, zone)))
 
     /** Historical evidence is context only, never a current-request citation. */
-    internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
+    internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String,
+        String>> =
         previous.filterNot { it.role == "assistant" && it.localConnectorResult && it.rawReply == null }.map { message ->
             if (message.role != "assistant") message.role to ChatFiles.text(message)
             // A Gmail list keeps only its ids and headers, labelled as data, so a follow-up can open one message.
@@ -79,20 +80,26 @@ object ChatTurn {
         previous: List<ChatMessage>, turn: String = org.ecangi.agent.iaaa.cite.AssessmentTurns.newId(),
         prepare: suspend () -> String = { prompt }
     ): AgentAnswer {
-        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext)) throw ProviderFailure.Unavailable("Use the isolated Self-Audit executor.")
+        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(
+            kotlin.coroutines.coroutineContext)) throw ProviderFailure.Unavailable(
+            "Use the isolated Self-Audit executor.")
         // Memory authority belongs to this turn, even if memory is later switched off and on.
         val memoryPermit = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.permit(context)
         ScreenPolicy.attach(context)
         val traceStore = if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
             TurnTraceStore(File(context.noBackupFilesDir, "turn-trace")) else null
-        val trace = TurnTrace(org.ecangi.agent.BuildConfig.VERSION_NAME, org.ecangi.agent.BuildConfig.AUDIT_COMMIT, System.currentTimeMillis())
-        return TraceRuntime.recordTurn(traceStore, trace, { android.util.Log.w("EagleAudit", it) }) { ScreenPolicy.stoppable {
+        val trace = TurnTrace(org.ecangi.agent.BuildConfig.VERSION_NAME, org.ecangi.agent.BuildConfig.AUDIT_COMMIT,
+            System.currentTimeMillis())
+        return TraceRuntime.recordTurn(traceStore, trace, { android.util.Log.w("EagleAudit", it) }) {
+            ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
-            val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
+            val ownerScope = if (approvals is SessionToolApproval) owner +
+                org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
                 org.ecangi.agent.iaaa.tools.PdfVisionConsent(approvals) + OtherProjectConsent(approvals) else owner
             kotlinx.coroutines.withContext(ownerScope + memoryPermit + org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence(memoryPermit) { !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context) } +
-                org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn) + org.ecangi.agent.iaaa.provider.SentPictures()) {
+                org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn) +
+                    org.ecangi.agent.iaaa.provider.SentPictures()) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
                     LibraryKeeper.fromChat(context, ActionPolicy.userQuestion(prompt), it,

@@ -12,7 +12,10 @@ import org.ecangi.agent.iaaa.provider.FreeProviderSlot
 import org.ecangi.agent.iaaa.provider.ProviderMode
 import org.ecangi.agent.iaaa.provider.ProviderWorld
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +35,8 @@ class TrialSourceTest {
     @After fun stop() = world.close()
 
     private suspend fun key() = FreeProviderProfiles(phone).save(checkNotNull(FreeProviderRuntime.examine(phone,
-        checkNotNull(FreeProviderProfile.draft(FreeProviderSlot.OPEN_ROUTER, "", "maker/old:free", "key-slot", true))).profile))
+        checkNotNull(FreeProviderProfile.draft(FreeProviderSlot.OPEN_ROUTER, "", "maker/old:free", "key-slot", true)))
+            .profile))
 
     @Test fun withoutAnyKeyThereIsNothingToTryAndNothingIsSent() = runBlocking {
         assertEquals(emptyList<String>(), source.candidates()!!.map { it.id })
@@ -66,7 +70,8 @@ class TrialSourceTest {
     }
 
     @Test fun aServiceHeAddedCanBeTriedToo() = runBlocking {
-        DynamicProviderRegistry(phone).add(ProviderWorld.model("Mine", "https://api.mine.example/v1", "big", "1"), "key-mine", true)
+        DynamicProviderRegistry(phone).add(ProviderWorld.model("Mine", "https://api.mine.example/v1", "big", "1"),
+            "key-mine", true)
         assertEquals("Mine / big" to false, source.candidates()!!.single().let { it.id to it.free })
     }
 

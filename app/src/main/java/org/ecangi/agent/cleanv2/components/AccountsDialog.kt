@@ -61,7 +61,8 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text(AccountsText.close(language)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
-                if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
+                if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error, modifier =
+                    Modifier.announced())
                 if (notice.isNotEmpty()) Text(notice, Modifier.announced())
                 TextButton(onClick = { directory = true }, modifier = Modifier.testTag("accounts-add")) {
                     Text(org.ecangi.agent.cleanv2.tr("أضف تطبيقاً"))

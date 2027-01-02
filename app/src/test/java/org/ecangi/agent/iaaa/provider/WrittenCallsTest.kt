@@ -15,7 +15,8 @@ class WrittenCallsTest {
 
     /** As the free model really wrote it on 2 Jan 2027. */
     @Test fun aCallWrittenAsTextBecomesTheCall() {
-        val turn = read("سأبحث الآن.\n\n<tool_call>\n<function=web_search>\n<parameter=query>\nفرص عمل عن بعد لبنان 2027\n</parameter>\n" +
+        val turn = read("سأبحث الآن.\n\n<tool_call>\n<function=web_search>\n<parameter=query>\nفرص عمل عن بعد لبنان " +
+            "2027\n</parameter>\n" +
             "<parameter=count>\n5\n</parameter>\n<parameter=sites>\n[\"a.com\"]\n</parameter>\n</function>\n</tool_call>")
         assertEquals("سأبحث الآن.", turn.content)
         val arguments = JSONObject(turn.toolCalls.single().arguments)
@@ -30,12 +31,14 @@ class WrittenCallsTest {
         val turn = read("$one\n${one.replace("\"a\"", "\"b\"").removeSuffix("</tool_call>")}")
         assertEquals(null, turn.content)
         assertEquals(listOf("a", "b"), turn.toolCalls.map { JSONObject(it.arguments).getString("query") })
-        assertEquals(2, ProviderTurn.distinct(turn, JSONArray()).toolCalls.map { it.id }.filter { it.isNotBlank() }.toSet().size)
+        assertEquals(2, ProviderTurn.distinct(turn, JSONArray()).toolCalls.map { it.id }.filter { it.isNotBlank() }
+            .toSet().size)
     }
 
     @Test fun anExampleAStrangeToolAndBrokenMarksStayText() {
         val call = """<tool_call>{"name":"web_search","arguments":{"query":"a"}}</tool_call>"""
-        listOf("Write $call to search.", "```\n$call", call.replace("web_search", "send_mail"), "<tool_call>not a call</tool_call>",
+        listOf("Write $call to search.", "```\n$call", call.replace("web_search", "send_mail"),
+            "<tool_call>not a call</tool_call>",
             """<tool_call>{"name":"web_search"}</tool_call>""", "no marks at all").forEach {
             val turn = ModelTurn(it)
             assertSame(it, turn, WrittenCalls.read(turn, tools))
@@ -45,7 +48,8 @@ class WrittenCallsTest {
     }
 
     @Test fun whenNothingMayBeCalledOnlyTheMarksGo() {
-        val turn = read("The answer is 4.\n<tool_call>{\"name\":\"web_search\",\"arguments\":{}}</tool_call>", JSONArray())
+        val turn = read("The answer is 4.\n<tool_call>{\"name\":\"web_search\",\"arguments\":{}}</tool_call>",
+            JSONArray())
         assertEquals("The answer is 4.", turn.content)
         assertEquals(emptyList<NativeToolCall>(), turn.toolCalls)
     }

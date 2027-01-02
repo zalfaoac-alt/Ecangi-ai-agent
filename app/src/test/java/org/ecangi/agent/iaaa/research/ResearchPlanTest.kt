@@ -71,7 +71,8 @@ class ResearchPlanTest {
         plan.parts[0].found += learning("Ada")
         plan.parts[1].searches += "date of x"
         val prompt = ResearchPlanPrompts.judge("the request", plan)
-        for (words in listOf("PART 1 (open): who", "found: Ada [example.org]", "found: nothing", "searched: date of x")) assertTrue(words, words in prompt)
+        for (words in listOf("PART 1 (open): who", "found: Ada [example.org]", "found: nothing",
+            "searched: date of x")) assertTrue(words, words in prompt)
     }
 
     @Test fun aPartTheJudgeForgotIsLookedAtOnceMoreAndThenClosedAsUnknown() {
@@ -91,12 +92,16 @@ class ResearchPlanTest {
         assertTrue(ResearchPlanPrompts.left(null).isEmpty())
     }
 
-    /** Two looks without news do not end it while the judge still knows a way that was not tried; repeating itself does. */
+    /**
+     * Two looks without news do not end it while the judge still knows a way that was not tried; repeating itself
+     * does.
+     */
     @Test fun anUntriedWayKeepsAPartOpenAndARepeatedOneDoesNot() {
         val plan = plan("price")
         val part = plan.parts.single()
         fun look(next: String) { part.dry++; plan.judged("""{"parts":[{"n":1,"state":"open","next":"$next"}]}""", plan.open) }
-        listOf("in Arabic", "in French", "the ministry", "the trade register").forEach { look(it); assertEquals(it, State.OPEN, part.state) }
+        listOf("in Arabic", "in French", "the ministry", "the trade register").forEach { look(it)
+            assertEquals(it, State.OPEN, part.state) }
         look("In French")
         assertEquals(State.NOT_FOUND, part.state)
         val endless = plan("other"); val p = endless.parts.single(); var looks = 0
@@ -110,6 +115,7 @@ class ResearchPlanTest {
         plan.parts.single().searches += listOf("first, old", "second")
         plan.parts.single().ideas += listOf("the archive, in French", "the court")
         val asked = ResearchPlanPrompts.judge("q", plan)
-        assertTrue(asked, "  searched: first, old; second\n" in asked && "  ideas: the archive, in French; the court\n" in asked)
+        assertTrue(asked, "  searched: first, old; second\n" in asked &&
+            "  ideas: the archive, in French; the court\n" in asked)
     }
 }

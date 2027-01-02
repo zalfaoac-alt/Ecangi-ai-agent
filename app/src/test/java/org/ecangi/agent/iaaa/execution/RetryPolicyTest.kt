@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.RetryPolicy.Kind
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RetryPolicyTest {

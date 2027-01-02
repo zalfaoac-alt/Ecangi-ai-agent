@@ -105,7 +105,8 @@ class SemanticJudgeTransportTest {
             SemanticJudge.Item("A claim two.", emptyList()),
             SemanticJudge.Item("A claim three.", emptyList()))
         val reply = """{"items":[{"i":1,"verdict":"analysis"},{"i":1,"verdict":"fact"},{"i":"2","verdict":"analysis"},{"i":3,"verdict":"supported"}]}"""
-        assertTrue("index 1 given twice is ambiguous, index as text is refused, supported is not valid without evidence",
+        assertTrue("index 1 given twice is ambiguous, index as text is refused, supported is not valid without " +
+            "evidence",
             SemanticJudge.parse(reply, items).isEmpty())
         assertFalse(SemanticJudge.parse("prefix {\"items\":[]}", items).isNotEmpty())
         assertTrue(SemanticJudge.parse("not json", items).isEmpty())

@@ -52,7 +52,10 @@ data class ChatMessage(val role: String, val content: String, val timestamp: Lon
                        val unverifiedLabel: String? = null,
                        /** The file the owner attached to this message (shown as a picture or a file chip). */
                        val attachment: String? = null,
-                       /** Files Eagle saved while making this reply, shown as cards inside it (owner's choice, Dec 10 2026). */
+                       /**
+                        * Files Eagle saved while making this reply, shown as cards inside it (owner's choice, Dec 10
+                        * 2026).
+                        */
                        val outputs: List<String> = emptyList(), val localConnectorResult: Boolean = false,
                        val achievedLevel: String? = null,
                        /** The second file of this message and those after it; the first one stays in [attachment]. */
@@ -70,7 +73,8 @@ internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "use
 internal fun shareText(context: android.content.Context, text: String) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
         .putExtra(android.content.Intent.EXTRA_TEXT, text)
-    context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(android.content.Intent.createChooser(send, null).addFlags(
+        android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 internal fun shouldShowTimestamp(allowed: Boolean) = allowed
 internal fun visibleEvidence(lines: List<AnswerSourceFlow.Line>) = lines
@@ -86,7 +90,8 @@ internal fun buildEvidenceExport(
         buildString {
             append(tr("#%s\nالنوع: %s\n", index + 1, line.type))
             append(tr("النص: %s\n", line.text))
-            append(tr("الحالة: %s\n", if (line.status == AnswerSourceFlow.Status.SUPPORTED) tr("مدعوم") else tr("غير موثّق")))
+            append(tr("الحالة: %s\n", if (line.status == AnswerSourceFlow.Status.SUPPORTED) tr("مدعوم") else
+                tr("غير موثّق")))
             append(tr("الاقتباس: %s\n", line.quote ?: tr("غير متوفر")))
             append(tr("المصدر: %s\n", line.sourceId ?: tr("غير متوفر")))
             append(tr("الرابط: %s\n", line.sourceId?.let { urls[it] } ?: tr("غير متوفر")))
@@ -237,7 +242,7 @@ fun ChatMessageItem(message: ChatMessage,
                 if (SourceNote.unverified(sourceLines) > 0) Text("⚠ " + stringResource(R.string.label_not_verified),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.announced())
             }
-            message.progress?.let { WorkButtons(it) }
+            message.progress?.let { workButtons(it) }
             message.outputs.forEach { OutputFileCard(it) }
             // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
             FlowRow(verticalArrangement = Arrangement.Center) {

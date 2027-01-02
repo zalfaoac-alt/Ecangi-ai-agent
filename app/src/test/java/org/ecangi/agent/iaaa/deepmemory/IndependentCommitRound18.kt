@@ -30,9 +30,11 @@ class IndependentCommitRound18 {
   assertArrayEquals(broken,f.readBytes())
  }
  @Test fun previousWriteFailureMustNotSilentlyCommitNewPrimary(){
-  val f=file();SecureJson.write(f,"[1]");val prev=File(f.path+".prev");assertTrue(prev.mkdir());File(prev,"blocked").writeText("synthetic")
+  val f=file();SecureJson.write(f,"[1]");val prev=File(f.path+".prev");assertTrue(prev.mkdir());File(prev,"blocked")
+      .writeText("synthetic")
   val result=runCatching{SecureJson.write(f,"[2]")}
-  println("prev is blocked directory, success=${result.isSuccess} new=${SecureJson.text(f)} notified=${SecureJson.setAside}")
+  println("prev is blocked directory, " +
+      "success=${result.isSuccess} new=${SecureJson.text(f)} notified=${SecureJson.setAside}")
   assertTrue("Failed previous generation must be explicit or deny commit",result.isFailure||SecureJson.setAside!=null)
  }
  @Test fun controlNormalCommitAndRejectedFirstWrite(){

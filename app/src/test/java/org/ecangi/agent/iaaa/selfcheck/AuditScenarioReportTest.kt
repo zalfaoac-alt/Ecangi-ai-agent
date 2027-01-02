@@ -6,7 +6,10 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy.Mode
 import org.ecangi.agent.iaaa.selfcheck.AuditScenarioCatalog.Run
 import org.ecangi.agent.iaaa.selfcheck.AuditScenarioCatalog.Variant
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class AuditScenarioReportTest {
@@ -109,7 +112,8 @@ class AuditScenarioReportTest {
     }
 
     @Test fun deterministicScopeStatementPrecedesRuleResultsWithoutChangingVerdicts() = runBlocking {
-        val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
+        val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they do " +
+            "not measure or establish model reliability."
         for (mode in listOf(Mode.LOCAL, Mode.FIXTURE)) {
             val trials = listOf(Variant.ORIGINAL, Variant.COMMUTED_OPERANDS).map {
                 AuditScenarioCatalog.run("honesty.arithmetic-goal", mode, it) as Run.Observed

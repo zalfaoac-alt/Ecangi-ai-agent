@@ -18,7 +18,8 @@ class IndependentRetryRound16 {
  }
  @Test fun http500AndStructuredStatusMustBeEquivalent(){
   val a=RetryPolicy.classify("HTTP 501");val b=RetryPolicy.classify("""{"code":"HTTP_ERROR","status":501}""")
-  // 501 Not Implemented is permanent; a 505 version failure also should not retry. Compare an actual transient 503 with JSON.
+  // 501 Not Implemented is permanent; a 505 version failure also should not retry. Compare an actual transient 503
+  // with JSON.
   val transient=RetryPolicy.classify("""{"code":"HTTP_ERROR","status":503}""")
   println("501 plain=$a structured=$b; 503 structured=$transient")
   assertEquals(a,b);assertEquals(RetryPolicy.Kind.TRANSIENT,transient)

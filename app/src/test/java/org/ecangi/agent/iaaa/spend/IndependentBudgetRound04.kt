@@ -16,15 +16,18 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 class IndependentBudgetRound04 {
     private val time=Instant.parse("2026-12-12T12:00:00Z")
-    private fun response(r:Request)=Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("synthetic")
+    private fun response(r:Request)=Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message(
+        "synthetic")
         .body("""{"model":"deepseek-flash","usage":{"prompt_tokens":1,"prompt_cache_hit_tokens":0,"completion_tokens":1}}""".toResponseBody()).build()
-    private fun request(bound:SpendBound?,label:String)=Request.Builder().url("https://synthetic.invalid/$label").tag(SpendBound::class.java,bound).build()
+    private fun request(bound:SpendBound?,label:String)=Request.Builder().url("https://synthetic.invalid/$label").tag(
+        SpendBound::class.java,bound).build()
     @Test fun aSmallerBudgetSetWhileARequestIsOnItsWayMustFailClosed() {
         val state=AtomicReference(SpendMeter.Status(0,0,false,1_000_000))
         val meter=SpendInterceptor({state.get()},{_,_->},{"synthetic budget"},{time})
         val firstEntered=CountDownLatch(1);val release=CountDownLatch(1);val secondSent=AtomicInteger()
         val client=OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain->
-            if(chain.request().url.encodedPath=="/first"){firstEntered.countDown();check(release.await(5,TimeUnit.SECONDS))}
+            if(chain.request().url.encodedPath=="/first"){firstEntered.countDown();check(
+                release.await(5,TimeUnit.SECONDS))}
             else secondSent.incrementAndGet()
             response(chain.request()) // all requests terminate here, no network
         }.build()
@@ -34,9 +37,11 @@ class IndependentBudgetRound04 {
             assertTrue(firstEntered.await(5,TimeUnit.SECONDS))
             state.set(SpendMeter.Status(0,0,false,100))
             val attempt=runCatching { client.newCall(request(SpendBound(80),"second")).execute().close() }
-            println("new cap=100 pending cost=900000 next bound=80 fake second calls=${secondSent.get()} exception=${attempt.exceptionOrNull()?.javaClass?.simpleName}")
+            println("new cap=100 pending cost=900000 next bound=80 fake second " +
+                "calls=${secondSent.get()} exception=${attempt.exceptionOrNull()?.javaClass?.simpleName}")
             release.countDown();first.get(5,TimeUnit.SECONDS)
-            assertTrue("What is on its way still counts when the owner sets a smaller budget",attempt.exceptionOrNull() is SpendMeter.BudgetReached)
+            assertTrue("What is on its way still counts when the owner sets a smaller " +
+                "budget",attempt.exceptionOrNull() is SpendMeter.BudgetReached)
             assertEquals(0,secondSent.get())
         } finally {release.countDown();executor.shutdownNow()}
     }
@@ -69,11 +74,13 @@ class IndependentBudgetRound04 {
         val result=runCatching { meter.setBudget("deepseek",0.01) }
         val immediate=meter.status("deepseek",LocalDate.of(2026,12,12)).budget
         val persisted=SpendMeter.Store(P(disk),ZoneOffset.UTC).status("deepseek",LocalDate.of(2026,12,12)).budget
-        println("failed commit attempts=$commitAttempts caller success=${result.isSuccess} immediate=$immediate restart=$persisted")
+        println("failed commit attempts=$commitAttempts caller " +
+            "success=${result.isSuccess} immediate=$immediate restart=$persisted")
         assertEquals(1,commitAttempts)
         assertTrue("Failure to durably save financial cap must be visible",result.isFailure)
         assertTrue(meter.status("deepseek",LocalDate.of(2026,12,12)).budgetSaveFailed)
-        assertTrue("The same-process paid gate must fail closed",SpendMeter.Store(prefs,ZoneOffset.UTC).status("deepseek").reached)
+        assertTrue("The same-process paid gate must fail closed",SpendMeter.Store(prefs,ZoneOffset.UTC).status(
+            "deepseek").reached)
     }
     @Test fun tinyNonzeroSpendMustNotDisplayAsZero() {
         val view=SpendMeter.usd(1)
@@ -92,7 +99,8 @@ class IndependentBudgetRound04 {
         try{
             val first=executor.submit{client.newCall(request(SpendBound(70),"first")).execute().close()}
             assertTrue(entered.await(5,TimeUnit.SECONDS))
-            assertTrue(runCatching{client.newCall(request(SpendBound(40),"second")).execute().close()}.exceptionOrNull() is SpendMeter.BudgetReached)
+            assertTrue(runCatching{client.newCall(request(SpendBound(40),"second")).execute().close()}
+                .exceptionOrNull() is SpendMeter.BudgetReached)
             assertEquals(0,secondWire.get())
             release.countDown();first.get(5,TimeUnit.SECONDS)
         }finally{release.countDown();executor.shutdownNow()}

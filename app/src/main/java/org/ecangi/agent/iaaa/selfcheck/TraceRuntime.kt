@@ -83,7 +83,8 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
                 try {
                     withContext(NonCancellable + Dispatchers.IO) {
                         store.record(trace, envelope?.optString("mode"), envelope?.opt("current") as? Boolean,
-                            envelope?.optString("language"), code, elapsed, pending, terminal = result != null || code != null)
+                            envelope?.optString("language"), code, elapsed, pending, terminal = result != null ||
+                                code != null)
                     }
                 } catch (_: IOException) { storageFailure("TRACE_FINISH_UNAVAILABLE") }
             }
@@ -163,7 +164,8 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
 
     fun wrap(delegate: LLMProvider): LLMProvider = object : org.ecangi.agent.iaaa.cite.WatchedProvider {
         override val watched = delegate
-        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray,
+            toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
             val started = start()
             var error: String? = null
             var requests: Int? = null
@@ -176,7 +178,8 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
                 propagated = attempt?.consumeFailure(e)
                 throw e
             } finally {
-                trace.model(tools.length(), elapsed(started), error, requests, attempt?.request, attempt?.attempt, propagated)
+                trace.model(tools.length(), elapsed(started), error, requests, attempt?.request, attempt?.attempt,
+                    propagated)
             }
         }
     }

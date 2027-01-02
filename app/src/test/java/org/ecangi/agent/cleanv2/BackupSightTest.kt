@@ -62,7 +62,8 @@ class BackupSightTest {
     @Test fun aMindThatSeesGoesOnWithoutADescriptionAndABlindOneDoesNot() = runBlocking {
         assertEquals("a bill", BackupSight.described(true) { "a bill" })
         assertTrue(BackupSight.described(true) { throw IOException("down") }.startsWith("(No description"))
-        assertEquals("down", runCatching { BackupSight.described(false) { throw IOException("down") } }.exceptionOrNull()?.message)
+        assertEquals("down", runCatching { BackupSight.described(false) { throw IOException("down") } }
+            .exceptionOrNull()?.message)
         assertTrue(runCatching { BackupSight.described(true) { throw CancellationException("stop") } }
             .exceptionOrNull() is CancellationException)
     }

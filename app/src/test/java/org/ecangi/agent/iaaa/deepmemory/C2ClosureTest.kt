@@ -122,7 +122,8 @@ class C2ClosureTest {
         // This synthetic baseline captured a local note. A missing readback must no longer certify it.
         val withoutNotes = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
             emptyList(), null, stores)
-        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any { it.startsWith("explicit notes") })
+        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any {
+            it.startsWith("explicit notes") })
         val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
             emptyList(), world.notes, stores)
         assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
@@ -140,10 +141,12 @@ class C2ClosureTest {
         val here = world.extras.topics.keep(note("here"), "", "c1", 1)!!
         val copy = ThreadLedger(f("other-topics.json")).also { it.keep(note("copied"), "", "c2", 2) }.all()
         val extras = JSONObject().put("v", 1).put("topics", ThreadLedger.encode(copy))
-        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1).put(BackupExtras.FIELD, extras).toString())
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put(BackupExtras.FIELD, extras).toString())
         val baseline = MemoryRestoreVerification.Baseline.capture(world.actual())
         BackupExtras.restore(world.extras, requireNotNull(input.extras))
-        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts, world.summaries,
+        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts,
+            world.summaries,
             world.sessions, emptyList(), world.notes, world.extras), baseline).missing
         assertEquals(emptyList<String>(), check())
         assertEquals(setOf("here", "copied"), world.extras.topics.all().map { it.title }.toSet())
@@ -169,7 +172,8 @@ class C2ClosureTest {
         val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
         val withoutNotes = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
             emptyList(), null, reopenedStores)
-        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any { it.startsWith("explicit notes") })
+        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any {
+            it.startsWith("explicit notes") })
         val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
             emptyList(), world.notes, reopenedStores)
         assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
@@ -327,17 +331,21 @@ class C2ClosureTest {
         val world = World()
         val here = world.extras.watches.add("here", "", 60, 0, 1)
         val copy = listOf(org.ecangi.agent.iaaa.watch.Watch("far", "gold", on = true))
-        val extras = JSONObject().put("v", 1).put("watches", org.json.JSONArray(org.ecangi.agent.iaaa.watch.WatchCodec.encode(copy)))
-        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1).put(BackupExtras.FIELD, extras).toString())
+        val extras = JSONObject().put("v", 1).put("watches", org.json.JSONArray(
+            org.ecangi.agent.iaaa.watch.WatchCodec.encode(copy)))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put(BackupExtras.FIELD, extras).toString())
         val baseline = MemoryRestoreVerification.Baseline.capture(world.actual())
         BackupExtras.restore(world.extras, requireNotNull(input.extras))
-        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts, world.summaries,
+        fun check() = MemoryRestoreVerification.verify(input, MemoryRestoreVerification.Actual(world.facts,
+            world.summaries,
             world.sessions, emptyList(), world.notes, world.extras), baseline).missing
         assertEquals(emptyList<String>(), check())
         assertEquals(false, world.extras.watches.get("far")?.on)
         world.extras.watches.remove(here.id)
         assertEquals(listOf("watches (1)"), check())
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { BackupExtras.parse(JSONObject().put("v", 1)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BackupExtras.parse(JSONObject().put("v", 1)
             .put("watches", org.json.JSONArray(org.ecangi.agent.iaaa.watch.WatchCodec.encode(copy + copy)))) }
     }
 }

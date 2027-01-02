@@ -30,18 +30,21 @@ internal object BackgroundResearchAndroidWork {
         val authority = ResearchBackgroundAuthority.current(context, spec.policyToken)
         val journal = File(context.noBackupFilesDir, "background-research/$taskId.json")
         return try {
-            val outcome = BackgroundResearchWork.advance(store, BackgroundResearchWork.Claim(taskId, lease, step), authority) { task, owns ->
+            val outcome = BackgroundResearchWork.advance(store, BackgroundResearchWork.Claim(taskId, lease, step),
+                authority) { task, owns ->
                 val ledger = SourceLedger(context.filesDir)
                 ResearchTaskExecutor(ModelProviderFactory.create(context, freeFirstChat = true),
                     listOf(WebSearchNativeTool.forApp(context), ModelProviderFactory.createReadWebTool(ledger),
                         ArithmeticNativeTool()), WorkLog.of(context, taskId), { asked ->
-                        if (MemorySwitch.off(context)) "" else EarlierResearch.of(ResearchLibrary.of(context), asked, spec.project)
+                        if (MemorySwitch.off(context)) "" else
+                            EarlierResearch.of(ResearchLibrary.of(context), asked, spec.project)
                     }) { answer, report ->
-                    LibraryKeeper.fromTask(context, taskId, spec.request, report, answer, spec.project)
+                    LibraryKeeper.fromTask(context, LibraryKeeper.Asked(taskId, spec.request, spec.project), report, answer)
                 }.execute(task, journal, owns)
             }
             notifier.clear(taskId)
-            if (outcome == BackgroundResearchWork.Outcome.FINISHED) notifier.showResearchEnd(taskId, store.get(taskId)?.report)
+            if (outcome == BackgroundResearchWork.Outcome.FINISHED) notifier.showResearchEnd(
+                taskId, store.get(taskId)?.report)
             if (outcome == BackgroundResearchWork.Outcome.PAUSED) notifier.showResearchEnd(taskId, null)
             resultOf(outcome)
         } catch (e: CancellationException) {

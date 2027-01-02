@@ -17,9 +17,7 @@ class TalkTest {
         override fun words(text: String) { shown = text }
         override fun listen(whileReading: Boolean) { did += if (whileReading) "ears over voice" else "ears" }
         override fun closeEars() { did += "closed" }
-        override fun send(text: String): Boolean { did += "send $text"; return accepts }
-        override fun keep(text: String) { did += "keep $text" }
-        override fun stopAnswer() { did += "stop answer" }
+        override val chat = TalkChat({ did += "send $it"; accepts }, { did += "stop answer" }) { did += "keep $it" }
         override fun say(text: String) { did += "say $text" }
         override fun hush() { did += "hush" }
         override fun hearsOverVoice() = overVoice

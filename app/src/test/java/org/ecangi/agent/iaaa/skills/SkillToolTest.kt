@@ -3,7 +3,8 @@ package org.ecangi.agent.iaaa.skills
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -11,7 +12,8 @@ import java.io.File
 
 class SkillToolTest {
     @get:Rule val tmp = TemporaryFolder()
-    private fun run(store: SkillStore, id: String = "") = JSONObject(runBlocking { SkillTool { store }.execute(JSONObject().put("id", id)) })
+    private fun run(store: SkillStore, id: String = "") = JSONObject(
+        runBlocking { SkillTool { store }.execute(JSONObject().put("id", id)) })
 
     @Test fun itListsOpensAndOnlyReads() {
         val store = SkillStore(File(tmp.root, "s.json"))

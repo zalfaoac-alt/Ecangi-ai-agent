@@ -27,7 +27,8 @@ class BackgroundTaskStore(
         }
     }
     /** [text]: the written answer, as the chat would show it; [verification]: what of it is backed by which page. */
-    data class Verified(val citations: List<Citation>, val discarded: Int, val text: String = "", val verification: String? = null) {
+    data class Verified(val citations: List<Citation>, val discarded: Int, val text: String = "",
+        val verification: String? = null) {
         init {
             require(citations.isNotEmpty() || text.isNotBlank()) { "unverified_claim" }
             require(discarded >= 0)
@@ -90,7 +91,8 @@ class BackgroundTaskStore(
         task
     }
     /** The origin is unique. Initialize its sealed journal before publishing the task for scheduling. */
-    fun reserveResearch(spec: ResearchTaskSpec, initialize: (String) -> Unit): Pair<Task, Boolean> = synchronized(lock) {
+    fun reserveResearch(spec: ResearchTaskSpec, initialize: (String) -> Unit): Pair<Task, Boolean> =
+        synchronized(lock) {
         val tasks = load().toMutableList()
         val existing = tasks.filter { it.research?.turnId == spec.turnId }
         require(existing.size <= 1) { "duplicate research origin" }
@@ -110,7 +112,8 @@ class BackgroundTaskStore(
     fun completeResearch(id: String, workerId: String, stepId: String,
                          result: ResearchTaskReport): Boolean = update(id) { task ->
         val step = task.steps.getOrNull(task.next)
-        val owns = task.state == State.RUNNING && task.lease == workerId && step?.id == stepId && step.state == StepState.RUNNING
+        val owns = task.state == State.RUNNING && task.lease == workerId && step?.id == stepId &&
+            step.state == StepState.RUNNING
         val validTask = task.research != null && task.report == null && task.steps.size == 1
         if (!owns || !validTask) task to false
         else {
@@ -147,7 +150,8 @@ class BackgroundTaskStore(
             val steps = task.steps.toMutableList()
             steps[task.next] = steps[task.next].copy(
                 state = StepState.COMPLETED, citations = result.citations,
-                discarded = result.discarded, completedAt = nowMillis(), text = result.text, verification = result.verification)
+                discarded = result.discarded, completedAt = nowMillis(), text = result.text, verification =
+                    result.verification)
             val next = task.next + 1
             task.copy(steps = steps, next = next, lease = null, errorCode = null,
                 state = if (next == steps.size) State.COMPLETED else State.QUEUED) to true

@@ -6,10 +6,14 @@ class IndependentModelMatrix08 {
  @Test fun exhaustiveMetadataCrossProductOrdinaryScreenSaveCannotReverseAnOwnerDecision(){
   val failures=mutableListOf<String>();var checked=0
   val flags = listOf(false, true)
-  val combinations = flags.flatMap { pinned -> flags.flatMap { archived -> flags.map { trashed -> Triple(pinned, archived, trashed) } } }
+  val combinations = flags.flatMap { pinned -> flags.flatMap { archived -> flags.map {
+      trashed -> Triple(pinned, archived, trashed) } } }
   for ((pinned, archived, trashed) in combinations) for(project in listOf("","private-synthetic")){
-   val old=ChatSession("id","Owner renamed",listOf(ChatMessage("user","old",1)),1,pinned=pinned,archived=archived,trashed=trashed,trashRevision=2,project=project)
-   val screen=ChatSession("id","Stale title",old.messages+ChatMessage("assistant","new message",2),2,pinned=!pinned,archived=!archived,trashed=!trashed,trashRevision=1,project=if(project.isEmpty())"stale" else "")
+   val old=ChatSession("id","Owner renamed",listOf(
+       ChatMessage("user","old",1)),1,pinned=pinned,archived=archived,trashed=trashed,trashRevision=2,project=project)
+   val screen=ChatSession("id","Stale title",old.messages+ChatMessage(
+       "assistant","new message",2),2,pinned=!pinned,archived=!archived,trashed=!trashed,trashRevision=1,project=if(
+       project.isEmpty())"stale" else "")
    val merged=ChatHistoryManager.merge(listOf(screen),listOf(old)).single();checked++
    if (!ownerMetadataMatches(merged, old) || merged.messages != screen.messages)
      failures+="pinned=$pinned archived=$archived trash=$trashed project=$project"

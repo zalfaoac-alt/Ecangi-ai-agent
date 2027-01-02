@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.selfcheck
 
 import java.nio.file.Files
 import org.ecangi.agent.iaaa.spend.SpendMeter
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditPaidCallsTest {

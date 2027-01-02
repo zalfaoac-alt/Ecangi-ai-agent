@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.screen
 
 import org.ecangi.agent.iaaa.screen.ScreenActivitySignal.Operation
 import org.ecangi.agent.iaaa.screen.ScreenActivitySignal.Phase
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScreenActivitySignalTest {

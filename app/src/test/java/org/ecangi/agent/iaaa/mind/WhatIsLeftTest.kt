@@ -11,7 +11,8 @@ import org.junit.Test
 
 class WhatIsLeftTest {
     private val raw = """{"mode":"chat","answer":"The alarm is set.","citations":[]}"""
-    private fun shown(left: List<String>) = ChatTurn.reply(AgentAnswer(raw, emptyList(), 1, left = left), AnswerSourceFlow(), { it })
+    private fun shown(left: List<String>) = ChatTurn.reply(AgentAnswer(raw, emptyList(), 1, left = left),
+        AnswerSourceFlow(), { it })
 
     @Test fun theGapThatStayedStandsBelowTheAnswerOnTheScreenAndInTheSavedChat() {
         val reply = shown(listOf("the second alarm"))

@@ -22,7 +22,10 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
     data class Said(val at: Long, val text: String)
     data class State(val events: List<Event> = emptyList(), val orders: List<Order> = emptyList(),
                      val said: Said? = null, val closed: Boolean = false,
-                     /** The earlier record could not be read: what it held is unknown, which is not the same as nothing. */
+                     /**
+                      * The earlier record could not be read: what it held is unknown, which is not the same as
+                      * nothing.
+                      */
                      val lost: Boolean = false,
                      /** The last change could not be written down: it is known only as long as Eagle runs. */
                      val unkept: Boolean = false) {
@@ -37,14 +40,18 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
     fun note(kind: Kind, key: String, text: String = key, major: Boolean = false): Boolean = synchronized(this) {
         val old = state()
         // One part of the work can give several finds; each is written once.
-        if (kind in ONCE && old.events.any { it.kind == kind && it.key == key.take(LONGEST) && (kind != Kind.FOUND || it.text == text.take(LONGEST)) })
+        if (kind in ONCE && old.events.any { it.kind == kind && it.key == key.take(LONGEST) && (kind != Kind.FOUND ||
+            it.text == text.take(LONGEST)) })
             return@synchronized false
         val event = Event(now(), kind, key.take(LONGEST), text.take(LONGEST), major)
         keep(old.copy(events = (old.events + event).let(::bounded)))
         true
     }
 
-    /** His own order, every word of it. False when it could not be kept: then he is told, never left to think it was taken. */
+    /**
+     * His own order, every word of it. False when it could not be kept: then he is told, never left to think it was
+     * taken.
+     */
     fun order(wish: Wish, words: String = ""): Boolean = synchronized(this) {
         val old = state()
         if (old.closed) return@synchronized false
@@ -115,7 +122,8 @@ internal class WorkLog(private val file: File, private val now: () -> Long = Sys
             return State(rows(o, "events").mapNotNull { e ->
                 Kind.entries.firstOrNull { it.name == e.optString("kind") }?.let {
                     Event(e.getLong("at"), it, e.getString("key"), e.getString("text"), e.optBoolean("major")) }
-            }, rows(o, "orders").map { Order(it.getLong("at"), Wish.valueOf(it.getString("wish")), it.getString("words")) },
+            }, rows(o, "orders").map { Order(it.getLong("at"), Wish.valueOf(it.getString("wish")), it.getString(
+                "words")) },
                 o.optJSONObject("said")?.let { Said(it.getLong("at"), it.getString("text")) }, o.optBoolean("closed"),
                 o.optBoolean("lost"))
         }

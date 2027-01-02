@@ -39,8 +39,8 @@ class ModelGateTest {
     @Test fun workHeSwitchedOffAsksNoModelAtAll() = runBlocking {
         stopped { raw("late").ask(question) }
         stopped { EnvelopeReplyGuard.ensure(raw("late"), question, broken) }
-        stopped { EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?", broken,
-            failClosed = true) }
+        stopped { EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?",
+            EnvelopeReplyGuard.Draft(broken, failClosed = true)) }
         stopped { ModelTransportRetry.complete(raw("late"), question, JSONArray(), "auto") }
         stopped { NativeToolOrchestrator(raw("late"), emptyList(), emptyMap()).run("What is the capital of France?") }
         assertEquals(0, asked)
@@ -83,8 +83,8 @@ class ModelGateTest {
             takeLastTry() }
         withContext(route) {
             for (text in listOf(broken, foreign)) assertEquals(EnvelopeReplyGuard.Kept(text, 0),
-                EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?", text,
-                failClosed = true))
+                EnvelopeReplyGuard.finalize(raw("late"), question, "What is the capital of France?",
+                EnvelopeReplyGuard.Draft(text, failClosed = true)))
             assertTrue(runCatching { raw("late").ask(question) }.exceptionOrNull() is ProviderFailure.LastTry)
         }
         assertEquals(0, asked)

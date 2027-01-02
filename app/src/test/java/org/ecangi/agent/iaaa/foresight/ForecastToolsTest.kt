@@ -9,7 +9,9 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.mind.OwnerRequest
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -23,7 +25,8 @@ class ForecastToolsTest {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn("""{"chance":$chance,"why":"w"}""")
     }
     private fun run(name: String, arguments: String): JSONObject = runBlocking {
-        JSONObject(ForecastTools({ store }, { mind }, { planned++ }).all.first { it.definition.name == name }.execute(JSONObject(arguments)))
+        JSONObject(ForecastTools({ store }, { mind }, { planned++ }).all.first { it.definition.name == name }.execute(
+            JSONObject(arguments)))
     }
     private val good = """{"question":"Will it pass?","yes_when":"the law is published","due":"2999-01-01","facts":"f","reasons_for":["a"]}"""
 
@@ -65,34 +68,43 @@ class ForecastToolsTest {
     }
     private fun verdict(yes: Boolean, evidence: String, decided: Boolean = true) =
         JSONObject().put("decided", decided).put("yes", yes).put("evidence", evidence).put("words", "w").toString()
-    private fun settle(id: String, happened: Boolean, proof: String, request: OwnerRequest? = null): JSONObject = runBlocking {
-        val tool = ForecastTools({ store }, { reader }, { planned++ }).all.first { it.definition.name == ForecastTools.SETTLE }
+    private fun settle(id: String, happened: Boolean, proof: String, request: OwnerRequest? = null): JSONObject =
+        runBlocking {
+        val tool = ForecastTools({ store }, { reader }, { planned++ }).all.first {
+            it.definition.name == ForecastTools.SETTLE }
         val arguments = JSONObject().put("id", id).put("happened", happened).put("proof", proof)
         JSONObject(if (request == null) tool.execute(arguments) else withContext(request) { tool.execute(arguments) })
     }
-    private fun page(text: String) = ToolExecutionRecord("c", "read_web_page", true, JSONObject().put("text", text).toString())
+    private fun page(text: String) = ToolExecutionRecord("c", "read_web_page", true, JSONObject().put("text", text)
+        .toString())
 
     /** GPT G6-02: a sentence that is neither his nor a source's settles nothing, and no reader is even asked. */
     @Test fun aSentenceOfTheMindItselfSettlesNothing() {
         val id = run(ForecastTools.MAKE, good).getString("id")
         verdicts = listOf(verdict(true, "he said so"))
-        val request = OwnerRequest(listOf("How is the weather?")).apply { saw(page("The bill is still being discussed in parliament.")) }
+        val request = OwnerRequest(listOf("How is the weather?")).apply {
+            saw(page("The bill is still being discussed in parliament.")) }
         assertTrue(run(ForecastTools.SETTLE, """{"id":"$id","happened":true}""").toString().contains("INVALID_ARGUMENT"))
-        listOf(null, request).forEach { assertTrue(settle(id, true, "he said so", it).toString().contains("INVALID_ARGUMENT")) }
+        listOf(null, request).forEach { assertTrue(settle(id, true, "he said so", it).toString().contains(
+            "INVALID_ARGUMENT")) }
         assertEquals(0, readers.size)
         assertEquals(Forecast.End.OPEN, store.get(id)!!.end)
     }
 
-    /** Words that exist but speak of something else, of the opposite, or that nobody could read again, settle nothing. */
+    /**
+     * Words that exist but speak of something else, of the opposite, or that nobody could read again, settle nothing.
+     */
     @Test fun wordsThatDoNotShowTheOutcomeSettleNothing() {
         val id = run(ForecastTools.MAKE, good).getString("id")
         val text = "The bill is still being discussed in parliament."
         val request = OwnerRequest(listOf("It will surely pass, I hope")).apply { saw(page(text)) }
-        listOf(listOf(verdict(false, "", decided = false)), listOf(verdict(false, text)), listOf(verdict(true, text), verdict(false, text)),
+        listOf(listOf(verdict(false, "", decided = false)), listOf(verdict(false, text)),
+            listOf(verdict(true, text), verdict(false, text)),
             listOf("no answer"), listOf(verdict(true, "a passage that stands nowhere"))).forEach {
             verdicts = it
             assertTrue(it.toString(), settle(id, true, text, request).toString().contains("INVALID_ARGUMENT"))
-            if (it.size == 1) assertTrue(it.toString(), settle(id, true, "It will surely pass", request).toString().contains("INVALID_ARGUMENT"))
+            if (it.size == 1) assertTrue(it.toString(), settle(id, true, "It will surely pass", request).toString()
+                .contains("INVALID_ARGUMENT"))
         }
         assertEquals(Forecast.End.OPEN, store.get(id)!!.end)
     }
@@ -101,7 +113,8 @@ class ForecastToolsTest {
         val id = run(ForecastTools.MAKE, good).getString("id")
         val passage = "The law was published in the gazette."
         // Far beyond what a reader is shown of a long page: the passage is still what it sees.
-        val request = OwnerRequest(listOf("No, it was never published")).apply { saw(page("x ".repeat(40_000) + passage)) }
+        val request = OwnerRequest(listOf("No, it was never published")).apply {
+            saw(page("x ".repeat(40_000) + passage)) }
         verdicts = listOf(verdict(true, passage))
         assertEquals("yes", settle(id, true, passage, request).getString("outcome"))
         assertEquals(2, readers.size)
@@ -125,7 +138,8 @@ class ForecastToolsTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
                 ModelTurn(if ("outside view" in messages.toString()) "no" else """{"chance":40,"why":"w"}""").also { asked++ }
         }
-        val made = runBlocking { JSONObject(ForecastTools({ store }, { some }, {}).all.first().execute(JSONObject(good))) }
+        val made = runBlocking { JSONObject(ForecastTools({ store }, { some }, {}).all.first().execute(
+            JSONObject(good))) }
         assertTrue(made.getString("views_missing").startsWith("1 of 3"))
         assertEquals(2, made.getJSONArray("separate_views").length())
         assertEquals(listOf(0.4, 0.4), store.all().single().estimates)
@@ -139,7 +153,8 @@ class ForecastToolsTest {
             assertTrue(it, run(ForecastTools.MAKE, """{"id":"$id",$it,"facts":"new"}""").toString().contains("INVALID_ARGUMENT"))
         }
         assertEquals(emptyList<Forecast.Said>(), store.all().single().earlier)
-        assertEquals(70, run(ForecastTools.MAKE, good.replace("{\"question\"", "{\"id\":\"$id\",\"question\"")).getInt("chance_percent"))
+        assertEquals(70, run(ForecastTools.MAKE, good.replace("{\"question\"", "{\"id\":\"$id\",\"question\"")).getInt(
+            "chance_percent"))
     }
 
     /** GPT G6-01: the day he named stays that day wherever the phone is, and is shown as he named it. */
@@ -150,16 +165,19 @@ class ForecastToolsTest {
                 java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(home))
                 val made = run(ForecastTools.MAKE, good.replace("2999-01-01", "2999-03-31"))
                 assertEquals("2999-03-31 ($home)", made.getString("due"))
-                val end = java.time.LocalDate.of(2999, 4, 1).atStartOfDay(java.time.ZoneId.of(home)).toInstant().toEpochMilli()
+                val end = java.time.LocalDate.of(2999, 4, 1).atStartOfDay(java.time.ZoneId.of(home)).toInstant()
+                    .toEpochMilli()
                 assertEquals(end, store.get(made.getString("id"))!!.due)
                 java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Pacific/Auckland"))
                 val later = run(ForecastTools.MAKE, """{"id":"${made.getString("id")}","due":"2999-03-31","facts":"new"}""")
                 assertEquals("2999-03-31 ($home)", later.getString("due"))
                 assertEquals(end, store.get(made.getString("id"))!!.due)
             }
-            val there = run(ForecastTools.MAKE, good.replace("\"2999-01-01\"", "\"2999-03-31T17:00\",\"zone\":\"America/New_York\""))
+            val there = run(ForecastTools.MAKE, good.replace("\"2999-01-01\"",
+                "\"2999-03-31T17:00\",\"zone\":\"America/New_York\""))
             assertEquals("2999-03-31 17:00 (America/New_York)", there.getString("due"))
-            assertTrue(run(ForecastTools.MAKE, good.replace("\"2999-01-01\"", "\"2999-03-31\",\"zone\":\"Nowhere\"")).toString().contains("INVALID_ARGUMENT"))
+            assertTrue(run(ForecastTools.MAKE, good.replace("\"2999-01-01\"", "\"2999-03-31\",\"zone\":\"Nowhere\""))
+                .toString().contains("INVALID_ARGUMENT"))
             assertEquals(store.all(), ForecastStore(File(temp.root, ForecastStore.FILE_NAME)).all())
         } finally { java.util.TimeZone.setDefault(before) }
     }

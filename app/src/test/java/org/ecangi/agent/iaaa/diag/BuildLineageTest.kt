@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.diag
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** ChatGPT R7.3: a fix is verified only on a build of the approved line whose history contains where it was seen. */

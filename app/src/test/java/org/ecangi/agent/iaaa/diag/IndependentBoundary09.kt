@@ -13,7 +13,8 @@ class IndependentBoundary09 {
   }
  }
  @Test fun exactTypedEvidenceRoundTrips(){
-  val e=ServiceCredentialCheck.Evidence(ServiceCredentialCheck.Status.AUTHORIZED,1000,ServiceCredentialCheck.Basis.METADATA)
+  val e=ServiceCredentialCheck.Evidence(
+      ServiceCredentialCheck.Status.AUTHORIZED,1000,ServiceCredentialCheck.Basis.METADATA)
   assertEquals(e,ServiceCredentialCheck.Evidence.decode(e.encode()))
  }
 }

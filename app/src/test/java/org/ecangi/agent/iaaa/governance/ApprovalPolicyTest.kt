@@ -67,19 +67,25 @@ class ApprovalPolicyTest {
         p.observe("read_saved_file", ToolExecutionRecord("r", "read_saved_file", true, """{"content":"source"}"""))
         assertEquals(RunPolicy.ASK, p.gate("save_to_file", declaredApproval = true))
         assertEquals(RunPolicy.ASK, p.gate("save_to_file", declaredApproval = true, unattended = true))
-        assertNull("he ordered it himself before the file was read", p.gate("save_to_file", declaredApproval = true, ordered = true))
-        assertEquals("kept for good: an earlier order is not enough", RunPolicy.ASK, p.gate("remember", declaredApproval = true, ordered = true))
-        assertEquals("an order never replaces the yes to what leaves", RunPolicy.ASK, p.gate("send_email", declaredApproval = true, ordered = true))
+        assertNull("he ordered it himself before the file was read",
+            p.gate("save_to_file", declaredApproval = true, ordered = true))
+        assertEquals("kept for good: an earlier order is not enough", RunPolicy.ASK,
+            p.gate("remember", declaredApproval = true, ordered = true))
+        assertEquals("an order never replaces the yes to what leaves", RunPolicy.ASK,
+            p.gate("send_email", declaredApproval = true, ordered = true))
         assertEquals(RunPolicy.ASK, p.gate("send_email", declaredApproval = true))
         assertEquals(RunPolicy.ASK, p.gate("payment", declaredApproval = true))
     }
 
     @Test fun inHisAbsenceAnActInAConnectedAppWaitsAndALookDoesNot() {
         val p = RunPolicy("كل صباح أرسل التقرير")
-        fun gate(slug: String) = p.gate("composio_execute", false, org.json.JSONObject().put("tool_slug", slug), unattended = true)
+        fun gate(slug: String) = p.gate("composio_execute", false, org.json.JSONObject().put("tool_slug", slug),
+            unattended = true)
         assertEquals(RunPolicy.ASK, gate("GMAIL_SEND_EMAIL")); assertNull(gate("GMAIL_FETCH_EMAILS"))
-        assertEquals(RunPolicy.ASK, p.gate("mcp_act", false, unattended = true)); assertEquals(RunPolicy.ASK, p.gate("set_alarm", false, unattended = true))
-        assertTrue(ApprovalPolicy.canWait("dial")); assertFalse(ApprovalPolicy.canWait("screen_tap")); assertFalse(ApprovalPolicy.canWait("factory_reset"))
+        assertEquals(RunPolicy.ASK, p.gate("mcp_act", false, unattended = true))
+        assertEquals(RunPolicy.ASK, p.gate("set_alarm", false, unattended = true))
+        assertTrue(ApprovalPolicy.canWait("dial")); assertFalse(ApprovalPolicy.canWait("screen_tap"))
+        assertFalse(ApprovalPolicy.canWait("factory_reset"))
     }
 
     @Test fun unclassifiedToolsKeepTheirDeclaredPermission() {

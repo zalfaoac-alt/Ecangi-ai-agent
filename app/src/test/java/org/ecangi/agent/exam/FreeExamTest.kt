@@ -26,7 +26,8 @@ class FreeExamTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Beirut"))
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
         val (shard, shards) = (System.getenv("EAGLE_EXAM_SHARD") ?: "1/1").split('/').map { it.trim().toInt() }
-        val scenarios = ExamScenarios.select(System.getenv("EAGLE_EXAM_ONLY")).filterIndexed { i, _ -> i % shards == shard - 1 }
+        val scenarios = ExamScenarios.select(System.getenv("EAGLE_EXAM_ONLY")).filterIndexed {
+            i, _ -> i % shards == shard - 1 }
         val harness = ExamHarness("local", File(out, "work"), TURN_MS) { meter ->
             DeepSeekNativeProvider({ "local" }, client = meter.localClient(base)) }
         val rows = JSONArray()

@@ -43,7 +43,8 @@ internal object Briefs {
         }
     }
 
-    internal fun there(all: List<ScheduleStore.Entry>, words: String): ScheduleStore.Entry? = all.firstOrNull { it.daily && it.text == words }
+    internal fun there(all: List<ScheduleStore.Entry>, words: String): ScheduleStore.Entry? = all.firstOrNull {
+        it.daily && it.text == words }
 
     /** The written brief says more than the short morning note, so only one of the two speaks. */
     fun speaks(context: Context): Boolean = runCatching {
@@ -51,5 +52,6 @@ internal object Briefs {
         speaks(ScheduledWorker.store(context).get(id))
     }.getOrDefault(false)
 
-    internal fun speaks(entry: ScheduleStore.Entry?): Boolean = entry?.runnable == true && !entry.lastStatus.startsWith("failed") && !entry.lastStatus.startsWith("skipped")
+    internal fun speaks(entry: ScheduleStore.Entry?): Boolean = entry?.runnable == true &&
+        !entry.lastStatus.startsWith("failed") && !entry.lastStatus.startsWith("skipped")
 }

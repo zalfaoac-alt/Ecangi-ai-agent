@@ -34,7 +34,8 @@ class BackgroundResearchHandoffTest {
     private val request = "Conduct a deep public research study about synthetic jobs and salaries."
     private data class Trace(var queued: Int = 0, var searches: Int = 0, var subject: String? = null)
 
-    private suspend fun run(question: String, trace: Trace, signal: Boolean = true, scheduleConfirmed: Boolean = true, note: NativeToolCall? = null): AgentAnswer {
+    private suspend fun run(question: String, trace: Trace, signal: Boolean = true, scheduleConfirmed: Boolean = true,
+        note: NativeToolCall? = null): AgentAnswer {
         val scheduler = object : BackgroundTaskController.Scheduler {
             private val jobs = mutableSetOf<String>()
             override fun enqueue(taskId: String, append: Boolean) { if (scheduleConfirmed) jobs += taskId }

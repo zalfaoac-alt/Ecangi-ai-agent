@@ -4,7 +4,11 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MemoryReplayFenceTest {
@@ -15,7 +19,8 @@ class MemoryReplayFenceTest {
         .put("tool_calls", JSONArray().put(call))
     private fun receipt(id: String, output: String) = JSONObject().put("role", "tool").put("tool_call_id", id)
         .put("content", output)
-    private fun transcript(): JSONArray = JSONArray().put(JSONObject().put("role", "user").put("content", "Owner question"))
+    private fun transcript(): JSONArray = JSONArray().put(JSONObject().put("role", "user").put("content",
+        "Owner question"))
         .put(assistant(toolCall("recall", "recall", """{"key":"fixture"}""")))
         .put(receipt("recall", secret))
         .put(assistant(toolCall(secret, "get_time", secret)).put("content", secret).put("reasoning_content", secret))

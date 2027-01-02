@@ -74,7 +74,8 @@ class WebSearchNativeTool(
             // Try the independent, keyless encyclopedia provider.
         }
         if (site.isNotEmpty() || since.isNotEmpty())
-            return@withContext result(query, "duckduckgo", JSONArray(), "Nothing found within this site or since this day; search again without them")
+            return@withContext result(query, "duckduckgo", JSONArray(),
+                "Nothing found within this site or since this day; search again without them")
         try {
             val host = wikipediaHost(query)
             val endpoint = "https://$host/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" +
@@ -149,11 +150,13 @@ class WebSearchNativeTool(
     private class SearchHttpFailure(val status: Int) : java.io.IOException("Search HTTP $status")
 
     private suspend fun fetchOnceWithRetry(request: Request): String {
-        val http = if (request.header("Authorization") != null || request.header("x-api-key") != null) credentialHttp else searchHttp
+        val http = if (request.header("Authorization") != null ||
+            request.header("x-api-key") != null) credentialHttp else searchHttp
         suspend fun attempt(): String = http.awaitCancellable(request) { response ->
             if (!response.isSuccessful) throw SearchHttpFailure(response.code)
             response.peekBody(MAX_SEARCH_RESPONSE_BYTES + 1).use { snapshot ->
-                if (snapshot.contentLength() > MAX_SEARCH_RESPONSE_BYTES) throw java.io.IOException("Search response too large")
+                if (snapshot.contentLength() > MAX_SEARCH_RESPONSE_BYTES) throw java.io.IOException(
+                    "Search response too large")
                 snapshot.string().take(250_000)
             }
         }
@@ -193,7 +196,8 @@ class WebSearchNativeTool(
                 val url = row?.optString("url").orEmpty()
                 if (row != null && url.startsWith("https://") && url.length <= 1000) {
                     hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
-                        .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(SEARCH_SNIPPET_CHARS)))
+                        .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(
+                            SEARCH_SNIPPET_CHARS)))
                 }
             }
             return hits

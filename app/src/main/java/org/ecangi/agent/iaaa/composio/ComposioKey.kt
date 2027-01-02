@@ -63,14 +63,15 @@ internal class ComposioKey(context: Context) {
      */
     fun disconnect(id: String, alreadyGone: Boolean = false): ComposioAccounts.End {
         val end = when {
-            AccountRulesText.direct(id) -> {
+            directMailbox(id) -> {
                 if (direct.removeIf(id)) ComposioAccounts.End.GONE_APP_NOT_CONFIRMED
                 else ComposioAccounts.End.STILL_LINKED
             }
             alreadyGone -> ComposioAccounts.End.GONE
             else -> accounts().disconnect(id)
         }
-        if (end == ComposioAccounts.End.GONE || end == ComposioAccounts.End.GONE_APP_NOT_CONFIRMED) AccountRules.forget(id)
+        if (end == ComposioAccounts.End.GONE || end == ComposioAccounts.End.GONE_APP_NOT_CONFIRMED) AccountRules.forget(
+            id)
         // Also when it is not certain: the next message asks again instead of trusting what was known before.
         afterCredentialWrite()
         return end

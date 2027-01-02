@@ -79,7 +79,8 @@ object MarkdownLite {
                 HEADING.matches(line) -> {
                     flush()
                     val m = HEADING.find(line)!!
-                    blocks += Heading(m.groupValues[1].length, inline(CLOSING_MARKS.replace(m.groupValues[2], "").trim()))
+                    blocks += Heading(m.groupValues[1].length,
+                        inline(CLOSING_MARKS.replace(m.groupValues[2], "").trim()))
                 }
                 BULLET.matches(line) -> {
                     flush()
@@ -153,15 +154,18 @@ object MarkdownLite {
                     flushText(); out += Flag(c == FLAG_DERIVED, c == FLAG_INFERRED); i++ }
                 c == '`' -> {
                     val end = text.indexOf('`', i + 1)
-                    if (end > i + 1) { flushText(); out += Code(text.substring(i + 1, end)); i = end + 1 } else { buf.append(c); i++ }
+                    if (end > i + 1) { flushText(); out += Code(text.substring(i + 1, end)); i = end + 1 } else {
+                        buf.append(c); i++ }
                 }
-                (c == '[' || c == '~' || c == '<' || c == '$') && InlineExtras.richAt(text, i) { t -> inline(t) } != null -> {
+                (c == '[' || c == '~' || c == '<' || c == '$') &&
+                    InlineExtras.richAt(text, i) { t -> inline(t) } != null -> {
                     val (node, next) = InlineExtras.richAt(text, i) { t -> inline(t) }!!
                     flushText(); out += node; i = next
                 }
                 c == '[' -> {
                     val m = CITE.matchAt(text, i)
-                    if (m != null) { flushText(); out += Cite(m.groupValues[1].toInt()); i += m.value.length } else { buf.append(c); i++ }
+                    if (m != null) { flushText(); out += Cite(m.groupValues[1].toInt()); i += m.value.length } else {
+                        buf.append(c); i++ }
                 }
                 (c == '*' || c == '_') && text.startsWith("$c$c", i) -> {
                     val end = text.indexOf("$c$c", i + 2)
@@ -191,8 +195,10 @@ object MarkdownLite {
                 "  ".repeat(block.indents.getOrElse(k) { 0 }) + "• " + plain(it) }.joinToString("\n")
             is Quote -> plain(block.inlines)
             is OrderedList -> MarkdownForms.numbers(block.start, block.indents, block.items.size)
-                .mapIndexed { k, n -> "  ".repeat(block.indents.getOrElse(k) { 0 }) + "$n. " + plain(block.items[k]) }.joinToString("\n")
-            is Table -> (listOf(block.header) + block.rows).joinToString("\n") { row -> row.joinToString(" | ") { plain(it) } }
+                .mapIndexed { k, n -> "  ".repeat(block.indents.getOrElse(k) { 0 }) + "$n. " + plain(block.items[k]) }
+                    .joinToString("\n")
+            is Table -> (listOf(block.header) + block.rows).joinToString("\n") {
+                row -> row.joinToString(" | ") { plain(it) } }
             is CodeBlock -> block.text
             Rule -> "—"
         }

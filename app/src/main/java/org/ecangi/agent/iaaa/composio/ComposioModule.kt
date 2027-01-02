@@ -21,10 +21,12 @@ internal class ComposioModule(
     private val link: (String) -> String,
     private val ownerText: suspend () -> String?,
     private val execution: NativeTool? = null,
-    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { ComposioOffers.key(it.slug) == slug } }
+    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = {
+        slug -> catalog().singleOrNull { ComposioOffers.key(it.slug) == slug } }
 ) : AgentModule {
     private constructor(keys: ComposioKey, context: Context) : this(keys::present,
-        { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
+        { query -> keys.client().search(query) }, { keys.client().toolkits() },
+            { toolkit -> keys.client().link(toolkit) },
         { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context),
         { slug -> keys.client().toolkits(slug).singleOrNull { ComposioOffers.key(it.slug) == slug } })
     constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
@@ -39,7 +41,8 @@ internal class ComposioModule(
     override fun stop() { clearConnection(); ComposioDiscovery.cancelAll() }
 
     override val tools = listOf(
-        tool("composio_search", "Find tools for his connected apps (Gmail, Google Calendar, Google Drive and many others) before saying that an app is out of reach. " +
+        tool("composio_search", "Find tools for his connected apps (Gmail, Google Calendar, Google Drive and many " +
+            "others) before saying that an app is out of reach. " +
             "Write use_case as a short English description without private details, and give the toolkit slug when the app is known: " +
             "its real connection status comes back. If it is connected but nothing matches, say so; an unknown status does not mean disconnected.",
             "use_case", withToolkit = true) { value, target ->
@@ -53,7 +56,8 @@ internal class ComposioModule(
                 current to results(discover(value), toolkits)
             }
             found.optJSONArray("tools")?.let { rows -> coroutineContext[ComposioRun]?.discovered(
-                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("tool_slug")?.takeIf(ComposioClient::id) }) }
+                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("tool_slug")?.takeIf(
+                    ComposioClient::id) }) }
             if (target != null) {
                 found.put("toolkit", target).put("connection_status", known?.connectionStatus ?: "unknown")
                 val turn = coroutineContext[ComposioRun]
@@ -72,7 +76,8 @@ internal class ComposioModule(
             found.toString()
         },
         tool("composio_connect", "Check an app's current connection and, if needed, prepare the button he taps to connect it. Once per app in a request. " +
-            "Say that he must tap Connect only when the result has status pending_owner_connection.", "toolkit") { input, _ ->
+            "Say that he must tap Connect only when the result has status pending_owner_connection.", "toolkit") {
+                input, _ ->
             val revision = handoff.revision()
             val value = ComposioOffers.key(input)
             if (!ComposioClient.id(value) || !ComposioOffers.isPublic(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
@@ -107,7 +112,8 @@ internal class ComposioModule(
 
     override val toolPermissions = tools.associate {
         // The Gmail task tools run through composio_execute, which asks the owner itself when an approval is needed.
-        it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME || it.definition.name in GmailTools.NAMES)
+        it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME ||
+            it.definition.name in GmailTools.NAMES)
             ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
     }
 
@@ -145,7 +151,8 @@ internal class ComposioModule(
 
     private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): JSONObject {
         // Search returns e.g. GMAIL while the session catalog reports gmail. Tool slugs themselves stay unchanged.
-        val toolkits = toolkitList.filter { it.enabled && ComposioOffers.isPublic(it.slug) }.associateBy { ComposioOffers.key(it.slug) }
+        val toolkits = toolkitList.filter { it.enabled && ComposioOffers.isPublic(it.slug) }.associateBy {
+            ComposioOffers.key(it.slug) }
         val rows = JSONArray()
         var size = 0
         hits.mapNotNull { hit -> ComposioOffers.offered(hit, toolkits)?.let { hit to it } }
@@ -168,10 +175,12 @@ internal class ComposioModule(
         private fun clearConnectionFor(toolkit: String) = handoff.clearFor(toolkit)
         fun takeConnection(expected: ComposioConnectionHandoff.Connection): String? = handoff.take(expected)
 
-        private fun denied(code: String) = JSONObject().put("success", false).put("error", JSONObject().put("code", code)).toString()
+        private fun denied(code: String) = JSONObject().put("success", false).put(
+            "error", JSONObject().put("code", code)).toString()
         private fun linkFailure(toolkit: String, code: String, failure: ComposioFailure? = null) =
             JSONObject(denied(code)).put("toolkit", toolkit).put("http_status", failure?.httpStatus)
-                .put("diagnostic", failure?.diagnostic).put("retry_after_seconds", failure?.retryAfterSeconds).toString()
+                .put("diagnostic", failure?.diagnostic).put("retry_after_seconds", failure?.retryAfterSeconds)
+                    .toString()
 
         /** Only verified status and fixed messages cross into chat; no raw provider text or OAuth URLs. */
         fun linkFailureNotice(output: String, arabic: Boolean): String? {
@@ -186,7 +195,8 @@ internal class ComposioModule(
                 receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
                     text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيجل ثم اطلب الربط مجدداً.",
                          "Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.")
-                code == "LINK_SCOPE_CHANGED" -> text("تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.",
+                code == "LINK_SCOPE_CHANGED" ->
+                    text("تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.",
                     "Composio settings changed while preparing the link. Request it again if needed.")
                 code == "AUTH" -> text("راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.",
                                        "Check your Composio key in Settings; authentication failed.")
@@ -194,11 +204,13 @@ internal class ComposioModule(
                                           "Could not reach Composio. Check your internet connection before asking to connect again.")
                 code == "RATE_LIMIT" -> text("بلغت طلبات الربط حدّ Composio. انتظر قليلاً ثم اطلب الربط مجدداً.",
                                              "Composio rate-limited the connection request. Wait before asking again.")
-                code == "TOOLKIT_UNAVAILABLE" -> text("لم يعرض Composio التطبيق كخيار متاح للربط. تحقّق من تفعيله أو من وجود حساب مرتبط.",
+                code == "TOOLKIT_UNAVAILABLE" ->
+                    text("لم يعرض Composio التطبيق كخيار متاح للربط. تحقّق من تفعيله أو من وجود حساب مرتبط.",
                                                        "Composio did not list the app as connectable. Check if it is enabled or already connected.")
                 code == "LINK_STATE_UNKNOWN" -> text("لم أتمكن من التحقق من حالة الربط، فلم أطلب رابطاً جديداً.",
                                                     "I could not verify the connection state, so I did not request a new link.")
-                code == "NOT_FOUND" -> text("لم يجد Composio التطبيق أو جلسة الربط. تحقّق من التطبيق ثم اطلب الربط مجدداً.",
+                code == "NOT_FOUND" -> text(
+                    "لم يجد Composio التطبيق أو جلسة الربط. تحقّق من التطبيق ثم اطلب الربط مجدداً.",
                                             "Composio could not find the app or session. Check the app before asking again.")
                 code == "PERMISSION_DENIED" -> text("اطلب الربط في محادثة مفتوحة وأنت حاضر.",
                                                     "Request the connection in an attended chat.")
@@ -246,8 +258,10 @@ internal class ComposioModule(
             if (slug != null && receipt.opt("connection_status") == "connected") {
                 val app = appName(slug)
                 return when {
-                    tools?.length() == 0 -> words(arabic, "%s مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب.", app)
-                    receipt.opt("status") == "already_connected" -> words(arabic, "%s مرتبط بالفعل؛ لا حاجة إلى إعادة الربط.", app)
+                    tools?.length() == 0 -> words(arabic, "%s مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب.",
+                        app)
+                    receipt.opt("status") == "already_connected" ->
+                        words(arabic, "%s مرتبط بالفعل؛ لا حاجة إلى إعادة الربط.", app)
                     tools != null -> words(arabic, "%s مرتبط، وعثر كومبوزيو على أدوات له.", app)
                     else -> null
                 }

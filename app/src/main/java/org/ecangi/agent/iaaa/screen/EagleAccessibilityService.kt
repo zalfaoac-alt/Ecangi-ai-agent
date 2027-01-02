@@ -45,7 +45,9 @@ class EagleAccessibilityService : AccessibilityService() {
     @Volatile private var activityLight: ScreenActivityLight? = null
 
     override fun onServiceConnected() {
-        instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this); org.ecangi.agent.iaaa.diag.Diagnostics.install(this)   // storage fails closed; crashes recorded
+        // storage fails closed; crashes recorded
+        instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)
+        org.ecangi.agent.iaaa.diag.Diagnostics.install(this)
         runCatching { ScreenModule.serviceConnected(ModuleRegistry.forApp(applicationContext)) }
         if (FloatingButtons.shown(this)) floatingButtons(true)   // owner's choice: off unless he turns them on
         activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
@@ -57,19 +59,23 @@ class EagleAccessibilityService : AccessibilityService() {
         else if (!on) { overlay?.remove(); overlay = null }
     }
 
+    private fun launched(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString().orEmpty()
+        if (!phoneLaunchProbe.expects(pkg)) return
+        val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (active == pkg) phoneLaunchProbe.observe(pkg, event.eventTime, android.os.SystemClock.uptimeMillis())
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event != null && isOverlayWindow(event.windowId)) return   // Eagle's own panels are not the app in front
         if (event != null) lastChange = android.os.SystemClock.uptimeMillis()
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)   // P6: no duplicate buttons over Eagle itself
+        // P6: no duplicate buttons over Eagle itself
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
             event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { overlay?.ownAppInFront(it == packageName) }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             !ScreenPolicy.stopped.get() && ModuleRegistry.activeOrNull()?.isEnabled(ScreenModule.ID) == true) {
-            val pkg = event.packageName?.toString().orEmpty()
-            if (phoneLaunchProbe.expects(pkg)) {
-                val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
-                if (active == pkg) phoneLaunchProbe.observe(pkg, event.eventTime, android.os.SystemClock.uptimeMillis())
-            }
+            launched(event)
         }
         val light = activityLight
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && light?.observing() == true)
@@ -149,7 +155,8 @@ class EagleAccessibilityService : AccessibilityService() {
             val useful = node.isClickable || node.isEditable || node.isScrollable || ScreenLabel.own(node).isNotBlank()
             if (visible && useful && node.isVisibleToUser) {
                 val element = ScreenElement(snapshot.size + 1, ScreenLabel.of(node),
-                    node.className?.toString()?.substringAfterLast('.').orEmpty(), rect.left, rect.top, rect.right, rect.bottom,
+                    node.className?.toString()?.substringAfterLast('.').orEmpty(), rect.left, rect.top, rect.right,
+                        rect.bottom,
                     node.isClickable, node.isEditable, node.isScrollable)
                 snapshot += element to copyOf(node)
             }
@@ -237,13 +244,16 @@ class EagleAccessibilityService : AccessibilityService() {
             val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
             val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
             val bounds = Rect().also { node.getBoundsInScreen(it) }
-            val current = ScreenElement(target.index, ScreenLabel.of(node), node.className?.toString()?.substringAfterLast('.').orEmpty(),
-                bounds.left, bounds.top, bounds.right, bounds.bottom, node.isClickable, node.isEditable, node.isScrollable)
+            val current = ScreenElement(target.index, ScreenLabel.of(node), node.className?.toString()
+                ?.substringAfterLast('.').orEmpty(),
+                bounds.left, bounds.top, bounds.right, bounds.bottom, node.isClickable, node.isEditable,
+                    node.isScrollable)
             val display = resources.displayMetrics
             node.takeIf {
                 ScreenTargetFreshness.matches(
                     ScreenTargetFreshness.Window(snapshotWindowId, snapshotPackage), active, target,
-                    ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled, node.isPassword),
+                    ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled,
+                        node.isPassword),
                     display.widthPixels, display.heightPixels, typing, permit
                 ) && workRoot()?.let { again ->
                     again.windowId == active.id && again.packageName?.toString() == active.packageName
@@ -268,7 +278,8 @@ class EagleAccessibilityService : AccessibilityService() {
         val light = activityLight
         val lease = light?.begin(snapshotPackage, ScreenActivitySignal.Operation.TYPE)
         clearSnapshot()
-        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+            value) }
         return try {
             if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) TapDispatch.COMPLETED
             else TapDispatch.UNCONFIRMED

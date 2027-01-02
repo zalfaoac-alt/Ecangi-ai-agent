@@ -48,9 +48,12 @@ internal object WorkOrders {
 
     /** Android shows three buttons at most; leaving the notice alone means «go on». */
     fun attach(context: Context, builder: Notification.Builder, taskId: String) {
-        val change = Notification.Action.Builder(null, tr("غيّر الاتجاه"), act(context, taskId, WorkOrderReceiver.CHANGE, true))
-            .addRemoteInput(RemoteInput.Builder(WorkOrderReceiver.WORDS).setLabel(tr("ماذا تريد بدلاً من ذلك؟")).build())
-        val finish = Notification.Action.Builder(null, tr("أعطني ما لديك"), act(context, taskId, WorkOrderReceiver.FINISH, false))
+        val change = Notification.Action.Builder(null, tr("غيّر الاتجاه"), act(context, taskId,
+            WorkOrderReceiver.CHANGE, true))
+            .addRemoteInput(RemoteInput.Builder(WorkOrderReceiver.WORDS).setLabel(tr("ماذا تريد بدلاً من ذلك؟"))
+                .build())
+        val finish = Notification.Action.Builder(null, tr("أعطني ما لديك"), act(context, taskId,
+            WorkOrderReceiver.FINISH, false))
         listOf(change, finish).forEach { builder.addAction(locked(it).build()) }
         attachStop(context, builder, taskId)
     }
@@ -90,9 +93,9 @@ class WorkOrderReceiver : BroadcastReceiver() {
             else -> return
         }
         val taskId = intent.getStringExtra(BackgroundTaskNotifier.EXTRA_TASK_ID)
-            ?.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) } ?: return
+            ?.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) }
         val words = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(WORDS)?.toString().orEmpty()
-        if (wish == WorkLog.Wish.CHANGE && words.isBlank()) return
+        if (taskId == null || wish == WorkLog.Wish.CHANGE && words.isBlank()) return
         val async = goAsync()
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {

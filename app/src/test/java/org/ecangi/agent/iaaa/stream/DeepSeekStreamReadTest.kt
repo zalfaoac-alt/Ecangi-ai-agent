@@ -80,7 +80,8 @@ class DeepSeekStreamReadTest {
         val count = java.util.concurrent.atomic.AtomicInteger()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             count.incrementAndGet()
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(
+                body).build()
         }.build()
         val outcome = runCatching {
             org.ecangi.agent.iaaa.ModelTransportRetry.complete(DeepSeekNativeProvider({ "fixture" }, client = http),
@@ -177,7 +178,8 @@ class DeepSeekStreamReadTest {
         fun event(value: String, ending: String) = "data: " +
             """{"choices":[{"delta":$value,"finish_reason":$ending}]}""" + "\n\n"
         val before = event(valid, if (afterFinish) "\"tool_calls\"" else "null")
-        val raw = before + event(delta, "null") + (if (afterFinish) "" else event("{}", "\"tool_calls\"")) + "data: [DONE]\n\n"
+        val raw = before + event(delta, "null") + (if (afterFinish) "" else event("{}", "\"tool_calls\"")) +
+            "data: [DONE]\n\n"
         val response = Response.Builder().request(okhttp3.Request.Builder().url("https://fixture.invalid").build())
             .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(raw.toResponseBody(sse)).build()
         return runCatching { response.use { DeepSeekStreamRead.read(it, ReplyStream({}, { 0L })) } }.exceptionOrNull()

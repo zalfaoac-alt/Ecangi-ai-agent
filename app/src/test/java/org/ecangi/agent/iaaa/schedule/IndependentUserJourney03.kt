@@ -7,7 +7,8 @@ import org.junit.Test
 class IndependentUserJourney03 {
  @Test fun changingTomorrowReminderCannotRewriteYesterdaysMissedDescription(){
    val t=LocalDateTime.parse("2027-02-03T09:00")
-   val before=ScheduleStore.Entry("synthetic",false,t.toString(),"old reminder description",repeat="FREQ=DAILY",anchor=t.toString())
+   val before=ScheduleStore.Entry(
+       "synthetic",false,t.toString(),"old reminder description",repeat="FREQ=DAILY",anchor=t.toString())
    val missed=ReminderDelivery.settled(before,"NOTIFICATIONS_DISABLED",t)
    val moved=ReminderRequest.moved(missed,t.plusDays(2),"replacement description")
    assertEquals("replacement description",moved.text)

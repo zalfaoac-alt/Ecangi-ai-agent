@@ -15,6 +15,7 @@ internal class RestoreExtrasComparison(
     private val tally: RestoreTally
 ) {
     fun compare() = with(tally) {
+        fun named(rows: Collection<*>, section: String) = rows.isNotEmpty() || b.o.has(section)
         val extras = input.extras
         val stores = a.extras
         val sections = listOf("usage", "sources", "events", "decisions", "settings", "localSchedules",
@@ -25,8 +26,9 @@ internal class RestoreExtrasComparison(
             return@with
         }
         val rows = extras ?: BackupExtras.Parsed(emptyMap(), emptyList(), emptyList(), emptyMap(), emptyList())
-        if (rows.promises.isNotEmpty() || b.o.has("promises")) section("promises") {
-            val check = PromiseRestoreEvidence.verify(rows.promises, stores.promises.load(), b.o.optJSONObject("promises"))
+        if (named(rows.promises, "promises")) section("promises") {
+            val check = PromiseRestoreEvidence.verify(rows.promises, stores.promises.load(), b.o.optJSONObject(
+                "promises"))
             restored += check.restored; preserved += check.preserved
             if (check.missing > 0) missing["promises"] = check.missing
         }
@@ -34,8 +36,9 @@ internal class RestoreExtrasComparison(
             PromiseReminderRestoreVerification.verify(extras, b.o, stores.schedules, missing)
         }
         if (b.o.has("localSchedules")) localSchedules(stores)
-        if (rows.topics.isNotEmpty() || b.o.has("topics")) lines("topic cards", "topics", topicLines(rows.topics, digests)) { topicLines(stores.topics.all(), digests) }
-        if (rows.watches.isNotEmpty() || b.o.has("watches"))
+        if (named(rows.topics, "topics")) lines(
+            "topic cards", "topics", topicLines(rows.topics, digests)) { topicLines(stores.topics.all(), digests) }
+        if (named(rows.watches, "watches"))
             lines("watches", "watches", watchLines(rows.watches, digests)) { watchLines(stores.watches.all(), digests) }
         compareLedgers(rows, stores, extras != null)
     }
@@ -65,9 +68,11 @@ internal class RestoreExtrasComparison(
             if (incomplete != (extras.usageHistoryIncomplete || b.o.optBoolean("usage_history_incomplete")))
                 miss("usage history uncertainty")
             extras.usage.forEach { (day, d) ->
-                val now = stores.usage.recordedDay(day)?.let { digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
+                val now = stores.usage.recordedDay(day)?.let {
+                    digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
                 val before = b.get("usage", day.toString())
-                if (before == null) { if (now == digests.usageHash(d.calls, d.input, d.cached, d.output, d.partial)) restored++ else miss("usage days") }
+                if (before == null) { if (now == digests.usageHash(d.calls, d.input, d.cached, d.output,
+                    d.partial)) restored++ else miss("usage days") }
                 else if (now == before) preserved++ else miss("usage days")
             }
             val incoming = extras.usage.keys.mapTo(HashSet()) { it.toString() }
@@ -81,7 +86,8 @@ internal class RestoreExtrasComparison(
     }
 
     /** Every line of the copy is here now, and every line that was here before is still as it was. */
-    private fun lines(name: String, key: String, incoming: Map<String, String>, now: () -> Map<String, String>) = with(tally) {
+    private fun lines(name: String, key: String, incoming: Map<String, String>, now: () -> Map<String, String>) = with(
+        tally) {
         section(name) {
             val here = now()
             incoming.forEach { (id, content) ->
@@ -104,19 +110,14 @@ internal class RestoreExtrasComparison(
                 val now = here[k]
                 val before = b.get("sources", k)
                 if (before == null) {
-                    if (now != null && sourceContent(now, digests) == sourceContent(e, digests)) restored++ else miss("sources")
-                } else if (preservedSource(k, now, before)) preserved++ else miss("sources")
+                    if (now != null && sourceContent(now, digests) == sourceContent(e, digests)) restored++ else
+                        miss("sources")
+                } else if (preservedSource(now, before, b.get("sourceMetadata", k), digests)) preserved++ else miss("sources")
             }
             b.map("sources").keys().asSequence().filterNot { it in incoming }.forEach { k ->
-                if (!preservedSource(k, here[k], b.get("sources", k))) miss("sources")
+                if (!preservedSource(here[k], b.get("sources", k), b.get("sourceMetadata", k), digests)) miss("sources")
             }
         }
-    }
-
-    private fun preservedSource(key: String, row: SourceLedger.Entry?, before: String?): Boolean {
-        if (row == null || sourceContent(row, digests) != before) return false
-        val detail = b.get("sourceMetadata", key)
-        return detail == null || digests.sourceDetail(row) == detail
     }
 
     private fun events(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
@@ -197,4 +198,11 @@ internal fun watchLines(all: List<org.ecangi.agent.iaaa.watch.Watch>, digests: R
 private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
 
-private fun sourceContent(e: SourceLedger.Entry, digests: RestoreDigests): String = digests.hash(e.fetchedAt, e.httpCode, e.contentLength)
+private fun sourceContent(e: SourceLedger.Entry, digests: RestoreDigests): String = digests.hash(
+    e.fetchedAt, e.httpCode, e.contentLength)
+
+private fun preservedSource(row: SourceLedger.Entry?, before: String?, detail: String?,
+    digests: RestoreDigests): Boolean {
+    if (row == null || sourceContent(row, digests) != before) return false
+    return detail == null || digests.sourceDetail(row) == detail
+}

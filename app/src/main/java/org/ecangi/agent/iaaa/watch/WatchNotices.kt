@@ -19,16 +19,19 @@ internal object WatchNotices {
             Watch.Say.NOTHING -> null
             Watch.Say.FIRST -> title to tr("بدأتُ المراقبة. الحال الآن: %s", w.known?.words.orEmpty())
             Watch.Say.CHANGE -> title to step.news
-            Watch.Say.CANNOT_SEE -> title to (tr("حاولتُ %s مرات ولم أستطع رؤية الحال الآن. سأواصل المحاولة.", w.misses) +
+            Watch.Say.CANNOT_SEE -> title to (tr("حاولتُ %s مرات ولم أستطع رؤية الحال الآن. سأواصل المحاولة.",
+                w.misses) +
                 (w.known?.let { " " + tr("آخر ما رأيته: %s", it.words) } ?: ""))
-            Watch.Say.ENDED -> title to (tr("انتهت مدة المراقبة.") + (w.known?.let { " " + tr("آخر ما رأيته: %s", it.words) } ?: ""))
+            Watch.Say.ENDED -> title to (tr("انتهت مدة المراقبة.") +
+                (w.known?.let { " " + tr("آخر ما رأيته: %s", it.words) } ?: ""))
         }
     }
 
     /** False = Android refused the notice; a kind he switched off himself counts as settled. */
     fun say(context: Context, step: Watch.Step): Boolean {
         val (title, text) = words(step) ?: return true
-        return Notices.post(context, Notice(NoticeKind.WATCH, "watch-" + step.watch.id, title, text, NoticePlace.WATCH, step.watch.id,
+        return Notices.post(context, Notice(NoticeKind.WATCH, "watch-" + step.watch.id, title, text, NoticePlace.WATCH,
+            step.watch.id,
             occasion = step.watch.lookedAt.toString())).outcome != NoticeOutcome.BLOCKED
     }
 }

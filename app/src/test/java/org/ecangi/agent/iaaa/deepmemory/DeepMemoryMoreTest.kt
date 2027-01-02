@@ -136,7 +136,8 @@ class DeepMemoryMoreTest {
         val window = listOf(ChatMessage("user", "a", 42), ChatMessage("assistant", "b", 43))
         assertTrue(DeepMemory.key(window).startsWith("w2:"))
         assertEquals(DeepMemory.key(window), DeepMemory.key(window + ChatMessage("user", "later", 44)))
-        assertNotEquals(DeepMemory.key(window), DeepMemory.key(listOf(ChatMessage("user", "different", 42), window.last())))
+        assertNotEquals(DeepMemory.key(window), DeepMemory.key(listOf(ChatMessage("user", "different", 42),
+            window.last())))
         assertEquals(10, DeepMemory.RECENT)
     }
 }

@@ -88,26 +88,30 @@ internal class ScreenConsentCard(private val context: Context) {
 
     private fun card(act: ScreenAct, voice: VoiceInput, decide: (Boolean) -> Unit): View {
         val pad = px(context, DockStyle.PAD)
-        val heard = line("", DockStyle.SMALL_TEXT).apply { visibility = View.GONE; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val heard = line("", DockStyle.SMALL_TEXT).apply { visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val question = line(ScreenConsentText.question(act, appName(act.app)), DockStyle.TEXT)
         val words = ScrollView(context).apply {
             addView(question)
             if (question.text.length > MAX_TEXT)
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(context, DockStyle.ANSWER_MAX))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    px(context, DockStyle.ANSWER_MAX))
         }
         val buttons = LinearLayout(context).apply {
             addView(dockButton(context, tr("نعم")) { decide(true) })
             addView(dockButton(context, tr("لا")) { decide(false) })
             if (voice.available && VoiceInput.permitted(context))
                 addView(dockButton(context, tr("أجب بصوتك: نعم أو لا")) { listen(voice, heard, decide) })
-            (0 until childCount).forEach { getChildAt(it).filterTouchesWhenObscured = true }
+            for (i in 0 until childCount) getChildAt(i).filterTouchesWhenObscured = true
         }
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad); filterTouchesWhenObscured = true
             layoutDirection = View.LAYOUT_DIRECTION_LOCALE
-            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = px(context, DockStyle.CORNER).toFloat() }
+            background = GradientDrawable().apply { setColor(Color.WHITE)
+                cornerRadius = px(context, DockStyle.CORNER).toFloat() }
             addView(line(tr("Eagle يطلب إذنك"), DockStyle.SMALL_TEXT, Color.parseColor(DockStyle.BLUE)))
-            addView(words); addView(line(ScreenConsentText.warning(act), DockStyle.SMALL_TEXT)); addView(heard); addView(buttons)
+            addView(words); addView(line(ScreenConsentText.warning(act), DockStyle.SMALL_TEXT)); addView(heard)
+            addView(buttons)
         }
     }
 

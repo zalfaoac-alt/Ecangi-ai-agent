@@ -52,7 +52,8 @@ internal class ResearchTaskExecutor(private val provider: LLMProvider, private v
             ChatProject(spec.project) + SemanticSupport.turnElement(spec.turnId)) {
             val answer = DeepResearchEngine(replay.provider(provider), registered.getValue("web_search"),
                 registered.getValue("read_web_page"), arithmetic = registered.getValue("arithmetic"),
-                observationScope = task.id, lanes = LANES, watch = log?.let { LoggedWatch(it, replay::orders) } ?: WorkWatch.Silent,
+                observationScope = task.id, lanes = LANES, watch = log?.let { LoggedWatch(it, replay::orders) } ?:
+                    WorkWatch.Silent,
                 library = { asked -> replay.earlier { earlier(asked) } },
                 dispatch = { call ->
                     replay.dispatch(call) { request -> native.execute(request, policy, null) {} }

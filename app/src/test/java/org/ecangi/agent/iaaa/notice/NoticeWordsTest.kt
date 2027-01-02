@@ -8,7 +8,8 @@ import org.junit.Test
 
 class NoticeWordsTest {
     private val codes = listOf("POST_NOTIFICATIONS_DENIED", "NOTIFICATIONS_DISABLED", "REMINDER_CHANNEL_DISABLED",
-        "CHANNEL_DISABLED", "NOTIFICATION_SERVICE_UNAVAILABLE", "NOTIFICATION_STATUS_UNAVAILABLE", Notices.OWNER_OFF, "missed_phone_off", "subject_done",
+        "CHANNEL_DISABLED", "NOTIFICATION_SERVICE_UNAVAILABLE", "NOTIFICATION_STATUS_UNAVAILABLE", Notices.OWNER_OFF,
+            "missed_phone_off", "subject_done",
         "skipped_stopped", "NOTIFICATION_POST_FAILED:SecurityException")
 
     @Test fun noCodeNameReachesHim() = speaking("ar") {

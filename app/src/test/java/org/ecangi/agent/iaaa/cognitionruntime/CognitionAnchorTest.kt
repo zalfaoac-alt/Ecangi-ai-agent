@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa.cognitionruntime
 
 import org.ecangi.agent.iaaa.deepmemory.CommitGate
 import org.ecangi.agent.iaaa.improve.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -26,7 +29,8 @@ class CognitionAnchorTest {
         val dir = Files.createTempDirectory("cognition-no-anchor").toFile()
         val snapshots = File(dir, "snapshots").also { assertTrue(it.mkdir()) }
         val unsealed = CognitionAnchor(File(dir, "anchor.sealed"), CommitGate { false })
-        assertFalse(AnchoredFileJournal(snapshots, unsealed).initialize(ImprovementHistory.initialize(ControlledLab.baseline)))
+        assertFalse(AnchoredFileJournal(snapshots, unsealed).initialize(
+            ImprovementHistory.initialize(ControlledLab.baseline)))
         assertNull(openCognitionJournal(dir, CommitGate { false }))
         assertNull(openCognitionJournal(dir, CommitGate.ALWAYS))
         assertTrue(File(dir, "snapshots").listFiles()!!.isNotEmpty())

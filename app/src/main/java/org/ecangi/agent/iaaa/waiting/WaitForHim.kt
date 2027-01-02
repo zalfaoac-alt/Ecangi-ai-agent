@@ -17,10 +17,10 @@ internal class WaitForHim(private val waiting: WaitingActions) : ToolAuthorizati
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = false
 
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String {
-        if (!ApprovalPolicy.canWait(call.name)) return "APPROVAL_REQUIRED_OR_DENIED"
-        waiting.add(call.name, arguments, coroutineContext[PhoneIntents.Owner]?.text.orEmpty(),
-            coroutineContext[ActionTrail]?.after.orEmpty()) ?: return "APPROVAL_REQUIRED_OR_DENIED"
-        kept++
+        val kept = if (!ApprovalPolicy.canWait(call.name)) null else waiting.add(call.name, arguments,
+            coroutineContext[PhoneIntents.Owner]?.text.orEmpty(), coroutineContext[ActionTrail]?.after.orEmpty())
+        if (kept == null) return "APPROVAL_REQUIRED_OR_DENIED"
+        this.kept++
         return WaitingActions.CODE
     }
 }

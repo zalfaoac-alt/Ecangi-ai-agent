@@ -46,10 +46,12 @@ internal class ResearchRounds(
 
     /** [earlier]: what the library already holds on this subject, in words; empty when nothing. */
     suspend fun research(question: String, earlier: String = "") {
-        val draft = ResearchPlanPrompts.draft(calls.askAll(listOf(ResearchPlanPrompts.plan(question, earlier))).single())
+        val draft = ResearchPlanPrompts.draft(calls.askAll(listOf(ResearchPlanPrompts.plan(question, earlier)))
+            .single())
         draft.parts.ifEmpty { listOf(question) }.forEach { add(it) }
         if (draft.parts.isNotEmpty() && !over)
-            ResearchPlanPrompts.left(calls.askAll(listOf(ResearchPlanPrompts.forgotten(question, draft.parts))).single()).forEach { add(it) }
+            ResearchPlanPrompts.left(calls.askAll(listOf(ResearchPlanPrompts.forgotten(question, draft.parts)))
+                .single()).forEach { add(it) }
         if (draft.reread.isNotEmpty() && !over) again(question, draft.reread)
         finish(question)
     }
@@ -129,12 +131,14 @@ internal class ResearchRounds(
     }
 
     /** A search is worth its call only when a page can still be read after it. */
-    private fun affordable(): Int = ((limits.toolCalls.toLong() - calls.toolCalls + 1) / 2).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+    private fun affordable(): Int = ((limits.toolCalls.toLong() - calls.toolCalls + 1) / 2).coerceIn(
+        1L, Int.MAX_VALUE.toLong()).toInt()
 
     /** Keeps what the pages really say, under the part it answers. */
     private fun learn(look: Look, open: List<ResearchPlan.Part>, reply: String?) {
         val (said, followUps) = DeepResearchPrompts.parseExtract(reply)
-        val verified = said.mapNotNull { l -> verified(l, look.pages)?.let { it to (open.getOrNull(l.part - 1) ?: look.part) } }
+        val verified = said.mapNotNull { l -> verified(l, look.pages)?.let { it to (open.getOrNull(l.part - 1) ?:
+            look.part) } }
             // One passage may answer several parts: it is known once, and stands under each part it answers.
             .filter { (l, part) -> part.found.none { same(it, l) } }
         verified.forEach { (learning, part) ->
@@ -143,8 +147,10 @@ internal class ResearchRounds(
         }
         look.part.ideas += followUps
         val news = DeepResearchPrompts.news(reply)
-        // A part that gave something says what, also when the model wrote no line about it; one that gave nothing says nothing.
-        verified.firstOrNull()?.let { (learning, part) -> watch.found(part.ask, news?.first ?: learning.text, news?.second == true) }
+        // A part that gave something says what, also when the model wrote no line about it; one that gave nothing says
+        // nothing.
+        verified.firstOrNull()?.let { (learning, part) -> watch.found(part.ask, news?.first ?: learning.text,
+            news?.second == true) }
     }
 
     private fun same(a: DeepResearchEngine.Learning, b: DeepResearchEngine.Learning) =
@@ -165,7 +171,8 @@ internal class ResearchRounds(
         // A doubt about wording alone drops nothing: the quote then speaks for itself.
         val veto = ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), Year.now().value)
         return if (veto != null && !EvidenceDoubts.isWording(veto)) null
-        else l.copy(url = page.url, quote = quote, around = PagePieces.around(page.text, quote), about = page.about, unread = page.unread,
+        else l.copy(url = page.url, quote = quote, around = PagePieces.around(page.text, quote), about = page.about,
+            unread = page.unread,
             stated = veto == null && SemanticSupport.literallyStated(l.text, listOf(quote)))
     }
 
@@ -179,7 +186,8 @@ internal class ResearchRounds(
                 val hit = hits.optJSONObject(i)
                 val url = hit?.optString("url").orEmpty()
                 if (!url.startsWith("https://") || DeepResearchGate.urlKey(url)?.let(seen::add) != true) null
-                else ResearchPlanPrompts.Hit(url, hit?.optString("title").orEmpty(), hit?.optString("snippet").orEmpty())
+                else ResearchPlanPrompts.Hit(url, hit?.optString("title").orEmpty(), hit?.optString("snippet")
+                    .orEmpty())
             }
         }
         choose(question, looks.filter { it.hits.isNotEmpty() })

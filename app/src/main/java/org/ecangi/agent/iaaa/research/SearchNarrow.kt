@@ -7,7 +7,8 @@ internal object SearchNarrow {
     private val SITE = Regex("[a-z0-9-]+(\\.[a-z0-9-]+)+")
 
     fun site(raw: String): String =
-        raw.trim().lowercase().removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/')
+        raw.trim().lowercase().removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore(
+            '/')
             .takeIf { it.length <= 253 && SITE.matches(it) }.orEmpty()
 
     /** A day in the future would find nothing. */

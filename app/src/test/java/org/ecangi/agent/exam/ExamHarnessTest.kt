@@ -20,8 +20,9 @@ class ExamHarnessTest {
         val seen = mutableListOf<JSONArray>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             // The separate reading of his limits is not part of the script.
-            if ("limits HOW the assistant may work" in messages.getJSONObject(0).optString("content")) return ModelTurn("""{"limits":[]}""")
-            if ("statements that nobody can check" in messages.getJSONObject(0).optString("content")) return ModelTurn("""{"facts":[],"done":[]}""")
+            val first = messages.getJSONObject(0).optString("content")
+            if ("limits HOW the assistant may work" in first || "statements that nobody can check" in first)
+                return ModelTurn("""{"limits":[],"facts":[],"done":[]}""")
             seen += JSONArray(messages.toString())
             return turns.getOrNull(seen.size - 1) ?: throw java.io.IOException("script ended")
         }
@@ -72,7 +73,8 @@ class ExamHarnessTest {
         val sent = org.json.JSONObject().put("messages", org.json.JSONArray(listOf(m("system", "a"), m("system", "b"),
             m("user", "q"), m("system", "c")))).toString()
         val got = org.json.JSONObject(oneSystemMessage(sent)).getJSONArray("messages")
-        assertEquals(listOf("system", "user", "user"), (0 until got.length()).map { got.getJSONObject(it).getString("role") })
+        assertEquals(listOf("system", "user", "user"), (0 until got.length())
+            .map { got.getJSONObject(it).getString("role") })
         assertEquals("a\n\nb", got.getJSONObject(0).getString("content"))
         assertTrue(got.getJSONObject(2).getString("content").endsWith("\nc"))
         assertEquals(oneSystemMessage(sent), oneSystemMessage(oneSystemMessage(sent)))

@@ -69,7 +69,8 @@ object SemanticSupport {
 
     /** Verdicts per scope (turn id + tool records), the most recent [TURNS] scopes only; each holds at most [MAX]. */
     private val verdicts = object : LinkedHashMap<String, LinkedHashMap<String, Verdict>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LinkedHashMap<String, Verdict>>?) = size > TURNS
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LinkedHashMap<String, Verdict>>?) =
+            size > TURNS
     }
 
     internal fun key(claim: String, quotes: List<String>): String {
@@ -99,7 +100,9 @@ object SemanticSupport {
     private val ended = object : LinkedHashSet<String>() {}
     private const val ENDED = 256
 
-    /** Ends a turn (C5 final closure, C): its verdicts are dropped and later ones refused. Not suspending; idempotent. */
+    /**
+     * Ends a turn (C5 final closure, C): its verdicts are dropped and later ones refused. Not suspending; idempotent.
+     */
     fun forget(turnId: String) {
         if (turnId.isEmpty()) return
         synchronized(verdicts) {
@@ -119,7 +122,8 @@ private val marks = Regex("[\\p{Mn}\u0640]")
 private val TOKEN = Regex("(?<![\\p{L}\\p{N}])[-\u2212+]?\\d+(?:[.,]\\d+)*|[\\p{L}\\p{M}]+|\\p{N}+")
 private val WORDS = Regex("[\\p{L}\\p{M}]+")
 private val CJK = Regex("[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}]")
-private val NEGATION = Regex("(?<![\\p{L}])(?:not|no|never|none|nor|ne|pas|jamais|aucun\\p{L}*|nunca|nicht|kein\\p{L}*|" +
+private val NEGATION = Regex(
+    "(?<![\\p{L}])(?:not|no|never|none|nor|ne|pas|jamais|aucun\\p{L}*|nunca|nicht|kein\\p{L}*|" +
     "non|não|не|нет|değil|नहीं|لا|لم|لن|ليس|ليست|غير|نه|نیست)(?![\\p{L}])|n['’]t(?![\\p{L}])")
 
 private fun normal(text: String): String =

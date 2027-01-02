@@ -50,7 +50,8 @@ internal object CopiedText {
             if (run > longest) { longest = run; from = i }
             i += run
         }
-        return if (longest <= PASSAGE && total <= PER_PAGE) null else Copy(id, total, longest, said.subList(from, from + SHORTEST).joinToString(" "))
+        return if (longest <= PASSAGE && total <= PER_PAGE) null else
+            Copy(id, total, longest, said.subList(from, from + SHORTEST).joinToString(" "))
     }
 
     private fun same(a: List<String>, i: Int, b: List<String>, j: Int): Int {
@@ -59,11 +60,14 @@ internal object CopiedText {
         return n
     }
 
-    /** What goes back to the model, once. Whether a text is free to repeat is a matter of meaning: the model judges it. */
+    /**
+     * What goes back to the model, once. Whether a text is free to repeat is a matter of meaning: the model judges it.
+     */
     fun request(copies: List<Copy>): String? = if (copies.isEmpty()) null else buildString {
         appendLine("The answer repeats long passages of a page word for word:")
         copies.take(4).forEach { appendLine("- sourceId ${it.sourceId}: ${it.words} words, from \"${it.opening} …\"") }
-        append("A page's text belongs to its author. Say it in your own words with the same facts and citations, and keep at " +
+        append("A page's text belongs to its author. Say it in your own words with the same facts and citations, " +
+            "and keep at " +
             "most one or two short quotations, in quotation marks. Leave a passage as it is only when its text is free to " +
             "repeat (a law, an official decision, a very old work) or is the owner's own, and he asked for the text itself. " +
             "" + ChatPrompts.SAME_FORM)

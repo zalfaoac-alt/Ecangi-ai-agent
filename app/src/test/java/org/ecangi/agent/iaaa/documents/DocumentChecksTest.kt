@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.documents
 
 import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseBlocks
 import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseTable
-import org.junit.Assert.*
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

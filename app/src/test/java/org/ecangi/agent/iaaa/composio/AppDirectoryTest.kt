@@ -30,7 +30,8 @@ class AppDirectoryTest {
     @Test fun onlyAPlainHttpsPageIsOfferedAndInternalToolsAreNot() {
         fun page(url: String) = read(row("a", meta = "\"app_url\":\"$url\"")).apps.single().page
         assertEquals("https://notion.so/", page("https://notion.so"))
-        for (bad in listOf("http://notion.so", "javascript:alert(1)", "https://u:p@evil.example", "x")) assertNull(bad, page(bad))
+        for (bad in listOf("http://notion.so", "javascript:alert(1)", "https://u:p@evil.example", "x")) assertNull(
+            bad, page(bad))
         assertTrue(read(row("composio_search"), row("bad slug")).apps.isEmpty())
     }
 

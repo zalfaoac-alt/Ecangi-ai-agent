@@ -96,7 +96,8 @@ internal data class ActionEntry(
         private fun target(receipt: JSONObject?, arguments: JSONObject?): String {
             val app = receipt?.optString("toolkit").orEmpty().ifBlank { arguments?.optString("toolkit").orEmpty() }
             val server = receipt?.optString("server").orEmpty().ifBlank { arguments?.optString("server").orEmpty() }
-            return app.ifBlank { server }.filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+            return app.ifBlank { server }.filterNot { it.isISOControl() || Character.getType(
+                it) == Character.FORMAT.toInt() }
                 .take(MOST_NAME)
         }
 

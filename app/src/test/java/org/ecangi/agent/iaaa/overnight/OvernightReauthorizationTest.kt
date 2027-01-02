@@ -87,7 +87,8 @@ class OvernightReauthorizationTest {
         assertEquals(0, prompts)
         assertEquals(listOf("research first", "verify second"), tasks.list().single().steps.map { it.instruction })
         assertEquals(SpendMeter.DEEPSEEK, plan.snapshot().providers[tasks.list().single().id])
-        for (blocked in listOf(meter.copy(month = BUDGET), meter.copy(budget = null), meter.copy(unknownToday = true), null)) {
+        for (blocked in listOf(meter.copy(month = BUDGET), meter.copy(budget = null), meter.copy(unknownToday = true),
+            null)) {
             status = blocked
             val refusal = JSONObject(add.execute(args))
             assertFalse(refusal.getBoolean("success"))

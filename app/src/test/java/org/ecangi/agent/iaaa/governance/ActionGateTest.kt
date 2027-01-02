@@ -9,7 +9,10 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONObject
 
 import org.ecangi.agent.iaaa.governance.ActionGate.Request
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActionGateTest {
@@ -65,7 +68,8 @@ class ActionGateTest {
             override suspend fun execute(arguments: JSONObject) = "done".also { runs++ }
         }
         val run = org.ecangi.agent.iaaa.composio.ComposioRun(object : org.ecangi.agent.iaaa.ToolAuthorization {
-            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject) = answer.also { asked++ }
+            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject) =
+                answer.also { asked++ }
         })
         val gated = ActionGate.guard(tool, org.ecangi.agent.iaaa.ToolPermission.READ_ONLY)
         withContext(run + PhoneIntents.Owner("احذف الصور")) {

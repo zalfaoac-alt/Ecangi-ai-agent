@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.watch
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchWorkerTest {
@@ -15,7 +18,10 @@ class WatchWorkerTest {
         assertTrue(WatchWorker.due(listOf(a), 29).isEmpty())
     }
 
-    /** D2-07: Android may wake Eagle hours late; his end holds all the same, and comes without waiting for the next look. */
+    /**
+     * D2-07: Android may wake Eagle hours late; his end holds all the same, and comes without waiting for the next
+     * look.
+     */
     @Test fun aLateWakeAfterHisEndEndsTheWatchInsteadOfLooking() {
         val ends = a.copy(nextAt = 30, until = 40)
         assertFalse(ends.finished(35))

@@ -9,7 +9,8 @@ class ChatSuggestionsTest {
     private val long = "x".repeat(200)
 
     @Test fun parsesCleanQuestions() {
-        val raw = "1. ما هي رواتب المهندسين؟\n- كيف أقدّم على الوظيفة؟\n• \"Which cities pay best?\"\nNONE\n4) extra one\n"
+        val raw = "1. ما هي رواتب المهندسين؟\n- كيف أقدّم على الوظيفة؟\n• \"Which cities pay best?\"\nNONE\n4) " +
+            "extra one\n"
         assertEquals(listOf("ما هي رواتب المهندسين؟", "كيف أقدّم على الوظيفة؟", "Which cities pay best?"),
             ChatSuggestions.parse(raw, "q"))
     }

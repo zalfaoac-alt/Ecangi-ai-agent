@@ -9,7 +9,8 @@ internal object ComposioReadRetry {
     fun eligible(review: ComposioClient.Reviewed, first: ComposioFailure): Boolean =
         ComposioGate.effectiveTier(review.toolkit, review.slug, review.tier) == ComposioGate.Tier.READ_ONLY &&
             !review.showsChargeWarning && !ComposioMoney.acts(review.slug) &&
-            first.charge == null && (first.timedOut || first.httpStatus?.let { it in HTTP_SERVER_ERROR_FIRST..HTTP_SERVER_ERROR_LAST } == true)
+            first.charge == null && (first.timedOut || first.httpStatus?.let {
+                it in HTTP_SERVER_ERROR_FIRST..HTTP_SERVER_ERROR_LAST } == true)
 }
 
 private const val HTTP_SERVER_ERROR_FIRST = 500

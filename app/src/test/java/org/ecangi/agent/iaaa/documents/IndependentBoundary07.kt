@@ -6,7 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 class IndependentBoundary07 {
  private fun args(level:Any, status:Any?=null)=JSONObject().put("format","docx").put("title","synthetic")
-  .put("content",JSONObject().put("blocks",JSONArray().put(JSONObject().put("type","heading").put("text","title").put("level",level))))
+  .put("content",JSONObject().put("blocks",JSONArray().put(JSONObject().put("type","heading").put("text","title")
+      .put("level",level))))
   .apply{if(status!=null)put("status",status)}
  @Test fun fractionalAndWrongTypeHeadingLevelCannotSelectAnInteger(){
   val malformed=listOf(1.9,"2",true,JSONObject.NULL)

@@ -36,25 +36,37 @@ object MemorySearch {
     fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> =
         sessions.filterNot { it.trashed }.groupBy(ConversationIdentity::sessionKey).mapNotNull { (key, group) ->
             val session = group.singleOrNull() ?: return@mapNotNull null
-            val row = all.optJSONObject(key)?.takeIf { ConversationIdentity.verified(it, session.messages) } ?: return@mapNotNull null
-            row.optString("text").takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, BackupSecretValues.text(it), "summary:$key") }
+            val row = all.optJSONObject(key)?.takeIf { ConversationIdentity.verified(it, session.messages) } ?:
+                return@mapNotNull null
+            row.optString("text").takeIf { it.isNotBlank() }?.let {
+                Item(Kind.SUMMARY, BackupSecretValues.text(it), "summary:$key") }
         }
 
     /** Everything Eagle may search, from every store, read during a stable (not restoring) moment. */
-    suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> = gather(context, memory).items
+    suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> = gather(
+        context, memory).items
 
-    /** Every text that may be searched, his private facts and the plain rows of his chats included; false = not all could be read. */
-    internal suspend fun texts(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Pair<List<String>, Boolean> {
+    /**
+     * Every text that may be searched, his private facts and the plain rows of his chats included; false = not all
+     * could be read.
+     */
+    internal suspend fun texts(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Pair<List<String>,
+        Boolean> {
         val c = gather(context, memory)
         val store = DeepMemory.facts(context)
         val facts = store.all().map { it.text }
-        val chats = DeepMemory.conversationRows(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context), emptySet())
-        return (c.items.map { it.text } + facts + chats).distinct() to (!c.pending && c.unreadable.isEmpty() && store.damaged == null)
+        val chats = DeepMemory.conversationRows(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context),
+            emptySet())
+        return (c.items.map { it.text } + facts + chats).distinct() to (
+            !c.pending && c.unreadable.isEmpty() && store.damaged == null)
     }
 
     /** C3: what a search found, how it turned out, and which stores could not be read (never a silent empty result). */
     data class Retrieval(val outcome: KnowledgeAuthority.Outcome, val hits: List<Hit>, val unreadable: List<String>,
-                         /** C3-AUD-03: the saved notes read inside the same fenced moment as the health check (null = not read). */
+                         /**
+                          * C3-AUD-03: the saved notes read inside the same fenced moment as the health check (null =
+                          * not read).
+                          */
                          val notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null)
 
     private class Corpus(val items: List<Item>, val unreadable: List<String>, val pending: Boolean,
@@ -62,11 +74,13 @@ object MemorySearch {
                          val resolution: KnowledgeAuthority.Resolution? = null,
                          val notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null)
 
-    suspend fun retrieve(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String, limit: Int = 8): Retrieval {
+    suspend fun retrieve(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String, limit: Int =
+        8): Retrieval {
         val c = gather(context, memory, query)
         if (c.pending) return Retrieval(KnowledgeAuthority.Outcome.RESTORE_PENDING, emptyList(), c.unreadable)
         if (c.health.unavailable) return Retrieval(KnowledgeAuthority.Outcome.UNAVAILABLE, emptyList(), c.unreadable)
-        return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit).copy(notes = c.notes)
+        return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit).copy(
+            notes = c.notes)
     }
 
     /**
@@ -101,25 +115,37 @@ object MemorySearch {
             if (p.id !in open) undisclosed = true
             else if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
         }
-        val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable + KnowledgeAuthority.UNDISCLOSED) else health
+        val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable +
+            KnowledgeAuthority.UNDISCLOSED) else health
         val shown = out.mapNotNull { byRef[it.ref] }
         val conflicting = shown.any { it.id in res.conflictIds }
         val outcome = KnowledgeAuthority.outcome(shownHealth, shown, conflicting, out.any { it.kind != Kind.FACT })
         return Retrieval(outcome, out, shownHealth.unreadable)
     }
 
-    private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String = ""): Corpus {
-        val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name   // a chat in a project searches that project (CHT-20)
+    private fun sourceItem(e: org.ecangi.agent.iaaa.SourceLedger.Entry): Item {
+        val day = java.time.Instant.ofEpochSecond(e.fetchedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return Item(Kind.SOURCE, "${SecretFilter.mask(e.url)} (read $day)", "source:${e.sourceId}")
+    }
+
+    private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String =
+        ""): Corpus {
+        // a chat in a project searches that project (CHT-20)
+        val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name
         val items = ArrayList<Item>()
         val unreadable = ArrayList<String>()
-        if (MemoryBackup.restorePending(context)) return Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
+        if (MemoryBackup.restorePending(context)) return Corpus(
+            emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
         // C3-AUD-03: the notes are read inside the shared restore fence, with everything else (no read between a health
         // check and a restore that starts after it).
-        return MemoryBackup.stableLocalMemory(context, Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))) {
+        return MemoryBackup.stableLocalMemory(context, Corpus(emptyList(), unreadable, true, emptyList(),
+            KnowledgeAuthority.Health(restorePending = true))) {
             var notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null
             // C4-AUD-02: an old note holding a secret is never offered to the model.
-            runCatching { memory.recallAll().also { notes = it }.filterNot { org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
-                .forEach { items += Item(Kind.NOTE, BackupSecretValues.text("${it.key}: ${it.value}"), "note:${it.id}") } }
+            runCatching { memory.recallAll().also { notes = it }.filterNot {
+                org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
+                .forEach { items += Item(Kind.NOTE, BackupSecretValues.text("${it.key}: ${it.value}"),
+                    "note:${it.id}") } }
                 .onFailure { unreadable += "saved notes" }
             val facts = ArrayList<FactStore.Fact>()
             var resolution: KnowledgeAuthority.Resolution? = null
@@ -134,40 +160,45 @@ object MemorySearch {
                     // sensitive records are not offered for search.
                     // History is searchable too; a hit on it resolves to the current record (rank()).
                     // C4-AUD-03: facts derived from a note that is no longer in memory are not searched.
-                    val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, notes?.mapTo(HashSet()) { it.id })).also { resolution = it }
+                    val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, notes?.mapTo(HashSet()) {
+                        it.id })).also { resolution = it }
                     res.searchable.filter { !it.sensitive }.forEach { f ->
                         facts += f
                         items += Item(Kind.FACT, f.text, "fact:${f.id}")
                     }
                 }.onFailure { unreadable += "facts" }
                 runCatching {
-                    val sessions = ChatProject.searched(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context), chatProject)
+                    val sessions = ChatProject.searched(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(
+                        context), chatProject)
                     if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable) unreadable += "conversations"
                     val summaries = DeepMemory.summaries(context)
                     items += summaryItems(summaries.toJson(), sessions)
                     if (summaries.damaged) unreadable += "conversation summaries"
                     // C3-AUD-05: a conversation excerpt is referenced by its conversation id and message time.
-                    sessions.forEach { chat -> DeepMemory.conversationRefs(listOf(chat), emptySet()).forEach { (ref, row) ->
+                    sessions.forEach { chat -> DeepMemory.conversationRefs(listOf(chat), emptySet()).forEach {
+                        (ref, row) ->
                         items += Item(Kind.CONVERSATION, ChatProject.labelled(row, chat.project), ref) } }
                     val live = sessions.filterNot { it.trashed }.mapTo(HashSet()) { it.id }
-                    runCatching { ThreadLedger.of(context).visible(chatProject?.ifEmpty { null }).map { it.within(live) }
-                        .filter { it.lines.isNotEmpty() }.forEach { items += Item(Kind.TOPIC, ChatProject.labelled(TopicContext.text(it), it.project), "topic:${it.id}") } }
+                    runCatching { ThreadLedger.of(context).visible(chatProject?.ifEmpty { null }).map {
+                        it.within(live) }
+                        .filter { it.lines.isNotEmpty() }.forEach {
+                            items += Item(Kind.TOPIC, ChatProject.labelled(TopicContext.text(it), it.project),
+                            "topic:${it.id}") } }
                         .onFailure { unreadable += "topic cards" }
                 }.onFailure { unreadable += "conversations" }
             }
             runCatching {
                 org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                     .filter { chatProject.isNullOrEmpty() || ChatProject.sameScope(it.name, chatProject) }
-                    .forEach { items += Item(Kind.PROJECT, org.ecangi.agent.iaaa.projects.ProjectStore.brief(it), "project:${it.id}") }
+                    .forEach { items += Item(Kind.PROJECT, org.ecangi.agent.iaaa.projects.ProjectStore.brief(it),
+                        "project:${it.id}") }
             }.onFailure { unreadable += "projects" }
             runCatching {
-                org.ecangi.agent.iaaa.SourceLedger(context.filesDir).list().forEach {
-                    val day = java.time.Instant.ofEpochSecond(it.fetchedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    items += Item(Kind.SOURCE, "${SecretFilter.mask(it.url)} (read $day)", "source:${it.sourceId}")
-                }
+                org.ecangi.agent.iaaa.SourceLedger(context.filesDir).list().mapTo(items, ::sourceItem)
             }.onFailure { unreadable += "sources" }
             Corpus(items, unreadable, false, facts, KnowledgeAuthority.Health(
-                unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE, corrupted = corrupted, unreadable = unreadable),
+                unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE, corrupted = corrupted,
+                    unreadable = unreadable),
                 resolution ?: KnowledgeAuthority.resolve(facts), notes)
         }
     }

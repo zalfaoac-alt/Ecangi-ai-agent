@@ -101,7 +101,8 @@ class FactRestoreCasesTest {
                 val now = x.after.filterIndexed { n, _ -> n != at } + listOfNotNull(bad)
                 // His same words in general stand for the one of a project: only then may that one be absent.
                 val covered = bad == null && now.any { it.project.isEmpty() && !it.trashed && it.text == f.text }
-                if (!covered && missing(x, now) == 0) unseen += "seed $seed bad=$bad\n mine ${x.mine}\n sent ${x.sent}\n now $now"
+                if (!covered && missing(x,
+                    now) == 0) unseen += "seed $seed bad=$bad\n mine ${x.mine}\n sent ${x.sent}\n now $now"
             }
         }
         assertTrue(tried > RUNS)

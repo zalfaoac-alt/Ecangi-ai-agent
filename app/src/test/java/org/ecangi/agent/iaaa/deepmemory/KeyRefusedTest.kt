@@ -35,7 +35,8 @@ class KeyRefusedTest {
 
     @Before fun setup() { reset(); DeviceKey.override = { key } }
     @After fun cleanup() { reset(); DeviceKey.override = null }
-    private fun reset() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; SecureJson.acknowledgedAt = 0 }
+    private fun reset() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.acknowledgedAt = 0 }
 
     @Test fun aRefusalIsSaidAtOnceAndAsOne() {
         var asked = 0
@@ -86,7 +87,8 @@ class KeyRefusedTest {
         assertThrows(KeyRefused::class.java) { SecureJson.text(loose) }
         assertThrows(SecureJson.Damaged::class.java) { SecureJson.write(loose, older) }
         assertThrows(KeyRefused::class.java) {
-            ArchiveFiles.passphrase(File(tmp.root, "archive-key.enc").apply { key.refuses = false; ArchiveFiles.passphrase(this, key); key.refuses = true }, key)
+            ArchiveFiles.passphrase(File(tmp.root, "archive-key.enc").apply { key.refuses = false
+                ArchiveFiles.passphrase(this, key); key.refuses = true }, key)
         }
         key.refuses = false
         assertEquals(names + "archive-key.enc", tmp.root.list()!!.toSet())

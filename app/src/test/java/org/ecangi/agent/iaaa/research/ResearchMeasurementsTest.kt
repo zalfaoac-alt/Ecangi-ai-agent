@@ -47,25 +47,30 @@ class ResearchMeasurementsTest {
     private class Script(private val fixtures: List<Fixture>, private val requestCounter: Boolean,
                          private val judges: Boolean) : LLMProvider {
         var report: String? = null
+        private fun searches(): String = JSONObject().put("queries", JSONArray().apply {
+            put(JSONObject().put("query", "port official statistics").put(
+                "goal", "Establish original port statistics"))
+            put(JSONObject().put("query", "port operating reports").put(
+                "goal", "Establish operating measurements"))
+            if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put(
+                "goal", "Test whether recovery extends beyond transit").put("purpose", "counter"))
+        }).toString()
+
+        private fun learnings(input: String): String = JSONObject().put("learnings", JSONArray().apply {
+            for (f in fixtures.filter { input.contains(it.url) }) {
+                for (v in f.facts) put(JSONObject().put("sourceId", f.id).put("text", v.quote).put("quote", v.quote)
+                    .put("measurement", JSONObject().put("original", true).put("originQuote", f.origin)
+                        .put("scope", v.scope).put("period", v.year).put("value", v.value).put("unit", v.unit)))
+                f.counter?.let { put(JSONObject().put("sourceId", f.id).put("text", it).put("quote", it)) }
+            }
+        }).toString()
+
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val input = messages.getJSONObject(messages.length() - 1).getString("content")
             val a = fixtures[0]; val b = fixtures[1]; val c = fixtures[2]; val d = fixtures[3]
             return ModelTurn(when {
-                input.contains("Write the web searches") -> JSONObject().put("queries", JSONArray().apply {
-                    put(JSONObject().put("query", "port official statistics").put("goal", "Establish original port statistics"));
-                        put(JSONObject().put("query", "port operating reports").put("goal", "Establish operating measurements"))
-                    if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("goal", "Test whether recovery extends beyond transit").put("purpose",
-                        "counter"))
-                }).toString()
-                input.contains("Extract every learning") -> JSONObject().put("learnings", JSONArray().apply {
-                    for (f in fixtures.filter { input.contains(it.url) }) {
-                        for (v in f.facts) put(JSONObject().put("sourceId", f.id).put("text", v.quote).put("quote",
-                            v.quote)
-                            .put("measurement", JSONObject().put("original", true).put("originQuote", f.origin)
-                                .put("scope", v.scope).put("period", v.year).put("value", v.value).put("unit", v.unit)))
-                        f.counter?.let { put(JSONObject().put("sourceId", f.id).put("text", it).put("quote", it)) }
-                    }
-                }).toString()
+                input.contains("Write the web searches") -> searches()
+                input.contains("Extract every learning") -> learnings(input)
                 judges && "Judge the state" in input -> """{"parts":[{"n":1,"state":"answered"}]}"""
                 "Split the request" in input || "Judge the state" in input || "EAGLE_GOAL_REVIEW" in input -> "{}"
                 "Which of these pages" in input -> """{"read":[1,2,3,4]}"""
@@ -136,7 +141,8 @@ class ResearchMeasurementsTest {
     @Test fun sameScopeConflictingPrimarySourcesRemainUnresolved() = runBlocking {
         val (answer, model) = execute(conflict = true)
         assertEquals(DeepResearchGate.Status.COMPLETE, answer.researchEvidence!!.status)
-        assertTrue("the writer is given both", listOf("120,000", "110,000", "Proven disagreements").all { it in model.report!! })
+        assertTrue("the writer is given both", listOf("120,000", "110,000", "Proven disagreements")
+            .all { it in model.report!! })
         val text = JSONObject(answer.text).getString("answer")
         assertTrue(text.contains("Sources disagree"))
         for (required in listOf("120,000", "110,000", "20 %", "10 %", "Port regulator office",
@@ -173,29 +179,38 @@ class ResearchMeasurementsTest {
 
     /** Both figures somewhere in the text are not enough: each must stand beside the one who says it. */
     @Test fun aFigureWithoutItsSourceOrUnderTheWrongOneIsShownWithWhoSaysIt() {
-        fun row(publisher: String, value: String) = ResearchMeasurements.Row("Exports", "tonnes", "2026", value, value.toBigDecimal(),
+        fun row(publisher: String, value: String) = ResearchMeasurements.Row(
+            "Exports", "tonnes", "2026", value, value.toBigDecimal(),
             publisher, "https://$publisher.example/", publisher, "Exports, 2026: $value tonnes")
         val group = listOf(listOf(row("customs", "120"), row("port", "110")))
-        fun shown(answer: String) = JSONObject(ResearchMeasurements.withBothSides(JSONObject().put("answer", answer).put("citations", JSONArray()
-            .put(JSONObject().put("n", 1).put("sourceId", "customs").put("quote", "x")).put(JSONObject().put("n", 2).put("sourceId", "port")
+        fun shown(answer: String) = JSONObject(ResearchMeasurements.withBothSides(JSONObject().put("answer", answer)
+            .put("citations", JSONArray()
+            .put(JSONObject().put("n", 1).put("sourceId", "customs").put("quote", "x")).put(
+                JSONObject().put("n", 2).put("sourceId", "port")
                 .put("quote", "y"))).toString(), group, emptyList(), "en")).getString("answer")
-        for (fair in listOf("It was 120 [1]. The other office says 110 [2].", "The customs say 120. The port says 110."))
+        for (fair in listOf("It was 120 [1]. The other office says 110 [2].",
+            "The customs say 120. The port says 110."))
             assertEquals(fair, shown(fair))
-        for (unfair in listOf("It was 120 or 110.", "It was 110 [1]. Others say 120 [2].", "It was 120 [1]. Some say 110."))
-            assertTrue(unfair, "Sources disagree" in shown(unfair) && "- port: Exports, 2026: 110 tonnes" in shown(unfair))
+        for (unfair in listOf("It was 120 or 110.", "It was 110 [1]. Others say 120 [2].",
+            "It was 120 [1]. Some say 110."))
+            assertTrue(unfair, "Sources disagree" in shown(unfair) &&
+                "- port: Exports, 2026: 110 tonnes" in shown(unfair))
     }
 
     /** Dot M5-23, M5-25, M5-26. */
     @Test fun aThirdMoreIsCountedToEightPlacesAndTwoFiguresStandApart() = runBlocking {
-        fun row(publisher: String, year: String, value: String, id: String) = ResearchMeasurements.Row("Throughput", "tons", year, value,
+        fun row(publisher: String, year: String, value: String, id: String) = ResearchMeasurements.Row(
+            "Throughput", "tons", year, value,
             java.math.BigDecimal(value), publisher, "https://$id.example/r", id, "Throughput for $year: $value tons.")
-        val (before, a, b) = Triple(row("Port", "2025", "3", "p1"), row("Port", "2026", "4", "p1"), row("Ministry", "2026", "5", "m1"))
+        val (before, a, b) = Triple(row("Port", "2025", "3", "p1"), row("Port", "2026", "4", "p1"),
+            row("Ministry", "2026", "5", "m1"))
         val arithmetic = ArithmeticNativeTool()
         val changes = ResearchMeasurements.changes(listOf(before, a)) { args ->
             ReturnedToolResult.record(NativeToolCall("c", "arithmetic", args.toString()), arithmetic.execute(args)) }
         assertEquals("33.33333333", changes.single().percent)
         val told = ResearchMeasurements.told(listOf(listOf(a, b)))
-        assertTrue(told, told.endsWith("\nPort: Throughput, 2026: 4 tons (p1) | Ministry: Throughput, 2026: 5 tons (m1)"))
+        assertTrue(told, told.endsWith(
+            "\nPort: Throughput, 2026: 4 tons (p1) | Ministry: Throughput, 2026: 5 tons (m1)"))
         val shown = JSONObject(ResearchMeasurements.withBothSides("""{"answer":"Busy.","citations":[]}""", listOf(listOf(a, b)), changes, "en"))
         assertTrue(shown.getString("answer"), shown.getString("answer").endsWith(
             "period:\n- Port: Throughput, 2026: 4 tons (33.33333333 %) [1]\n- Ministry: Throughput, 2026: 5 tons [2]"))

@@ -19,7 +19,8 @@ internal class SkillTool(private val store: () -> SkillStore) : NativeTool {
         val all = store().all()
         val one = all.firstOrNull { it.id == id }
         return when {
-            id.isEmpty() -> JSONObject().put("status", "ok").put("ways", JSONArray(all.map { brief(it).put("id", it.id) }))
+            id.isEmpty() -> JSONObject().put("status", "ok").put(
+                "ways", JSONArray(all.map { brief(it).put("id", it.id) }))
             one == null -> JSONObject().put("status", "error").put("reason", "no way with this id")
             else -> brief(one).put("status", "ok").put("steps", JSONArray(one.steps)).put("avoid", JSONArray(one.avoid))
         }.toString()
@@ -27,14 +28,17 @@ internal class SkillTool(private val store: () -> SkillStore) : NativeTool {
 
     private fun brief(s: Skill) = JSONObject().put("title", s.title).put("when", s.whenToUse).put("worked", s.worked)
         .put("failed", s.failed).put("state", when (s.state) {
-            Skill.State.TRIAL -> "on trial: it worked once"; Skill.State.PROVEN -> "proven"; Skill.State.ASIDE -> "put aside: it failed" })
+            Skill.State.TRIAL -> "on trial: it worked once"; Skill.State.PROVEN -> "proven"
+                Skill.State.ASIDE -> "put aside: it failed" })
 
     companion object {
         const val NAME = "use_skill"
 
         /** Shown before the mind answers; it decides by meaning whether one fits. */
-        fun hint(all: List<Skill>): String? = all.filter { it.state != Skill.State.ASIDE }.sortedByDescending { it.used }
-            .takeIf { it.isNotEmpty() }?.joinToString("\n", "WAYS THAT WORKED BEFORE (if his request is of the same kind as one, " +
+        fun hint(all: List<Skill>): String? = all.filter { it.state != Skill.State.ASIDE }.sortedByDescending {
+            it.used }
+            .takeIf { it.isNotEmpty() }?.joinToString(
+                "\n", "WAYS THAT WORKED BEFORE (if his request is of the same kind as one, " +
                 "open it with $NAME before you start):\n") { "- id ${it.id} · ${it.title} · ${it.whenToUse}" }
     }
 }

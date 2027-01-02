@@ -66,7 +66,8 @@ class RichAnswerTest {
     @Test fun sourceNotesAppearOnlyWhenThereIsSomethingToSay() {
         val s = org.ecangi.agent.iaaa.cite.SourceGroups.Support.entries.associateWith { sourceNotes(it, false).size }
         org.junit.Assert.assertEquals(listOf(0, 1, 1, 1, 0), s.values.toList())
-        org.junit.Assert.assertEquals(1, sourceNotes(org.ecangi.agent.iaaa.cite.SourceGroups.Support.OVERLAP, false).size)
+        org.junit.Assert.assertEquals(1, sourceNotes(org.ecangi.agent.iaaa.cite.SourceGroups.Support.OVERLAP, false)
+            .size)
         org.junit.Assert.assertEquals(1, sourceNotes(org.ecangi.agent.iaaa.cite.SourceGroups.Support.SEVERAL,
             true).size)
     }

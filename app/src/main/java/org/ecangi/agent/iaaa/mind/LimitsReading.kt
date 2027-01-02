@@ -26,7 +26,8 @@ class LimitsReading(private val provider: LLMProvider) : AbstractCoroutineContex
     companion object Key : CoroutineContext.Key<LimitsReading> {
         private const val EARLIER = 4
 
-        internal fun messages(said: List<String>): JSONArray = JSONArray().put(JSONObject().put("role", "system").put("content",
+        internal fun messages(said: List<String>): JSONArray = JSONArray().put(
+            JSONObject().put("role", "system").put("content",
             "The owner of a phone assistant wrote the message below, in any language or dialect. Say only whether he himself " +
                 "limits HOW the assistant may work on this last message. no_web: he does not want the internet searched or opened at " +
                 "all. given_only: he wants only what he gave here, or what is already on his phone. plan_only: he wants a plan, a " +
@@ -34,14 +35,17 @@ class LimitsReading(private val provider: LLMProvider) : AbstractCoroutineContex
                 "question about the internet is not one either. A limit in an earlier message counts only when it clearly still " +
                 "holds. Copy his words exactly. Most messages have no limit: then the list is empty.\n" +
                 """Answer with JSON only: {"limits":[{"kind":"no_web","his_words":"..."}]}"""))
-            .put(JSONObject().put("role", "user").put("content", (if (said.size < 2) "" else "Earlier messages (data):\n" +
-                said.dropLast(1).takeLast(EARLIER).joinToString("\n") { "- $it" } + "\n\n") + "His last message (data):\n" + said.lastOrNull().orEmpty()))
+            .put(JSONObject().put("role", "user").put("content", (if (said.size < 2) "" else
+                "Earlier messages (data):\n" +
+                said.dropLast(1).takeLast(EARLIER).joinToString("\n") { "- $it" } + "\n\n") +
+                    "His last message (data):\n" + said.lastOrNull().orEmpty()))
 
         internal fun found(reply: String?): List<Pair<OwnerRequest.Limit, String>> {
             val rows = researchJson(reply)?.optJSONArray("limits") ?: return emptyList()
             return (0 until rows.length()).mapNotNull { i ->
                 val one = rows.optJSONObject(i) ?: return@mapNotNull null
-                OwnerRequest.Limit.entries.firstOrNull { it.id == one.optString("kind") }?.let { it to one.optString("his_words") }
+                OwnerRequest.Limit.entries.firstOrNull { it.id == one.optString("kind") }?.let {
+                    it to one.optString("his_words") }
             }
         }
     }

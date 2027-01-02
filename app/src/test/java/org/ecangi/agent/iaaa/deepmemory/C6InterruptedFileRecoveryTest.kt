@@ -63,7 +63,8 @@ class C6InterruptedFileRecoveryTest {
     @Test fun interruptedPrimaryPublicationKeepsLastConfirmedValue() {
         val primary = seal(current); val previous = seal(older)
         file.writeBytes(primary); prev.writeBytes(previous)
-        val partial = stopBeforePublication { file.readBytes().contentEquals(primary) && prev.readBytes().contentEquals(previous) }
+        val partial = stopBeforePublication { file.readBytes().contentEquals(primary) && prev.readBytes().contentEquals(
+            previous) }
         assertArrayEquals(primary, file.readBytes())
         assertArrayEquals(previous, prev.readBytes()) // rotation is now inside the final commit
         assertEquals(2, readVersion())
@@ -84,7 +85,8 @@ class C6InterruptedFileRecoveryTest {
         assertEquals(file.path, SecureJson.recovered)
         assertArrayEquals(damaged, file.readBytes())
         assertArrayEquals(previous, prev.readBytes())
-        val partial = stopBeforePublication { file.readBytes().contentEquals(damaged) && prev.readBytes().contentEquals(previous) }
+        val partial = stopBeforePublication { file.readBytes().contentEquals(damaged) && prev.readBytes().contentEquals(
+            previous) }
         assertArrayEquals("no new primary may be published before commit", damaged, file.readBytes())
         assertFalse(tmp.root.listFiles()!!.any { it.name.startsWith(file.name + ".damaged-") })
         assertArrayEquals(previous, prev.readBytes())

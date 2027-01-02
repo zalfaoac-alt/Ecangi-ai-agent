@@ -23,7 +23,8 @@ class ChatInternalTextTest {
     }
 
     @Test fun theModelThatWasAskedTwiceNeverLooksLikeAConnectionFault() {
-        val text = said(ProviderFailure.Unavailable("Provider request outcome is uncertain; no automatic retry or switch."))
+        val text = said(ProviderFailure.Unavailable(
+            "Provider request outcome is uncertain; no automatic retry or switch."))
         assertTrue(text, text.contains("لم أكرره"))
     }
 
@@ -32,7 +33,8 @@ class ChatInternalTextTest {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "src/main/java/org/ecangi/agent/iaaa") }.first { it.isDirectory }
         val refusal = Regex("(?:Unavailable|BudgetReached)\\((?:[A-Za-z.]+, )?\\s*\"([^\"$]+)\"")
-        val found = listOf("provider", "spend", "deepmemory").flatMap { File(root, it).walkTopDown().filter(File::isFile) }
+        val found = listOf("provider", "spend", "deepmemory").flatMap {
+            File(root, it).walkTopDown().filter(File::isFile) }
             .flatMap { file -> refusal.findAll(file.readText()).map { it.groupValues[1] } }.distinct()
         assertTrue("the scan must see them: $found", found.size >= 10)
         found.forEach { assertFalse("$it -> ${said(ProviderFailure.Unavailable(it))}",

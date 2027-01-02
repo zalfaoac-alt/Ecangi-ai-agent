@@ -29,12 +29,15 @@ class ShortAnswer : CipherSpi() {
     private val real = Cipher.getInstance(GCM, "SunJCE")
     override fun engineUpdate(input: ByteArray, from: Int, size: Int): ByteArray? = real.update(input, from, size)
     override fun engineDoFinal(input: ByteArray?, from: Int, size: Int): ByteArray =
-        (if (input == null) real.doFinal() else real.doFinal(input, from, size)).let { it.copyOf(minOf(it.size, gives)) }
+        (if (input == null) real.doFinal() else real.doFinal(input, from, size)).let {
+            it.copyOf(minOf(it.size, gives)) }
     override fun engineUpdate(i: ByteArray, f: Int, n: Int, o: ByteArray, at: Int) = error("unused")
     override fun engineDoFinal(i: ByteArray, f: Int, n: Int, o: ByteArray, at: Int) = error("unused")
     override fun engineInit(mode: Int, key: Key, random: SecureRandom?) = real.init(mode, key)
-    override fun engineInit(mode: Int, key: Key, spec: AlgorithmParameterSpec?, random: SecureRandom?) = real.init(mode, key, spec)
-    override fun engineInit(mode: Int, key: Key, params: AlgorithmParameters?, random: SecureRandom?) = real.init(mode, key, params)
+    override fun engineInit(mode: Int, key: Key, spec: AlgorithmParameterSpec?, random: SecureRandom?) = real.init(
+        mode, key, spec)
+    override fun engineInit(mode: Int, key: Key, params: AlgorithmParameters?, random: SecureRandom?) = real.init(
+        mode, key, params)
     override fun engineSetMode(mode: String) = Unit
     override fun engineSetPadding(padding: String) = Unit
     override fun engineGetBlockSize() = real.blockSize

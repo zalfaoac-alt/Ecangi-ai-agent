@@ -73,7 +73,6 @@ internal object DocumentContentVerifier {
     private class JsonComparison(private val input: String) {
         private var at = 0
         private val number = Regex("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
-        private fun fail(): Nothing = throw IllegalArgumentException("محتوى JSON لا يطابق الطلب")
         private fun space() { while (at < input.length && input[at] in " \t\r\n") at++ }
         private fun take(ch: Char): Boolean {
             space()
@@ -157,3 +156,5 @@ internal object DocumentContentVerifier {
         }
     }
 }
+
+private fun fail(): Nothing = throw IllegalArgumentException("محتوى JSON لا يطابق الطلب")

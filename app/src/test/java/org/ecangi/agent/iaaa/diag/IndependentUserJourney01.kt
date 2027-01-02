@@ -19,8 +19,10 @@ class IndependentUserJourney01 {
        okhttp3.Request.Builder().url("https://api.exa.ai/search").header("x-api-key","synthetic-audit-key").build())!!
    assertFalse(ServiceCredentialCheck.verifiedSearch("exa","/search",200,body))
    callback(ServiceCredentialCheck.fromHttp(200),ServiceCredentialCheck.Basis.REQUEST_HTTP)
-   println("synthetic application error exists=${org.json.JSONObject(body).opt("success")==false}, recorded=${store.validation()}")
-   assertNotEquals("A bare HTTP success does not prove authentication",ServiceCredentialCheck.Status.AUTHORIZED,store.validation()?.atTime(System.currentTimeMillis()))
+   println("synthetic application error " +
+       "exists=${org.json.JSONObject(body).opt("success")==false}, recorded=${store.validation()}")
+   assertNotEquals("A bare HTTP success does not prove " +
+       "authentication",ServiceCredentialCheck.Status.AUTHORIZED,store.validation()?.atTime(System.currentTimeMillis()))
   } finally {GroqKeyStore.testStorage=null}
  }
  @Test fun actualTypedMetadataRemainsAccepted(){

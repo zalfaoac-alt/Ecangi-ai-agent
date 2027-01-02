@@ -9,7 +9,9 @@ import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.*
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
@@ -57,7 +59,8 @@ class OmittedRestorePreservationTest {
         assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, actual(original), baseline).missing)
         val result = MemoryRestoreVerification.verify(input, actual(local()), baseline)
         for (section in listOf("usage days", "local reminders", "promises", "settings", "provider settings"))
-            assertTrue("$section missing but reported as verified: ${result.missing}", result.missing.any { it.startsWith(section) })
+            assertTrue("$section missing but reported as verified: ${result.missing}",
+                result.missing.any { it.startsWith(section) })
     }
 
     @Test fun omittedInputCannotExcuseMissingReadbackOfCapturedLedgers() {
@@ -69,8 +72,10 @@ class OmittedRestorePreservationTest {
     @Test fun anEmptyCapturedNotesStoreStillRequiresReadableFinalSnapshot() {
         val notes = SovereignMemory.Snapshot(emptyList(), emptyList())
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(null, notes))
-        assertTrue(MemoryRestoreVerification.verify(input, actual(null), baseline).missing.any { it.startsWith("explicit notes") })
-        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, actual(null, notes), baseline).missing)
+        assertTrue(MemoryRestoreVerification.verify(input, actual(null), baseline).missing.any {
+            it.startsWith("explicit notes") })
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, actual(null, notes), baseline)
+            .missing)
     }
 
     @Test fun emptyIncomingExtrasStillDetectLocalReminderAndPromiseLoss() {
@@ -78,13 +83,15 @@ class OmittedRestorePreservationTest {
         val empty = BackupExtras.Parsed(emptyMap(), emptyList(), emptyList(), emptyMap(), emptyList())
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(original), incoming = empty)
         val result = MemoryRestoreVerification.verify(
-            MemoryRestoreInput(JSONArray(), JSONObject(), emptyList(), JSONArray(), extras = empty), actual(local()), baseline)
+            MemoryRestoreInput(JSONArray(), JSONObject(), emptyList(), JSONArray(), extras = empty), actual(local()),
+                baseline)
         assertTrue(result.missing.toString(), result.missing.any { it.startsWith("local reminders") })
         assertTrue(result.missing.toString(), result.missing.any { it.startsWith("promises") })
     }
     @Test fun anAlreadyUnreadableOmittedSettingDoesNotPreventOtherRecoveryButIsNeverCertified() {
         val access = object : BackupExtras.SettingsAccess {
-            override fun read(store: String, key: String): Any? = throw java.io.IOException("synthetic unavailable store")
+            override fun read(store: String, key: String): Any? = throw java.io.IOException(
+                "synthetic unavailable store")
             override fun writeIfAbsent(store: String, key: String, value: Any) = error("must not write")
         }
         val store = BackupExtras.Stores.of(temp.newFolder(), access)
@@ -121,7 +128,8 @@ class OmittedRestorePreservationTest {
         val captured = MemoryRestoreVerification.Baseline.capture(world, attemptedNotes = true)
         val oldJson = JSONObject(captured.encode())
         listOf("notes", "noteTombstones", "localSchedules", "promises", "usage", "sources", "sourceMetadata",
-            "events", "eventTimes", "decisions", "learned", "settings", DynamicProviderBackup.FIELD).forEach { oldJson.remove(it) }
+            "events", "eventTimes", "decisions", "learned", "settings", DynamicProviderBackup.FIELD).forEach {
+                oldJson.remove(it) }
         val old = MemoryRestoreVerification.Baseline(oldJson)
         val checkpoint = File(temp.root, "old-baseline.enc")
         MemoryRestoreVerification.Baseline.write(checkpoint, old)

@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.library.LibraryKeeper
 import org.ecangi.agent.iaaa.library.LibraryRow
 import org.ecangi.agent.iaaa.library.ResearchLibrary
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -20,8 +21,10 @@ internal object EarlierResearch {
     private const val WORDS = 4_000
 
     fun of(library: ResearchLibrary, question: String, project: String?): String = runCatching {
-        LibraryKeeper.near(library.find(question, LOOKED_AT, project), question).filterNot { it.personal }.mapIndexedNotNull { i, row ->
-            library.item(row.id)?.let { item -> words(row, if (i < NAMED) item.report else "", item.facts.map { it.url }) }
+        LibraryKeeper.near(library.find(question, LOOKED_AT, project), question).filterNot { it.personal }
+            .mapIndexedNotNull { i, row ->
+            library.item(row.id)?.let { item -> words(row, if (i < NAMED) item.report else "", item.facts.map {
+                it.url }) }
                 ?.also { if (i < NAMED) library.used(row.id) }
         }.joinToString("\n\n")
     }.getOrDefault("")
@@ -32,10 +35,12 @@ internal object EarlierResearch {
 
     /** In a chat the library is one of the tools; a phone without it simply begins on the web. */
     suspend fun of(tool: NativeTool?, question: String): String {
-        tool ?: return ""
+        if (tool == null) return ""
         return try {
-            val rows = JSONObject(tool.execute(JSONObject().put("query", question))).optJSONArray("researches") ?: return ""
-            (0 until rows.length()).mapNotNull { opened(tool, rows.getJSONObject(it).getString("id"), it < NAMED) }.joinToString("\n\n")
+            val rows = JSONObject(tool.execute(JSONObject().put("query", question))).optJSONArray("researches")
+                ?: JSONArray()
+            (0 until rows.length()).mapNotNull { opened(tool, rows.getJSONObject(it).getString("id"), it < NAMED) }
+                .joinToString("\n\n")
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { "" }
     }
 

@@ -69,7 +69,8 @@ class C3AuthorityTest {
 
     @Test fun reasonContextReceivesOnlyScopedConfirmedCurrentFactsAndNeverOnUnhealthyMemory() {
         val current = fact("n1", "phone model Pixel 9", slot = "phone", updated = 20).copy(project = "A")
-        val old = fact("o1", "phone model Pixel 6", FactStore.Status.SUPERSEDED, slot = "phone", updated = 5).copy(project = "A")
+        val old = fact("o1", "phone model Pixel 6", FactStore.Status.SUPERSEDED, slot = "phone", updated = 5).copy(
+            project = "A")
         val foreign = fact("f1", "phone model Pixel 7", slot = "phone", updated = 21).copy(project = "B")
         val sensitive = fact("s1", "phone account private detail", updated = 21).copy(project = "A", sensitive = true)
         val scoped = ChatProject.knownIn(listOf(current, old, foreign, sensitive), "A")
@@ -79,7 +80,8 @@ class C3AuthorityTest {
         assertTrue(captured.any { it.contains("phone model Pixel 9") && it.contains("fact:n1") })
         assertFalse(captured.any { it.contains("Pixel 6") || it.contains("Pixel 7") || it.contains("private detail") })
         captured = emptyList()
-        DeepMemory.compose("Pixel 6", scoped, emptyList(), null, emptyList(), null, Health(restorePending = true)) { captured = it }
+        DeepMemory.compose("Pixel 6", scoped, emptyList(), null, emptyList(), null, Health(restorePending = true)) {
+            captured = it }
         assertTrue(captured.isEmpty())
     }
 

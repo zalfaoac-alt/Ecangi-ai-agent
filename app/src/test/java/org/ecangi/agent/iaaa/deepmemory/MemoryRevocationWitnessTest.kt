@@ -51,7 +51,8 @@ class MemoryRevocationWitnessTest {
         assertFalse(MemorySwitch.off(phone))
         DeepMemory.rememberWords(phone,"My name is Fixture")
         val current=DeepMemory.facts(phone)
-        println("CONTROL facts="+current.all().map{it.text}+" health="+MemoryWriteHealth.problems().keys+" damaged="+current.damaged+" refused="+current.refused)
+        println("CONTROL facts="+current.all().map{it.text}+" health="+MemoryWriteHealth.problems()
+            .keys+" damaged="+current.damaged+" refused="+current.refused)
         assertTrue(current.all().any { it.text.contains("Fixture",ignoreCase=true) })
     }
 

@@ -26,7 +26,8 @@ class ReadContractTest {
 
     @Test fun knownReadsStayReadsAndTheCatalogMayStillRaiseThem() {
         listOf("googledrive" to "GOOGLEDRIVE_FIND_FILE", "googledrive" to "GOOGLEDRIVE_FIND_FOLDER",
-            "googledrive" to "GOOGLEDRIVE_GET_FILE_METADATA", "outlook" to "OUTLOOK_GET_MESSAGE", "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS",
+            "googledrive" to "GOOGLEDRIVE_GET_FILE_METADATA", "outlook" to "OUTLOOK_GET_MESSAGE",
+                "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS",
             "zoho_mail" to "ZOHO_MAIL_SEARCH_MESSAGES",
             "github" to "GITHUB_LIST_COMMITS").forEach { (toolkit, slug) ->
             assertTrue(slug, ReadContract.holds(toolkit, slug))

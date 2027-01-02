@@ -1,10 +1,13 @@
 package org.ecangi.agent.iaaa.cite
 
-import org.junit.Assert.*
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuoteWideningTest {
-    private val page = "Population history\n\nYear\n\nPopulation\n\n2024\n\n5,805,962\n\n2025\n\n5,849,420\n\nEnd of table."
+    private val page = "Population history\n\nYear\n\nPopulation\n\n2024\n\n5,805,962\n\n2025\n\n5,849,420\n\nEnd " +
+        "of table."
 
     @Test fun tableCellIsWidenedToNeighbouringLines() {
         val widened = QuoteWidening.widen(page, "2025\n\n5,849,420") { page.contains(it) }!!

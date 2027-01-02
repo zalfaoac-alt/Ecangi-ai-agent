@@ -52,8 +52,10 @@ class ResearchRoundsTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
                 val deep = coroutineContext[DeepThinking]?.deep == true
-                val kind = listOf("Split the request" to "parts", "Check the list against" to "check", "Write the web searches" to "plan", "Which of these pages" to "choose",
-                    "Judge the state" to "judge", "Extract every learning" to "extract", "Verified learnings" to "report",
+                val kind = listOf("Split the request" to "parts", "Check the list against" to "check",
+                    "Write the web searches" to "plan", "Which of these pages" to "choose",
+                    "Judge the state" to "judge", "Extract every learning" to "extract",
+                        "Verified learnings" to "report",
                     "EAGLE_GOAL_REVIEW_V1" to "review").first { it.first in prompt }.second
                 asked += kind to deep
                 prompts += prompt
@@ -72,10 +74,12 @@ class ResearchRoundsTest {
                 // The first part needs a second look; everything else is answered at once.
                 "judge" -> JSONObject().put("parts", JSONArray(List(9) {
                     val open = it == 0 && Regex("\\(open\\): ").findAll(prompt).count() > 1
-                    JSONObject().put("n", it + 1).put("state", if (open) "open" else "answered").put("next", "the smaller offices")
+                    JSONObject().put("n", it + 1).put("state", if (open) "open" else "answered").put(
+                        "next", "the smaller offices")
                 })).toString()
                 "plan" -> JSONObject().put("queries", JSONArray(List(2) {
-                    JSONObject().put("query", "query " + prompt.hashCode().toString(16) + " $it").put("goal", "goal $it")
+                    JSONObject().put("query", "query " + prompt.hashCode().toString(16) + " $it").put(
+                        "goal", "goal $it")
                 })).toString()
                 "extract" -> JSONObject().put("learnings", JSONArray(sources.map {
                     JSONObject().put("text", quote(it)).put("quote", quote(it)).put("sourceId", id(it))
@@ -100,12 +104,14 @@ class ResearchRoundsTest {
         }
         val search = tool("web_search") { args ->
             val name = args.getString("query").replace(' ', '-')
-            JSONObject().put("results", JSONArray(List(4) { JSONObject().put("url", "https://s$it.example/$name") })).toString()
+            JSONObject().put("results", JSONArray(List(4) { JSONObject().put("url", "https://s$it.example/$name") }))
+                .toString()
         }
         val read = tool("read_web_page") { args ->
             val url = args.getString("url")
             JSONObject().put("success", true).put("httpCode", 200).put("url", url).put("sourceId", id(url))
-                .put("declared", JSONObject().put("date", "2026").put("publisher", "An Office")).put("text", quote(url)).toString()
+                .put("declared", JSONObject().put("date", "2026").put("publisher", "An Office")).put("text", quote(url))
+                    .toString()
         }
 
         suspend fun run(lanes: Int, cursor: BackgroundResearchJournal.Cursor): AgentAnswer {
@@ -132,7 +138,8 @@ class ResearchRoundsTest {
         val world = World(0)
         journal("a").initialize()
         research("a", world)
-        assertEquals(listOf("parts", "check", "plan", "choose", "extract", "judge").map { it to false }.toSet() + setOf("report" to true, "review" to true), world.asked.toSet())
+        assertEquals(listOf("parts", "check", "plan", "choose", "extract", "judge").map { it to false }.toSet() +
+            setOf("report" to true, "review" to true), world.asked.toSet())
         assertEquals(8, world.tools.count { it == "web_search" })
         assertEquals(16, world.tools.count { it == "read_web_page" })
     }
@@ -150,7 +157,8 @@ class ResearchRoundsTest {
         println("RESEARCH TIME one by one $strict ms, together $beside ms")
         assertEquals(one.text, other.text)
         assertEquals(one.toolResults, other.toolResults)
-        // The clock of a busy machine decides nothing (run 53235890812): what counts is how many waited at the same moment.
+        // The clock of a busy machine decides nothing (run 53235890812): what counts is how many waited at the same
+        // moment.
         assertTrue("${together.get()} together", together.get() in 3..4)
     }
 
@@ -168,7 +176,8 @@ class ResearchRoundsTest {
             val answer = research("cut$at", second)
             assertEquals(expected.text, answer.text)
             assertEquals(expected.toolResults, answer.toolResults)
-            assertEquals("One question is repeated, no page", whole.asked.size + 1, first.asked.size + second.asked.size)
+            assertEquals("One question is repeated, no page", whole.asked.size + 1, first.asked.size +
+                second.asked.size)
             assertEquals(whole.tools.size, first.tools.size + second.tools.size)
         }
     }
@@ -184,7 +193,8 @@ class ResearchRoundsTest {
         assertEquals(setOf("goal 0", "goal 1", "goal 2"), planned)
         assertEquals(planned, events.filter { it.kind == WorkLog.Kind.CLOSED }.map { it.key }.toSet())
         assertEquals("An analyst is wanted", events.first { it.kind == WorkLog.Kind.FOUND }.text)
-        assertTrue(events.indexOfFirst { it.kind == WorkLog.Kind.PLANNED } < events.indexOfFirst { it.kind == WorkLog.Kind.READING })
+        assertTrue(events.indexOfFirst { it.kind == WorkLog.Kind.PLANNED } < events.indexOfFirst {
+            it.kind == WorkLog.Kind.READING })
         assertEquals(WorkLog.Kind.WRITING, events.last().kind)
     }
 
@@ -194,7 +204,8 @@ class ResearchRoundsTest {
         val world = World(0, log = log) { if (it == 2) log.order(WorkLog.Wish.CHANGE, "only Beirut") }
         research("turn", world)
         val plans = world.prompts.filter { "Write the web searches" in it }
-        assertTrue("the new direction has its own searches", plans.any { "The owner now asks for this: only Beirut" in it })
+        assertTrue("the new direction has its own searches",
+            plans.any { "The owner now asks for this: only Beirut" in it })
         assertTrue("the first round is not repeated", plans.count { "answer now: goal 1" in it } == 1)
         val report = world.prompts.first { "Verified learnings" in it }
         assertTrue(question in report && "only Beirut" in report)
@@ -238,7 +249,9 @@ class ResearchRoundsTest {
         assertEquals("nothing is searched twice", 0, again.tools.size)
     }
 
-    /** Dot M5-15, M5-16: what he is told is being read, and what a page says about itself, stand apart and can be read. */
+    /**
+     * Dot M5-15, M5-16: what he is told is being read, and what a page says about itself, stand apart and can be read.
+     */
     @Test fun sitesAndWhatAPageSaysOfItselfAreSeparated() {
         val log = log("apart")
         journal("apart").initialize()
@@ -246,6 +259,7 @@ class ResearchRoundsTest {
         research("apart", world)
         val reading = log.state().events.filter { it.kind == WorkLog.Kind.READING }.map { it.text }
         assertTrue(reading.toString(), reading.any { it.startsWith("s0.example, s1.example") })
-        assertTrue(world.prompts.any { "date: 2026; publisher: An Office" in it || "publisher: An Office; date: 2026" in it })
+        assertTrue(world.prompts.any { "date: 2026; publisher: An Office" in it ||
+            "publisher: An Office; date: 2026" in it })
     }
 }

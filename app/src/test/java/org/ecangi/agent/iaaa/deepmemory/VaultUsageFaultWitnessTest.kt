@@ -3,7 +3,12 @@ package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.iaaa.UsageLedger
 import org.json.JSONObject
 import org.junit.*
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
@@ -123,7 +128,8 @@ class VaultUsageFaultWitnessTest {
         val obj=JSONObject().put(earlier.toString(),JSONObject().put("calls",-1))
             .put(day.toString(),dayRow(valid))
         SecureJson.write(file,obj.toString())
-        val (today,monthly)=measure();assertTrue(today.complete);assertEquals(valid,today.day);assertTrue(monthly.partial)
+        val (today,monthly)=measure();assertTrue(today.complete);assertEquals(valid,today.day);assertTrue(
+            monthly.partial)
         assertNotNull(vault.load("usage.json"))
     }
 }

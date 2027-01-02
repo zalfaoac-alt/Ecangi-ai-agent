@@ -41,7 +41,8 @@ class NothingNewTest {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             turns++
             if (toolChoice == "none" || turns > useful && useful > 0) return ModelTurn("done")
-            return ModelTurn(null, listOf(NativeToolCall("c$turns", "look", JSONObject().put("step", turns).toString())))
+            return ModelTurn(null, listOf(NativeToolCall("c$turns", "look", JSONObject().put("step", turns)
+                .toString())))
         }
     }
     private fun looker(answer: (Int) -> String) = object : NativeTool {
@@ -61,7 +62,8 @@ class NothingNewTest {
     @Test fun workThatBringsNothingNewEndsWithAnAnswer() {
         val mind = Mind(0)
         val result = run(mind) { """{"success":true,"page":"the same"}""" }
-        assertEquals("one useful round and ${NothingNew.PATIENCE} idle ones", 1 + NothingNew.PATIENCE, result.toolResults.size)
+        assertEquals("one useful round and ${NothingNew.PATIENCE} idle ones", 1 + NothingNew.PATIENCE,
+            result.toolResults.size)
         assertEquals(mind.turns, result.modelRounds)
     }
 }

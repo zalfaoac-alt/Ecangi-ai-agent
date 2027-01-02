@@ -39,21 +39,24 @@ class LimitsReadingTest {
     private fun opened(words: String, reading: String?): Pair<Int, Int> = runBlocking {
         val web = Web(); val mind = Forgetful(reading)
         withContext(LimitsReading(mind)) {
-            NativeToolOrchestrator(mind, listOf(web), mapOf("web_search" to ToolPermission.READ_ONLY)).run(words, envelopeMode = true) }
+            NativeToolOrchestrator(mind, listOf(web), mapOf("web_search" to ToolPermission.READ_ONLY)).run(
+                words, envelopeMode = true) }
         web.opened to mind.readings
     }
 
     private fun limit(kind: String, words: String) = """{"limits":[{"kind":"$kind","his_words":"$words"}]}"""
 
     @Test fun whatTheMindForgotStillHolds() {
-        for ((words, quote) in listOf("احسب المتوسط ولا تستخدم الشبكة." to "لا تستخدم الشبكة", "Calcula 9 por 17, sin buscar fuera." to "sin buscar fuera",
+        for ((words, quote) in listOf("احسب المتوسط ولا تستخدم الشبكة." to "لا تستخدم الشبكة",
+            "Calcula 9 por 17, sin buscar fuera." to "sin buscar fuera",
             "احسبلي وما تفتّش برا" to "ما تفتش برا")) assertEquals(words, 0 to 1, opened(words, limit("no_web", quote)))
     }
 
     @Test fun aLimitHeDidNotWriteAndNoAnswerAtAllChangeNothing() {
         assertEquals(2 to 1, opened("What is the price of gold?", limit("no_web", "do not search")))
         assertEquals(2 to 1, opened("What is the price of gold?", """{"limits":[]}"""))
-        assertEquals("no service for it: the work goes on, and it is not asked twice", 2 to 1, opened("What is the price of gold?", null))
+        assertEquals("no service for it: the work goes on, and it is not asked twice", 2 to 1,
+            opened("What is the price of gold?", null))
     }
 
     @Test fun onlyWhatALimitCouldForbidIsWorthTheQuestion() {
@@ -65,18 +68,24 @@ class LimitsReadingTest {
     }
 
     @Test fun hisEarlierWordsAreShownAsEarlier() {
-        val text = LimitsReading.messages(listOf("no web today", "and the total?")).getJSONObject(1).getString("content")
+        val text = LimitsReading.messages(listOf("no web today", "and the total?")).getJSONObject(1).getString(
+            "content")
         assertTrue(text.indexOf("- no web today") in 0 until text.indexOf("and the total?"))
     }
 
-    /** GPT MBT-P3-OUTSIDE-OWNER-01: what a page brought in ends with that request; his next message is his own again. */
+    /**
+     * GPT MBT-P3-OUTSIDE-OWNER-01: what a page brought in ends with that request; his next message is his own again.
+     */
     @Test fun afterSomethingFromOutsideHisNextMessageOrdersAgain() = runBlocking {
         val noted = mutableListOf<String>()
         class Orders(private val readFirst: Boolean) : LLMProvider {
             private var round = 0
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                messages.getJSONObject(messages.length() - 1).takeIf { it.optString("role") == "tool" }?.optString("content")
-                    ?.takeIf { "orders_noted" in it }?.let { noted += JSONObject(it).let { r -> if (r.has("orders_noted")) r else JSONObject(r.getString("output")) }.getJSONArray("orders_noted").toString() }
+                messages.getJSONObject(messages.length() - 1).takeIf { it.optString("role") == "tool" }?.optString(
+                    "content")
+                    ?.takeIf { "orders_noted" in it }?.let {
+                        noted += JSONObject(it).let { r -> if (r.has("orders_noted")) r else JSONObject(
+                        r.getString("output")) }.getJSONArray("orders_noted").toString() }
                 val step = round++ + if (readFirst) 0 else 1
                 return when (step) {
                     0 -> ModelTurn(null, listOf(NativeToolCall("a", "web_search", """{"query":"match"}""")))
@@ -85,8 +94,10 @@ class LimitsReadingTest {
                 }
             }
         }
-        suspend fun turn(mind: LLMProvider, earlier: List<Pair<String, String>>) = NativeToolOrchestrator(mind, listOf(Web(), OwnerRequest.Tool()),
-            mapOf("web_search" to ToolPermission.READ_ONLY, OwnerRequest.NAME to ToolPermission.READ_ONLY)).run("find the match and wake me at six", earlier, envelopeMode = true)
+        suspend fun turn(mind: LLMProvider, earlier: List<Pair<String, String>>) = NativeToolOrchestrator(
+            mind, listOf(Web(), OwnerRequest.Tool()),
+            mapOf("web_search" to ToolPermission.READ_ONLY, OwnerRequest.NAME to ToolPermission.READ_ONLY)).run(
+                "find the match and wake me at six", earlier, envelopeMode = true)
         turn(Orders(true), emptyList())
         turn(Orders(false), listOf("user" to "find the match and wake me at six", "assistant" to "done"))
         assertEquals(listOf("[]", "[\"set_alarm\"]"), noted)

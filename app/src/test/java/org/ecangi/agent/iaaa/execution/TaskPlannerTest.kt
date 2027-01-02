@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.execution
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.JSONObject
 
@@ -8,7 +11,8 @@ class TaskPlannerTest {
     private val query = JSONObject("""{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""")
     private val file = JSONObject("""{"type":"object","properties":{"filename":{"type":"string"},"content":{"type":"string"}},
         "required":["filename","content"],"additionalProperties":false}""")
-    private val offered = mapOf("web_search" to query, "read_web_page" to JSONObject(), "save_to_file" to file, "dial" to JSONObject())
+    private val offered = mapOf("web_search" to query, "read_web_page" to JSONObject(), "save_to_file" to file,
+        "dial" to JSONObject())
 
     @Test fun aGoodPlanIsAccepted() {
         val r = TaskPlanner.check("""{"goal":"قارن 3 تلفونات","steps":[

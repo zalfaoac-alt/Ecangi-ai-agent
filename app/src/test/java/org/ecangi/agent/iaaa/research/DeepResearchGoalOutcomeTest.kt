@@ -17,7 +17,8 @@ import org.junit.Test
  * Four unique pages and a counter query are deliberately not sufficient for either goal quality or synthesis.
  */
 class DeepResearchGoalOutcomeTest {
-    private val request = "Conduct a deep study of the fictional region: list current research jobs AND compare their salaries."
+    private val request = "Conduct a deep study of the fictional region: list current research jobs AND compare " +
+        "their salaries."
     private val body = mapOf(
         "a" to "Alpha currently advertises a research analyst job.",
         "b" to "Beta currently advertises a laboratory researcher job.",
@@ -57,7 +58,8 @@ class DeepResearchGoalOutcomeTest {
             val id = links.entries.single { it.value == url }.key
             JSONObject().put("url", url).put("success", true).put("httpCode", 200)
                 .put("sourceId", sourceIds.getValue(id)).put("text", evidence.getValue(id)).apply {
-                    if (dateEvidence) put("declared", JSONObject().put("published", java.time.LocalDate.now().toString()))
+                    if (dateEvidence) put("declared", JSONObject()
+                        .put("published", java.time.LocalDate.now().toString()))
                 }.toString()
         }
         val provider = object : LLMProvider {
@@ -71,7 +73,8 @@ class DeepResearchGoalOutcomeTest {
                         {"query":"are the openings inactive","goal":"test whether openings are inactive","purpose":"counter"}]}"""
                     p.contains("Extract every learning") -> JSONObject().put("learnings", JSONArray().apply {
                         for ((id, quote) in evidence) if (p.contains(links.getValue(id)))
-                            put(JSONObject().put("sourceId", sourceIds.getValue(id)).put("text", quote).put("quote", quote))
+                            put(JSONObject().put("sourceId", sourceIds.getValue(id)).put("text", quote).put(
+                                "quote", quote))
                     }).put("followUps", JSONArray()).toString()
                     p.contains("Verified learnings") -> {
                         if (failSynthesis) throw java.io.IOException("synthetic synthesis failure")
@@ -79,7 +82,8 @@ class DeepResearchGoalOutcomeTest {
                         JSONObject().put("mode", "research").put("answer",
                             ids.mapIndexed { i, id -> evidence.getValue(id) + " [${i + 1}]" }.joinToString("\n"))
                             .put("citations", JSONArray(ids.mapIndexed { i, id ->
-                                JSONObject().put("n", i + 1).put("sourceId", sourceIds.getValue(id)).put("quote", evidence.getValue(id))
+                                JSONObject().put("n", i + 1).put("sourceId", sourceIds.getValue(id)).put(
+                                    "quote", evidence.getValue(id))
                             })).toString()
                     }
                     else -> error("Unscripted model request")

@@ -17,7 +17,8 @@ class ResearchGoalAssessmentTest {
     private val quote = "Alpha advertises a research analyst position."
     private val question = "List jobs and compare salaries."
     private val report = """{"mode":"research","answer":"$quote [1]","citations":[{"n":1,"sourceId":"$page","quote":"$quote"}]}"""
-    private val read = ToolExecutionRecord("r", "read_web_page", true, JSONObject().put("success", true).put("httpCode", 200)
+    private val read = ToolExecutionRecord("r", "read_web_page", true, JSONObject().put("success", true)
+        .put("httpCode", 200)
         .put("url", "https://fixture.example/jobs").put("sourceId", page).put("text", quote).toString())
 
     private fun review(reply: String?, text: String = report) = runBlocking {
@@ -64,10 +65,12 @@ class ResearchGoalAssessmentTest {
     /** GPT, 31 Dec 14:25: the same goal in another case, spacing or full stop is the same goal. */
     @Test fun aGoalQuotedInAnotherFormIsStillHisGoalButTheEvidenceStaysExact() {
         listOf("list jobs", "List  jobs", "List jobs.", "LIST JOBS").forEach {
-            assertEquals(it, ResearchGoalAssessment.Status.ASSESSED, review(goals(true, jobs.replace("List jobs", it))).status)
+            assertEquals(it, ResearchGoalAssessment.Status.ASSESSED, review(goals(true, jobs.replace("List jobs", it)))
+                .status)
         }
         listOf(" ", "...").forEach {
-            assertEquals(ResearchGoalAssessment.Status.NOT_ASSESSED, review(goals(true, jobs.replace("List jobs", it))).status)
+            assertEquals(ResearchGoalAssessment.Status.NOT_ASSESSED, review(goals(true, jobs.replace("List jobs", it)))
+                .status)
         }
         assertEquals("one goal cannot be counted twice", ResearchGoalAssessment.Status.NOT_ASSESSED,
             review(goals(true, jobs, jobs.replace("List jobs", "list jobs."))).status)

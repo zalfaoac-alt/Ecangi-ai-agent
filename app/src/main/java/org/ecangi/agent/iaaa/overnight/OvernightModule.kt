@@ -170,7 +170,8 @@ class OvernightModule internal constructor(
         return JSONObject().put(SUCCESS, true).put(TASK_ID, id).put("note", "Cancelled; it will not run.").toString()
     }
 
-    private fun tool(name: String, text: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
+    private fun tool(name: String, text: String, schema: String, run: suspend (JSONObject) -> String) =
+        object : NativeTool {
         override val definition = ToolDefinition(name, text, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = runCatching { run(arguments) }.getOrElse {
             if (it is CancellationException) throw it

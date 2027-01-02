@@ -11,7 +11,9 @@ class IndependentCompositeRound20 {
      CONFIRMED("CONFIRMED", false), PROVISIONAL("PROVISIONAL", false), TRASHED("CONFIRMED", true)
  }
  private fun row(id:String,txt:String,project:String,at:Long, state: FixtureState = FixtureState.CONFIRMED)=
-  JSONObject().put("id",id).put("text",txt).put("kind","FACT").put("project",project).put("status",state.status).put("source",if(state.status=="CONFIRMED")"owner" else "model").put("created",1).put("updated",at).put("trashed",state.trashed)
+  JSONObject().put("id",id).put("text",txt).put("kind","FACT").put("project",project).put("status",state.status).put(
+      "source",if(state.status=="CONFIRMED")"owner" else "model").put("created",1).put("updated",at).put(
+      "trashed",state.trashed)
  private fun actual(s:FactStore)=MemoryRestoreVerification.Actual(s,JSONObject(),emptyList(),emptyList(),null,null)
  private fun arr(r:JSONObject)=JSONArray().put(r)
  private fun input(r:JSONObject)=MemoryRestoreInput(arr(r),JSONObject(),emptyList(),JSONArray())
@@ -23,7 +25,8 @@ class IndependentCompositeRound20 {
   val changed=s.mergeFrom(arr(incoming))
   val result=MemoryRestoreVerification.verify(input(incoming),actual(s),before)
   val live=s.all().any{it.project=="Beta"&&it.text==text}
-  println("actual merge changed=$changed liveBeta=$live restore missing=${result.missing} preserved=${result.preserved}")
+  println("actual merge changed=$changed liveBeta=$live restore " +
+      "missing=${result.missing} preserved=${result.preserved}")
   assertTrue("Incoming project must survive a different project tombstone",live)
   assertTrue("Correct combined restore must be clean",result.missing.isEmpty())
  }
@@ -46,8 +49,10 @@ class IndependentCompositeRound20 {
   val changed=s.mergeFrom(arr(next));assertEquals(1,changed)
   assertEquals(FactStore.Status.CONFIRMED,s.get("old")!!.status)
   val result=MemoryRestoreVerification.verify(input(next),actual(s),before)
-  println("actual strengthened count=$changed report restored=${result.restored} preserved=${result.preserved} missing=${result.missing}")
-  assertTrue("Proof should record stronger authority, not claim preserved only",result.restored>0 && result.missing.isEmpty())
+  println("actual strengthened count=$changed report " +
+      "restored=${result.restored} preserved=${result.preserved} missing=${result.missing}")
+  assertTrue("Proof should record stronger authority, not claim preserved only",result.restored>0 &&
+      result.missing.isEmpty())
  }
  @Test fun controlNewDistinctFactIsMergedAndVerified(){
   val s=store();s.mergeFrom(arr(row("A","synthetic first word","Alpha",10)))

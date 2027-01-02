@@ -27,11 +27,16 @@ internal object TopicContext {
         ThreadLedger.Kind.FAILED -> "tried and failed"
     }
 
-    /** The topic this chat is on, then the topics his words match; the others by name only, so he can jump to any of them. */
-    fun pick(question: String, cards: List<ThreadLedger.Card>, chat: String): Pair<List<ThreadLedger.Card>, List<ThreadLedger.Card>> {
+    /**
+     * The topic this chat is on, then the topics his words match; the others by name only, so he can jump to any of
+     * them.
+     */
+    fun pick(question: String, cards: List<ThreadLedger.Card>, chat: String): Pair<List<ThreadLedger.Card>,
+        List<ThreadLedger.Card>> {
         val byDate = cards.filter { it.lines.isNotEmpty() }.sortedByDescending { it.updated }
         val current = byDate.filter { chat.isNotEmpty() && chat in it.chats }.maxByOrNull { it.chats.getValue(chat) }
-        val matching = HybridRetriever.rank(question, byDate.map { c -> c.title + " " + c.lines.joinToString(" ") { it.text } }, MATCHING)
+        val matching = HybridRetriever.rank(question, byDate.map { c -> c.title + " " + c.lines.joinToString(" ") {
+            it.text } }, MATCHING)
             .map { byDate[it] }
         val open = (listOfNotNull(current) + matching).distinctBy { it.id }
         return open to byDate.filterNot { c -> open.any { it.id == c.id } }
@@ -42,7 +47,8 @@ internal object TopicContext {
         val (open, others) = pick(question, cards, chat)
         if (open.isEmpty() && others.isEmpty()) return null
         return buildString {
-            append("TOPIC CARDS (where each subject stands between you and the owner; continue from here, do not start again, " +
+            append("TOPIC CARDS (where each subject stands between you and the owner; continue from here, do not " +
+                "start again, " +
                 "and do not repeat what failed; the app itself writes what he decides into them, no tool is needed):")
             open.forEach { append("\n" + text(it)) }
             if (others.isNotEmpty()) append("\nOther topics (call recall with the name to open one): " +

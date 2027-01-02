@@ -11,7 +11,8 @@ class IndependentProofRound07 {
    val cases=listOf("""{"status":"saved","id":"e1","error":"write failed","ok":false}""","""{"status":"saved","id":123}""")
    val observed=cases.map { StepVerifier.verify("remember",true,it).status }
    println("contradictory / mistyped memory receipts=$observed")
-   assertTrue("Failed or mistyped receipt cannot establish saved memory",observed.none{it==StepVerifier.Status.VERIFIED})
+   assertTrue("Failed or mistyped receipt cannot establish saved " +
+       "memory",observed.none{it==StepVerifier.Status.VERIFIED})
  }
  @Test fun unsuccessfulWebReceiptCannotBeEvidenceOfResearch(){
    val cases=listOf("read_web_page" to """{"sourceId":"s1","httpCode":403,"error":"blocked","text":""}""",

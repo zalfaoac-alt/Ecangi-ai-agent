@@ -5,9 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Local failure evidence for tool attempts, including Eagle policy refusals. Never store tool arguments, receipt strings or user examples. */
+/**
+ * Local failure evidence for tool attempts, including Eagle policy refusals. Never store tool arguments, receipt
+ * strings or user examples.
+ */
 internal class ToolFailureHistory(private val file: File) {
-    data class Group(val action: Action, val code: Code, val build: String, val first: Long, val last: Long, val count: Int)
+    data class Group(val action: Action, val code: Code, val build: String, val first: Long, val last: Long,
+        val count: Int)
 
     enum class Action(val title: String) {
         SEARCH("Search the web"), WEB_PAGE("Read a web page"), READ_FILE("Read a saved file"),
@@ -28,9 +32,11 @@ internal class ToolFailureHistory(private val file: File) {
                 "screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home" -> SCREEN
                 "photos_find", "photos_albums", "photos_move", "photos_copy", "photos_edit", "photos_trash",
                 "photos_restore", "photos_describe", "photos_share" -> PHOTOS
-                "remind_at", "schedule_daily", "cancel_schedule", "watch_start", "watch_stop", "watch_list", "set_alarm", "set_timer",
+                "remind_at", "schedule_daily", "cancel_schedule", "watch_start", "watch_stop", "watch_list",
+                    "set_alarm", "set_timer",
                 "forecast_make", "forecast_list", "forecast_settle" -> SCHEDULE
-                "remember", "forget", "recall", "research_library", "use_skill", "person_page", "person_page_write" -> MEMORY
+                "remember", "forget", "recall", "research_library", "use_skill", "person_page", "person_page_write" ->
+                    MEMORY
                 "project_list", "project_brief", "project_update" -> PROJECT
                 else -> OTHER
             }
@@ -66,9 +72,11 @@ internal class ToolFailureHistory(private val file: File) {
             private val policy = setOf("FORBIDDEN", "APPROVAL_REQUIRED_OR_DENIED", "APPROVAL_REQUIRED",
                 "FINANCIAL_ACTIONS_DISABLED", "BUDGET_REACHED", "OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY",
                 "APPROVAL_PREVIEW_TOO_LARGE",
-                "DUPLICATE_READ_CALL", "URL_NOT_FROM_SEARCH_OR_USER_DENIED", "NO_EXTERNAL_EXECUTION", "PENDING_OWNER_APPROVAL",
+                "DUPLICATE_READ_CALL", "URL_NOT_FROM_SEARCH_OR_USER_DENIED", "NO_EXTERNAL_EXECUTION",
+                    "PENDING_OWNER_APPROVAL",
                 "OWNER_ABSOLUTE_BAN")
-            private val uncertain = setOf("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN_NO_RETRY", "OUTCOME_UNKNOWN_DO_NOT_REPEAT",
+            private val uncertain = setOf("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN_NO_RETRY",
+                "OUTCOME_UNKNOWN_DO_NOT_REPEAT",
                 "TAP_PREVIOUS_OUTCOME_UNVERIFIED", "TAP_OUTCOME_UNVERIFIED")
 
             fun of(output: String): Code? {
@@ -96,8 +104,10 @@ internal class ToolFailureHistory(private val file: File) {
                     http?.toInt() == 404 -> NOT_FOUND
                     else -> when (explicit) {
                         "TIMEOUT", "READ_TIMEOUT", "SocketTimeoutException", "TimeoutException" -> TIMEOUT
-                        "NO_NETWORK", "NETWORK", "NETWORK_UNAVAILABLE", "UnknownHostException", "ConnectException" -> NETWORK_UNAVAILABLE
-                        "AUTH", "AUTHENTICATION_REQUIRED", "CONNECTION_EXPIRED", "CONNECTION_REVOKED" -> AUTHENTICATION_REQUIRED
+                        "NO_NETWORK", "NETWORK", "NETWORK_UNAVAILABLE", "UnknownHostException", "ConnectException" ->
+                            NETWORK_UNAVAILABLE
+                        "AUTH", "AUTHENTICATION_REQUIRED", "CONNECTION_EXPIRED", "CONNECTION_REVOKED" ->
+                            AUTHENTICATION_REQUIRED
                         "PROVIDER", "UNAVAILABLE" -> REMOTE_ERROR
                         "CONFLICT" -> CONFLICT
                         "UNSUPPORTED" -> UNSUPPORTED
@@ -105,7 +115,8 @@ internal class ToolFailureHistory(private val file: File) {
                         "NOT_FOUND", "FILE_NOT_FOUND" -> NOT_FOUND
                         "DEVICE_PERMISSION_REQUIRED", "ANDROID_PERMISSION_DENIED" -> DEVICE_PERMISSION_REQUIRED
                         "INVALID_ARGUMENT", "INVALID_ARGUMENT_JSON", "INVALID_INPUT" -> INVALID_INPUT
-                        "STORAGE_ERROR", "ENOSPC", "WRITE_FAILED", "FileNotFoundException", "IOException" -> STORAGE_ERROR
+                        "STORAGE_ERROR", "ENOSPC", "WRITE_FAILED", "FileNotFoundException", "IOException" ->
+                            STORAGE_ERROR
                         "ALARM_REGISTRATION_FAILED" -> ALARM_REGISTRATION_FAILED
                         "WHATSAPP_NOT_INSTALLED" -> WHATSAPP_NOT_INSTALLED
                         "TOOL_FAILED" -> when (output.substringAfter(':').substringBefore(':').trim()) {
@@ -114,7 +125,8 @@ internal class ToolFailureHistory(private val file: File) {
                             "IOException", "FileNotFoundException" -> STORAGE_ERROR
                             else -> TOOL_FAILED
                         }
-                        else -> if (receipt == null && explicit !in setOf("ERROR", "FAILURE")) RECEIPT_INVALID else TOOL_FAILED
+                        else -> if (receipt == null && explicit !in setOf("ERROR", "FAILURE")) RECEIPT_INVALID else
+                            TOOL_FAILED
                     }
                 }
             }
@@ -147,10 +159,12 @@ internal class ToolFailureHistory(private val file: File) {
         val action = Action.of(tool)
         val identity = safeBuild(build)
         val rows = all().toMutableList()
-        val matching = rows.indexOfFirst { it.action == action && it.code == code && it.build == identity && at - it.first in 0 until GROUP_MS }
+        val matching = rows.indexOfFirst { it.action == action && it.code == code && it.build == identity &&
+            at - it.first in 0 until GROUP_MS }
         if (matching >= 0) {
             val row = rows.removeAt(matching)
-            rows += row.copy(last = maxOf(at, row.last), count = (row.count.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            rows += row.copy(last = maxOf(at, row.last), count = (row.count.toLong() + 1)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
         } else rows += Group(action, code, identity, at, at, 1)
         val entries = JSONArray(rows.sortedByDescending { it.last }.take(MAX_GROUPS).map {
             JSONObject().put("action", it.action.name).put("code", it.code.name).put("build", it.build)

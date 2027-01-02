@@ -20,8 +20,11 @@ class CitationMarkersTest {
     /** Free exam B1 and B2, 2 Jan 2027: a number after the last bar made one more column. */
     @Test fun aNumberAfterATableRowGoesIntoItsLastCell() {
         assertEquals("Title [1]\n\n| City | People [2] |\n|---|---|\n| Amman | 4 [3][4] |\n| Beirut | 2 |",
-            CitationMarkers.normalize("Title [1]\n\n| City | People | [2]\n|---|---|\n| Amman | 4 | [3, 4] |\n| Beirut | 2 |".replace("[3, 4]", "[3][4]")))
-        listOf("| City | Source |\n|---|---|\n| Amman | [2] |\n| Beirut | [3]", "```\n| a | b | [2]\n|---|---|\n```", "a | b | [2]",
+            CitationMarkers.normalize(
+                "Title [1]\n\n| City | People | [2]\n|---|---|\n| Amman | 4 | [3, 4] |\n| Beirut | 2 |".replace(
+                "[3, 4]", "[3][4]")))
+        listOf("| City | Source |\n|---|---|\n| Amman | [2] |\n| Beirut | [3]", "```\n| a | b | [2]\n|---|---|\n```",
+            "a | b | [2]",
             "| a | b | [2]\nno table").forEach { assertEquals(it, CitationMarkers.normalize(it)) }
     }
 }

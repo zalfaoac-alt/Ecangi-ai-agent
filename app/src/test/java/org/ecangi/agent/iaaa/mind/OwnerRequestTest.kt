@@ -14,7 +14,8 @@ import org.junit.Test
 class OwnerRequestTest {
     /** However he words it, in any language or dialect, nothing is closed until the mind itself writes down a limit. */
     @Test fun noWordOfHisClosesAnything() = listOf("Use only these numbers: 2 and 3", "plan my week, only on paper",
-        "خطة على الورق بس", "احسب السعر من المعطيات فقط", "sans internet", "bala net please", "只用这些数据").forEach { words ->
+        "خطة على الورق بس", "احسب السعر من المعطيات فقط", "sans internet", "bala net please", "只用这些数据").forEach {
+            words ->
         val request = OwnerRequest(listOf(words))
         listOf("web_search", "read_web_page", "recall", "set_alarm", "project_update", "composio_search").forEach {
             assertNull("$words / $it", request.refusal(it)) }
@@ -23,7 +24,8 @@ class OwnerRequestTest {
 
     @Test fun aLimitHoldsInAnyLanguageOnceItIsInHisWords() = listOf("ما تفتش عالنت أبداً" to "ما تفتّش عالنت",
         "Bitte nicht im Internet suchen!" to "nicht im internet suchen", "请不要上网搜索" to "不要上网",
-        "İnternete bakma lütfen" to "internete bakma", "Réponds sans internet." to "SANS INTERNET").forEach { (said, quote) ->
+        "İnternete bakma lütfen" to "internete bakma", "Réponds sans internet." to "SANS INTERNET").forEach {
+            (said, quote) ->
         val request = OwnerRequest(listOf("أسئلة أخرى", said))
         assertTrue(said, request.limit(Limit.NO_WEB, quote))
         assertEquals(OwnerRequest.OUTSIDE_CODE, request.refusal("web_search"))
@@ -44,7 +46,8 @@ class OwnerRequestTest {
     @Test fun onlyWhatHeGaveKeepsEveryOutsideServiceOut() {
         val request = OwnerRequest(listOf("use just my table"))
         assertTrue(request.limit(Limit.GIVEN_ONLY, "just my table"))
-        listOf("web_search", "read_web_page", "composio_search", "mcp_read", "council_ask", "gmail_list", "model_compare", "a_tool_of_tomorrow").forEach {
+        listOf("web_search", "read_web_page", "composio_search", "mcp_read", "council_ask", "gmail_list",
+            "model_compare", "a_tool_of_tomorrow").forEach {
             assertEquals(it, OwnerRequest.OUTSIDE_CODE, request.refusal(it)) }
         listOf("arithmetic", "project_update", "read_document", OwnerRequest.NAME).forEach {
             assertNull(it, request.refusal(it)) }

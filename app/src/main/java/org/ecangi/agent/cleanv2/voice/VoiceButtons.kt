@@ -83,9 +83,7 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
     val open = voice.listening && phase != MicPhase.OFF
     val label = VoiceText.text(if (open) VoiceText.Key.STOP_MIC else VoiceText.Key.MIC, lang)
     val state = VoiceText.text(micState(phase, refused), lang)
-    val colours = if (!open) IconButtonDefaults.iconButtonColors() else IconButtonDefaults.filledIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
-    IconButton(enabled = enabled, colors = colours,
+    IconButton(enabled = enabled, colors = micColours(open),
         modifier = Modifier.testTag("eagle-mic").why(WhyNot.answering(!enabled)).semantics { stateDescription = state },
         onClick = {
             when {
@@ -95,10 +93,17 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
                 else -> { VoiceOutput.stop(); ask.launch(Manifest.permission.RECORD_AUDIO) }
             }
         }) {
-        val icon = if (open) Icons.Default.Stop else if (refused) Icons.Default.MicOff else Icons.Default.Mic
-        Icon(icon, contentDescription = label)
+        Icon(micIcon(open, refused), contentDescription = label)
     }
 }
+
+@Composable
+private fun micColours(open: Boolean) =
+    if (!open) IconButtonDefaults.iconButtonColors() else IconButtonDefaults.filledIconButtonColors(
+        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+
+private fun micIcon(open: Boolean, refused: Boolean) =
+    if (open) Icons.Default.Stop else if (refused) Icons.Default.MicOff else Icons.Default.Mic
 
 /** Speaker button on an answer: tap reads it aloud or stops; long press changes the reading speed. */
 @OptIn(ExperimentalFoundationApi::class)

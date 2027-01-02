@@ -8,7 +8,10 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.RecoveryCode
 import org.ecangi.agent.iaaa.perf.PhoneRoom
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -60,7 +63,8 @@ class LibraryCopiesTest {
     }
 
     @Test fun onlyWhatTimeCanCureIsTriedAgainSoon() {
-        assertEquals(listOf(LibraryCopies.Trouble.PHONE_FULL, LibraryCopies.Trouble.FAILED), LibraryCopies.Trouble.entries.filter(LibraryCopies::again))
+        assertEquals(listOf(LibraryCopies.Trouble.PHONE_FULL, LibraryCopies.Trouble.FAILED),
+            LibraryCopies.Trouble.entries.filter(LibraryCopies::again))
         assertFalse(LibraryCopies.again(null))
     }
 }

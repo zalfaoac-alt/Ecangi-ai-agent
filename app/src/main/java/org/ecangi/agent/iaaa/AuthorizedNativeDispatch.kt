@@ -35,7 +35,8 @@ internal class AuthorizedNativeDispatch(
         if (!ordered) coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.after = before
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
             coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null, ordered)) { null -> Unit
-            RunPolicy.ASK -> TraceRuntime.observedApproval(authorization, call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
+            RunPolicy.ASK -> TraceRuntime.observedApproval(authorization, call, args, journal)?.let {
+                return ToolExecutionRecord(call.id, call.name,
                 false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
@@ -53,7 +54,8 @@ internal class AuthorizedNativeDispatch(
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
             if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
-                org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
+                org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(
+                    call.id, call.name, false, SelfCheckBoundary.BLOCKED)
             ActionGate.strictLocalRefusal(call.id, call.name)?.let { return it }
             // Approval and other checks may suspend: revalidate before marking an effect started.
             requireDispatchAuthority()

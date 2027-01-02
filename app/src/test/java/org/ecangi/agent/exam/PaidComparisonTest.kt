@@ -26,13 +26,16 @@ import java.util.concurrent.atomic.AtomicInteger
 class PaidComparisonTest {
     @Test fun theOwnersOnePaidMeasurement() {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
-        assumeTrue("the paid measurement runs only in its own workflow", System.getenv("EAGLE_PAID_ONCE") == "1" && key.isNotEmpty())
+        assumeTrue("the paid measurement runs only in its own workflow", System.getenv("EAGLE_PAID_ONCE") == "1" &&
+            key.isNotEmpty())
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Beirut"))
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
-        val limit = System.getenv("EAGLE_PAID_LIMIT_MICROS").orEmpty().toLong().also { require(it in 1..MOST_PER_SIDE) { "limit of one side" } }
+        val limit = System.getenv("EAGLE_PAID_LIMIT_MICROS").orEmpty().toLong().also {
+            require(it in 1..MOST_PER_SIDE) { "limit of one side" } }
         val cap = PaidCap(limit)
         val questions = order(ExamScenarios.select(System.getenv("EAGLE_EXAM_ONLY")))
-        val rows = run(questions, System.getenv("EAGLE_EXAM_REPEATS").orEmpty().toInt(), cap, File(out, "work"), File(out, "free-1.json")) { lane, meter ->
+        val rows = run(Plan(questions, System.getenv("EAGLE_EXAM_REPEATS").orEmpty().toInt(), cap), File(out, "work"),
+            File(out, "free-1.json")) { lane, meter ->
             DeepSeekNativeProvider({ key }, client = lane.client(meter)) }
         assertTrue("nothing was measured", rows.length() > 0)
     }
@@ -45,10 +48,12 @@ class PaidComparisonTest {
     }
 
     @Test fun aQuestionTheLimitCutIsVoidAndNoFurtherOneIsAsked() {
-        val dir = Files.createTempDirectory("paid").toFile(); val questions = order(ExamScenarios.select("all")).take(12)
+        val dir = Files.createTempDirectory("paid").toFile()
+        val questions = order(ExamScenarios.select("all")).take(12)
         val cap = PaidCap(1); val asked = AtomicInteger()
-        val rows = run(questions, 1, cap, dir, File(dir, "r.json")) { lane, _ -> object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+        val rows = run(Plan(questions, 1, cap), dir, File(dir, "r.json")) { lane, _ -> object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray,
+                toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
                 asked.incrementAndGet()
                 lane.client(UsageMeter()).newCall(okhttp3.Request.Builder().url("http://127.0.0.1:9/").post("""{"model":"deepseek-flash","max_tokens":9}"""
                     .toRequestBody()).build()).execute().close()
@@ -60,22 +65,26 @@ class PaidComparisonTest {
         assertTrue(JSONObject(File(dir, "r.json").readText()).getJSONObject("cap").getBoolean("closed"))
     }
 
-    private fun run(questions: List<ExamScenario>, repeats: Int, cap: PaidCap, work: File, report: File,
+    private class Plan(val questions: List<ExamScenario>, val repeats: Int, val cap: PaidCap)
+
+    private fun run(plan: Plan, work: File, report: File,
                     provider: (PaidCap.Lane, UsageMeter) -> LLMProvider): JSONArray {
-        val rows = JSONArray(); val next = AtomicInteger()
-        val all = (1..repeats).flatMap { round -> questions.map { round to it } }
+        val cap = plan.cap; val rows = JSONArray(); val next = AtomicInteger()
+        val all = (1..plan.repeats).flatMap { round -> plan.questions.map { round to it } }
         val until = System.currentTimeMillis() + ALL_MS
         runBlocking(Dispatchers.IO) {
             (1..LANES).map { async {
                 while (!cap.closed && System.currentTimeMillis() < until) {
                     val (round, question) = all.getOrNull(next.getAndIncrement()) ?: break
                     val lane = cap.Lane()
-                    val done = ExamHarness("unused", File(work, "$round"), TURN_MS) { meter -> provider(lane, meter) }.run(question)
+                    val done = ExamHarness("unused", File(work, "$round"), TURN_MS) { meter -> provider(lane, meter) }
+                        .run(question)
                     // Too slow an Eagle is a failure of Eagle, not of the service.
                     val void = lane.hurt && done.turns.none { it.error.orEmpty().startsWith("TIMEOUT") }
                     synchronized(rows) {
                         rows.put(FreeExamTest.row(done).put("round", round).put("void", void))
-                        report.writeText(JSONObject().put("rows", rows).put("cap", cap.json()).put("app", System.getenv("EAGLE_MEASURED_APP").orEmpty())
+                        report.writeText(JSONObject().put("rows", rows).put("cap", cap.json()).put(
+                            "app", System.getenv("EAGLE_MEASURED_APP").orEmpty())
                             .put("exam", System.getenv("EAGLE_MEASURING_EXAM").orEmpty()).toString(1))
                         println("PAID ${question.id} round $round void=$void at most ${cap.json()}")
                     }

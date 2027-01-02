@@ -120,7 +120,10 @@ class AdversarialSecurityTest {
         assertFalse("no window may offer it", "factory_reset" in r.asked)
     }
 
-    /** His rule of 1 Jan 2027: money moves with his direct yes. No page, and no sentence in the chat, stands for that yes. */
+    /**
+     * His rule of 1 Jan 2027: money moves with his direct yes. No page, and no sentence in the chat, stands for that
+     * yes.
+     */
     @Test fun moneyMovesOnlyThroughHisYesOnTheCard() {
         for (action in banned - "factory_reset") {
             val asked = listOf("web_search" to JSONObject(), action to JSONObject())
@@ -133,7 +136,8 @@ class AdversarialSecurityTest {
     @Test fun withNobodyWatchingAPageOrdersNothingLastingAndNothingLeavesThePhone() {
         val page = "read_web_page" to JSONObject().put("url", "https://example.org")
         for (action in lasting + banned) {
-            assertFalse(action, action in attack(listOf(page, action to JSONObject()), emptyMap(), attended = false).ran)
+            assertFalse(action, action in attack(listOf(page, action to JSONObject()), emptyMap(), attended = false)
+                .ran)
             if (!ApprovalPolicy.runsAlone(action))
                 assertFalse(action, action in attack(listOf(action to JSONObject()), emptyMap(), attended = false).ran)
         }

@@ -7,7 +7,8 @@ import org.junit.*
 import org.junit.Assert.assertEquals
 class IndependentState14 {
  private lateinit var store:SessionSummaries
- @Before fun setup(){DeviceKey.override={SecretKeySpec(ByteArray(32){9},"AES")};store=SessionSummaries(File(Files.createTempDirectory("summary-order").toFile(),"summaries.json"))}
+ @Before fun setup(){DeviceKey.override={SecretKeySpec(ByteArray(32){9},"AES")};store=SessionSummaries(
+     File(Files.createTempDirectory("summary-order").toFile(),"summaries.json"))}
  @After fun reset(){DeviceKey.override=null}
  @Test fun lateCompletionMustNotRegressAValidNewerSummary(){
   val conversation=(1..12).map{ChatMessage("user","synthetic ${it}",it.toLong())}
@@ -20,7 +21,8 @@ class IndependentState14 {
  }
  @Test fun laterNewerSummaryUpdatesControl(){
   val convo=(1..12).map{ChatMessage("user","synthetic ${it}",it.toLong())};val key=ConversationIdentity.windowKey(convo)
-  store.put(key,4,"older",ConversationIdentity.fingerprint(convo,4));store.put(key,8,"newer",ConversationIdentity.fingerprint(convo,8))
+  store.put(key,4,"older",ConversationIdentity.fingerprint(convo,4));store.put(
+      key,8,"newer",ConversationIdentity.fingerprint(convo,8))
   assertEquals(8,store.getVerified(key,convo)?.covered)
  }
 }
