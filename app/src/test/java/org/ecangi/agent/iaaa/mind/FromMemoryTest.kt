@@ -117,8 +117,9 @@ class FromMemoryTest {
     /** Free, 2 Jan 2027: "Keep the internet out of this one" was answered with a search this check had asked for. */
     @Test fun whereHeWantsNoInternetNothingIsSentToSearchAndTheCodeKeepsIt() = runBlocking {
         val said = "Inflation was 9 % in 2022. I saved it for you."
-        fun mind(quote: String) = object : LLMProvider { override suspend fun complete(messages: JSONArray,
-            tools: JSONArray, toolChoice: String) = ModelTurn(JSONObject().put("facts",
+        fun mind(quote: String, sure: Boolean = true) = object : LLMProvider { override suspend fun complete(
+            messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(if ("no_internet" in
+            messages.toString()) """{"no_internet":$sure}""" else JSONObject().put("facts",
             JSONArray().put("Inflation was 9 % in 2022.")).put("done", JSONArray().put("I saved it for you."))
             .put("unsought", JSONArray()).put("offline", quote).toString(), finishReason = "stop") }
         val his = listOf("Go online for the price.", "Keep the internet out of this one: what is inflation?")
@@ -126,6 +127,8 @@ class FromMemoryTest {
         withContext(request) {
             val searched = FromMemory.request(mind("Go online"), his, said, emptyList())!!
             assertTrue("words of an earlier message close nothing", "Search for these facts now" in searched)
+            assertTrue("one reading alone closes nothing", "Search for these facts now" in FromMemory.request(
+                mind("Keep the internet out of this one", false), his, said, emptyList())!!)
             assertNull(request.refusal("web_search"))
             val back = FromMemory.request(mind("Keep the internet out of this one"), his, said, emptyList())!!
             assertFalse(back, "9 %" in back || "Search for these facts" in back)
