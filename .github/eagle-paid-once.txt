@@ -1,0 +1,8 @@
+# The owner's ONE paid measurement (approved 1 Jan 2027: at most 3 dollars, one time, after everything is built).
+# NOT STARTED. Nothing in this file starts it: it runs only on a branch named eagle-paid-once, after Dot and GPT checked the version.
+# Fixed before any result: see docs/PAID_MEASUREMENT.md. "new" is filled in with the frozen commit on that branch only.
+old=0c738520386fab125fea55579b5166fd60071c99
+new=
+only=all,owner
+repeats=3
+limit_micros_per_side=1400000

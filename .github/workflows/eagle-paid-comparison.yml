@@ -1,0 +1,105 @@
+name: Eagle paid comparison (one time only)
+# Spends the owner's money, so it starts in one way only: the branch eagle-paid-once. It refuses a second run.
+on:
+  push:
+    branches: ["eagle-paid-once"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: eagle-paid-once
+  cancel-in-progress: false
+jobs:
+  once:
+    runs-on: ubuntu-24.04
+    outputs:
+      old: ${{ steps.read.outputs.old }}
+      new: ${{ steps.read.outputs.new }}
+      only: ${{ steps.read.outputs.only }}
+      repeats: ${{ steps.read.outputs.repeats }}
+      limit: ${{ steps.read.outputs.limit_micros_per_side }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Never a second time
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          others=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/eagle-paid-comparison.yml/runs?per_page=100" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
+          test "$others" = 0
+      - id: read
+        run: |
+          for name in old new only repeats limit_micros_per_side; do
+            value=$(grep -E "^$name=" .github/eagle-paid-once.txt | head -1 | cut -d= -f2- | tr -cd 'A-Za-z0-9,_-')
+            test -n "$value"; echo "$name=$value" | tee -a "$GITHUB_OUTPUT"
+          done
+  side:
+    needs: once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [old, new]
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - name: Never a second time
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@v4
+      - name: The app that is measured, with the exam of this branch for both
+        env:
+          APP: ${{ matrix.side == 'old' && needs.once.outputs.old || needs.once.outputs.new }}
+        run: |
+          git fetch -q --depth=1 origin "$APP"
+          cp -r app/src/test/java/org/ecangi/agent/exam /tmp/exam
+          rm -rf app/src/main app/src/test
+          git checkout -q "$APP" -- app/src/main app/src/test
+          rm -rf app/src/test/java/org/ecangi/agent/exam && cp -r /tmp/exam app/src/test/java/org/ecangi/agent/exam
+          echo "EAGLE_MEASURED_APP=$(git rev-parse "$APP^{commit}")" >> "$GITHUB_ENV"
+          echo "EAGLE_MEASURING_EXAM=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: The limit is proven again on this very side before anything is paid
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon -q :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.PaidCapTest' --tests 'org.ecangi.agent.exam.PaidComparisonTest'
+      - name: The measurement
+        env:
+          EAGLE_PAID_ONCE: '1'
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          EAGLE_EXAM_ONLY: ${{ needs.once.outputs.only }}
+          EAGLE_EXAM_REPEATS: ${{ needs.once.outputs.repeats }}
+          EAGLE_PAID_LIMIT_MICROS: ${{ needs.once.outputs.limit }}
+        run: |
+          before=$(curl -fsS -H "Authorization: Bearer $DEEPSEEK_API_KEY" https://api.deepseek.com/user/balance | jq -r '.balance_infos[0].total_balance')
+          gradle --no-daemon :app:testDebugUnitTest --tests '*PaidComparisonTest.theOwnersOnePaidMeasurement' -i 2>&1 | grep -E "^ *PAID|FAILED|BUILD|Exception" | cut -c1-600
+          after=$(curl -fsS -H "Authorization: Bearer $DEEPSEEK_API_KEY" https://api.deepseek.com/user/balance | jq -r '.balance_infos[0].total_balance')
+          echo "balance $before -> $after (both sides spend from it at the same time)"
+          test -s app/build/eagle-exam/free-1.json; mv app/build/eagle-exam/free-1.json "app/build/eagle-exam/paid-${{ matrix.side }}.json"
+      - name: Every answer, kept in the log too
+        if: always()
+        run: for f in app/build/eagle-exam/paid-*.json app/build/eagle-exam/free-1.json; do test -s "$f" && { echo RAWBEGIN; gzip -9c "$f" | base64 -w 4000; echo RAWEND; }; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paid-${{ matrix.side }}
+          path: app/build/eagle-exam/*.json
+          retention-days: 90
+  report:
+    needs: side
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paid-*
+          path: parts
+          merge-multiple: true
+      - run: python3 .github/scripts/paid_comparison_report.py parts/paid-old.json parts/paid-new.json | tee -a "$GITHUB_STEP_SUMMARY"
