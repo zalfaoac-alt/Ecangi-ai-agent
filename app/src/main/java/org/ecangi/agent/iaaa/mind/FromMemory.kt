@@ -29,7 +29,6 @@ internal object FromMemory {
                      val offline: String = "") {
         val none: Boolean get() = facts.isEmpty() && done.isEmpty() && unsought.isEmpty()
     }
-    private fun ran(records: List<ToolExecutionRecord>) = records.any { it.name != OwnerRequest.NAME && it.success }
     private fun looked(records: List<ToolExecutionRecord>) = records.any { it.name in LOOKED }
     private val GAPS = Regex("[^\\p{L}\\p{N}%.,-]+")
     private fun plain(s: String) = GAPS.replace(CitedAnswerVerifier.stripMarkers(s), " ").trim()
@@ -142,3 +141,5 @@ internal object FromMemory {
     private const val WORDS = 8
     private const val RESULT = 1500
 }
+
+private fun ran(records: List<ToolExecutionRecord>) = records.any { it.name != OwnerRequest.NAME && it.success }
