@@ -112,4 +112,15 @@ class MemoryToolsTest {
         assertFalse(JSONObject(recall.execute(JSONObject().put("key", "a"))).has("look_also"))
         assertFalse(JSONObject(recall.execute(JSONObject())).has("look_also"))
     }
+
+    /** Free exam CG41, CG42 and OM2: another word for the same thing was answered with "nothing is saved". */
+    @Test fun whenNoWordFitsTheLabelsOfWhatIsSavedAreNamed() = runBlocking {
+        assertFalse(JSONObject(recall.execute(JSONObject().put("query", "my dog"))).has("labels_of_saved_notes"))
+        memory.remember("pet", "Rex")
+        memory.remember("insurance", "renews in March")
+        val out = JSONObject(recall.execute(JSONObject().put("query", "my dog")))
+        assertEquals(setOf("pet", "insurance"), (0..1).map { out.getJSONArray("labels_of_saved_notes").getString(it) }.toSet())
+        assertFalse("labels only, not what the notes say", "Rex" in out.toString())
+        assertFalse(JSONObject(recall.execute(JSONObject().put("key", "pet"))).has("labels_of_saved_notes"))
+    }
 }

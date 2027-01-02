@@ -114,7 +114,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         var last: androidx.compose.ui.geometry.Rect? = null
         var still = System.nanoTime()
         compose.waitUntil(10_000) {
-            val now = compose.onNodeWithContentDescription("Send").fetchSemanticsNode().boundsInRoot
+            val now = compose.placeOf(compose.onNodeWithContentDescription("Send"))
             if (now != last) { last = now; still = System.nanoTime() }
             System.nanoTime() - still > 600_000_000L
         }

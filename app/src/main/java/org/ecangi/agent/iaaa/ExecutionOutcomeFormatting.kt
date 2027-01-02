@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.documents.DocumentPreview
+import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
 
 /** Text rendering only: no dispatch or change to the original receipt. */
@@ -11,6 +13,19 @@ internal object ExecutionOutcomeFormatting {
         val today = runCatching { java.time.LocalDate.now(java.time.ZoneId.of(reminder.zone)).toString() }.getOrNull()
         // The date is shown only when the reminder is not for today (owner's test, Dec 11 2026).
         return t.substringAfter('T').take(5) + if (t.substringBefore('T') == today) "" else " (" + t.substringBefore('T') + ")"
+    }
+
+    /**
+     * Free exam WR2 (Jan 2 2027): he asked for a letter, the file was not saved, and the letter itself was lost with it. What
+     * was to be written into the file is his work and is given to him, named as the text that was not saved. Null = nothing lost.
+     */
+    fun unsaved(outcomes: List<ExecutionOutcomeGuard.Outcome>, l: (String, String, String) -> String): String? {
+        fun text(r: ToolExecutionRecord) = StrictJson.objectOrNull(r.asked.orEmpty())?.let {
+            when (r.name) { "save_to_file" -> it.optString("content"); "create_document" -> DocumentPreview.text(it); else -> "" } }?.trim().orEmpty()
+        val kept = outcomes.filter { it.saved }.map { text(it.record) }
+        val lost = outcomes.filter { !it.saved && it.status == StepVerifier.Status.FAILED }.map { text(it.record) }.filter { it.isNotEmpty() && it !in kept }.distinct()
+        return if (lost.isEmpty()) null else l("هذا هو النص الذي لم يُحفظ في ملف:", "Voici le texte qui n’a pas été enregistré :",
+            "This is the text that was not saved to a file:") + "\n\n" + lost.joinToString("\n\n---\n\n")
     }
 
     fun phoneLine(tool: String, seen: Boolean, target: String, l: (String, String, String) -> String): String = when (tool) {

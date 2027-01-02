@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.mind
 
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.governance.StrictLocal
@@ -48,7 +49,14 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         return true
     }
 
-    private fun his(quote: String): Boolean = plain(quote).let { said -> said.isNotEmpty() && words.any { said in plain(it) } }
+    /** Whether [quote] stands in what he wrote, in this request or earlier in the same conversation. */
+    fun his(quote: String): Boolean = plain(quote).let { said -> said.isNotEmpty() && words.any { said in plain(it) } }
+
+    private val brought = java.util.concurrent.CopyOnWriteArrayList<ToolExecutionRecord>()
+
+    /** What the tools returned so far in this request: a claim about a source can be held against it. */
+    val read: List<ToolExecutionRecord> get() = brought
+    fun saw(record: ToolExecutionRecord) { brought += record }
 
     /** From here on this request holds words that are not his: an order written down later could come from them. */
     fun readFromOutside() { outside = true }
@@ -135,6 +143,14 @@ class OwnerRequest(private val words: List<String>) : AbstractCoroutineContextEl
         const val NAME = "understand_request"
         const val OUTSIDE_CODE = "OUTSIDE_EVIDENCE_SCOPE"
         const val PLAN_ONLY_CODE = "OWNER_WANTS_A_PLAN_ONLY"
+
+        /** The bare code read like a broken tool, and he was told that the search "does not work". Null = no such code. */
+        internal fun told(code: String): String? = when (code) {
+            OUTSIDE_CODE -> "$code: he himself asked that nothing be fetched for this request. No tool is broken and nothing is missing: answer fully " +
+                "from what you know and what he gave, and name only what may have changed since."
+            PLAN_ONLY_CODE -> "$code: he asked for a plan and wants nothing done yet. No tool is broken: give him the whole plan."
+            else -> null
+        }
         private val THINKING = setOf(NAME, "think_deeply", "connect_dots", "use_skill")
         private val WEB = setOf("web_search", "read_web_page", "check_link")
         private val MARKS = Regex("[\\p{Mn}\u0640]")

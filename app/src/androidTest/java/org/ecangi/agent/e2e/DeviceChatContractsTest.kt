@@ -46,7 +46,7 @@ class DeviceChatContractsTest : InstrumentationBase() {
         var last: androidx.compose.ui.geometry.Rect? = null
         var still = System.nanoTime()
         compose.waitUntil(10_000L) {
-            val now = button.fetchSemanticsNode().boundsInRoot
+            val now = compose.placeOf(button)
             if (now != last) { last = now; still = System.nanoTime() }
             System.nanoTime() - still > 600_000_000L
         }

@@ -27,7 +27,8 @@ data class Forecast(
     /** Looks at the result that brought no proof, and when to look again. */
     val misses: Int = 0, val lookAt: Long = due,
     /** The day as it was named (a date is that whole day) and the place whose clock counts: a journey does not move it. */
-    val day: String = "", val zone: String = ""
+    val day: String = "", val zone: String = "",
+    /** Who showed how it ended: "owner", "source", or empty for one settled before this was kept. */ val shownBy: String = ""
 ) {
     enum class End { OPEN, YES, NO, UNCLEAR }
     data class Said(val at: Long, val chance: Double)
@@ -46,8 +47,8 @@ data class Forecast(
     fun revised(to: Double, from: List<Double>, now: Long): Forecast =
         copy(chance = to, said = now, estimates = from, earlier = earlier + Said(said, chance))
 
-    fun settled(yes: Boolean, why: String, now: Long): Forecast =
-        copy(end = if (yes) End.YES else End.NO, proof = why, settledAt = now)
+    fun settled(yes: Boolean, why: String, now: Long, by: String = SOURCE): Forecast =
+        copy(end = if (yes) End.YES else End.NO, proof = why, settledAt = now, shownBy = by)
 
     /** A look that brought no proof: again a day later, and after a week of that he is asked. */
     fun unseen(now: Long): Forecast =
@@ -55,6 +56,8 @@ data class Forecast(
 
     companion object {
         const val DAY = 86_400_000L
+        const val OWNER = "owner"
+        const val SOURCE = "source"
         fun decides(day: String, zone: String, due: Long) = if (day.isEmpty()) Stamp.full(due) else day.replace('T', ' ') + " ($zone)"
         private const val LOOKS = 7
     }
@@ -113,7 +116,7 @@ internal object ForecastCodec {
         .put("wouldChange", f.wouldChange).put("estimates", JSONArray(f.estimates))
         .put("earlier", JSONArray(f.earlier.map { JSONObject().put("at", it.at).put("chance", it.chance) }))
         .put("end", f.end.name).put("settledAt", f.settledAt).put("proof", f.proof).put("misses", f.misses).put("lookAt", f.lookAt)
-        .put("day", f.day).put("zone", f.zone)
+        .put("day", f.day).put("zone", f.zone).put("shownBy", f.shownBy)
 
     /** Throws on anything malformed: a copy of his memory is checked whole before a line of it is written. */
     fun decode(rows: JSONArray): List<Forecast> = (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
@@ -123,7 +126,7 @@ internal object ForecastCodec {
             o.getJSONArray("earlier").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
                 .map { Forecast.Said(it.getLong("at"), chance(it.getDouble("chance"))) },
             Forecast.End.valueOf(o.getString("end")), o.getLong("settledAt"), o.getString("proof"), o.getInt("misses"), o.getLong("lookAt"),
-            o.optString("day"), o.optString("zone"))
+            o.optString("day"), o.optString("zone"), o.optString("shownBy"))
     }.also { all -> require(all.map { it.id }.toSet().size == all.size && all.all { it.id.isNotBlank() && it.question.isNotBlank() }) { "invalid forecast" } }
 
     private fun chance(raw: Double) = raw.also { require(it in 0.0..1.0) { "invalid chance" } }

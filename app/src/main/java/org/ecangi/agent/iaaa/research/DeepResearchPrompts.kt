@@ -107,7 +107,7 @@ internal object DeepResearchPrompts {
     private val REPORT_RULES = """Write the report in the language of the owner's request, as free text in Markdown.
 - Begin with the answer itself in a few sentences, so that he who reads no further knows it. Then the detail, in the order and the shape (sections, table, list, steps) that serve this subject best, or the one he asked for. As long as the matter needs and not longer.
 - Cover every part above. Do not retell the search; no section about the method.
-- After every statement taken from a page put its number exactly as [n]. A statement that rests on two pages gets both.
+- After every statement taken from a page put its number exactly as [n], as a mark after it and never as a word of it. A statement that rests on two pages gets both.
 - Explain what the facts mean together: causes, effects, what follows for him. Mark every conclusion that no page states as an inference, in the report's language (استنتاج / inference / déduction), and say what it rests on. A good inference is wanted; a fact without a page is not.
 - When pages disagree, give both with who says which, and the reason as far as the pages show it (definition, date, method, interest); say which you would rely on and why, as an inference. The newest page is not the authority by itself: an original or official document outranks a later summary of it.
 - Keep each fact's conditions, uncertainty and attribution. Give the year of every figure, and say so when the newest one is more than two years old. Every figure comes from the quotes above or is computed from them.

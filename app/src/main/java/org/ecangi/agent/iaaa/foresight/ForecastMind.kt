@@ -57,17 +57,35 @@ internal object ForecastMind {
     private val READERS = listOf("", "Look first for every reason why MATERIAL does not settle it: another day, place, person or event with a similar name, a plan, an " +
         "expectation or a rumour instead of what happened, a first figure that was corrected later. ")
 
+    private const val OWN = "MATERIAL is what the owner himself wrote. What he says has happened counts as having happened, without further proof; a question, " +
+        "a wish or a guess of his does not, and neither does a word about another matter. "
+
     /**
      * Null = the day brought no proof yet. The proof must stand word for word in what was read during this look, and two
      * separate readers, one of them looking for reasons against it, must come to the same outcome.
      */
-    suspend fun judge(provider: LLMProvider, f: Forecast, answer: AgentAnswer, reply: String): Outcome? = coroutineScope {
-        val seen = READERS.map { way -> async { read(provider, way, f, answer, reply) } }.awaitAll()
+    suspend fun judge(provider: LLMProvider, f: Forecast, answer: AgentAnswer, reply: String): Outcome? =
+        agreed(provider, f, WatchLook.material(answer.toolResults), reply)
+
+    private suspend fun agreed(provider: LLMProvider, f: Forecast, material: List<String>, reply: String): Outcome? = coroutineScope {
+        val seen = READERS.map { way -> async { read(provider, way, f, material, reply) } }.awaitAll()
         seen[0]?.takeIf { it.yes == seen[1]?.yes }
     }
 
-    private suspend fun read(provider: LLMProvider, way: String, f: Forecast, answer: AgentAnswer, reply: String): Outcome? {
-        val material = WatchLook.material(answer)
+    /**
+     * The same proof when a forecast is settled in the chat. [passage] is what the mind points at; it must stand in what he
+     * wrote ([own]) or in what a tool brought during this request, and the readers must find the outcome there themselves.
+     * His own word decides, so one reader is enough: it only makes sure that he speaks of this case and says how it ended.
+     */
+    suspend fun shown(provider: LLMProvider, f: Forecast, material: List<String>, passage: String, own: Boolean): Outcome? {
+        val around = material.filter { SourceSupportChecker().textContainsQuote(it, passage) }.map { text ->
+            val at = text.indexOf(passage)
+            if (at < 0 || text.length <= MATERIAL) text else text.substring(maxOf(0, at - MATERIAL / 2), minOf(text.length, at + MATERIAL / 2))
+        }
+        return if (own) read(provider, OWN, f, around, "") else agreed(provider, f, around, "")
+    }
+
+    private suspend fun read(provider: LLMProvider, way: String, f: Forecast, material: List<String>, reply: String): Outcome? {
         if (material.isEmpty()) return null
         val system = "${way}Decide whether a forecast came true. Reply with one JSON object only: {\"decided\":true|false,\"yes\":true|false," +
             "\"evidence\":\"a passage copied word for word from MATERIAL that shows the outcome\",\"words\":\"one sentence for the owner, in the language of " +
@@ -79,7 +97,7 @@ internal object ForecastMind {
         val o = researchJson(JudgeRoute.ask(provider, messages(system, user))) ?: return null
         val proof = (o.opt("evidence") as? String)?.trim().orEmpty()
         val checker = SourceSupportChecker()
-        val stands = o.opt("decided") == true && o.opt("yes") is Boolean && proof.length >= QUOTE && material.any { checker.textContainsQuote(it, proof) }
+        val stands = o.opt("decided") == true && o.opt("yes") is Boolean && (way == OWN || proof.length >= QUOTE) && proof.isNotEmpty() && material.any { checker.textContainsQuote(it, proof) }
         return if (stands) Outcome(o.getBoolean("yes"), proof, o.optString("words").trim().ifEmpty { proof }) else null
     }
 

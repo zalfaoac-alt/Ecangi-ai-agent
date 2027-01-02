@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.watch
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.SourceSupportChecker
+import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.diag.Stamp
@@ -23,13 +24,13 @@ internal object WatchLook {
 
     /** Null = this look brought no evidence; the earlier state stays and nothing is claimed. */
     suspend fun judge(provider: LLMProvider, w: Watch, answer: AgentAnswer, reply: String): Watch.Look? {
-        val material = material(answer)
+        val material = material(answer.toolResults)
         if (material.isEmpty()) return null
         return parse(provider.ask(messages(w, reply, material)).content, material)
     }
 
     /** Everything a tool really brought during this look. A kept research is an old look, so it is no evidence. */
-    fun material(answer: AgentAnswer): List<String> = answer.toolResults
+    fun material(read: List<ToolExecutionRecord>): List<String> = read
         .filter { it.success && it.transportSuccess && it.name !in NO_EVIDENCE }
         .flatMap { record -> runCatching { strings(JSONObject(record.output)) }.getOrElse { listOf(record.output) } }
         .filter { it.length >= QUOTE }.distinct()

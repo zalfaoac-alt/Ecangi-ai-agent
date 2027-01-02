@@ -59,6 +59,9 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
         JSONObject().put("status", "error").put("reason", reason).toString()
 }
 
+/** How many labels of notes are named when a search found none. */
+private const val LABELS = 200
+
 class RecallNativeTool(
     private val memory: SovereignMemory,
     /** C3: the same search with its typed outcome and unreadable stores (preferred over [search] when given). */
@@ -125,6 +128,14 @@ class RecallNativeTool(
             put("related_count", related.size)
             if (query.isNotEmpty() && entries.isEmpty() && related.isEmpty()) put("look_also",
                 "Earlier web researches and the pages read for them are kept apart: look with ${org.ecangi.agent.iaaa.library.ResearchLibraryTool.NAME} before saying that nothing is saved.")
+            if (query.isNotEmpty() && entries.isEmpty() && related.isEmpty()) {
+                // Another word for the same thing, or another language, is no reason to say that nothing is saved.
+                val labels = (if (retrieval != null) retrieval.notes.orEmpty() else memory.recallAll()).sortedByDescending { it.timestamp }.map { it.key }
+                    .filter { it.isNotBlank() }.distinct()
+                if (labels.isNotEmpty()) put("labels_of_saved_notes", JSONArray(labels.take(LABELS).map(org.ecangi.agent.iaaa.deepmemory.BackupSecretValues::text)))
+                    .put("labels_note", "Nothing was found under these words, but these notes exist" + (if (labels.size > LABELS) " (the newest $LABELS of ${labels.size})" else "") +
+                        ". If one of them may be meant, recall it with its exact label as key.")
+            }
             if (inside) put("scope", "Only this project was searched: the owner did not agree to search his other projects.")
             retrieval?.let { r ->
                 // Notes found by key or listed in full count as found, unless the stores report something worse.

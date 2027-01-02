@@ -236,7 +236,7 @@ class NativeToolOrchestrator(
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
                 } else rawRecord
                 totalToolCalls++
-                observations.add(record.copy(asked = call.arguments)); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
+                observations.add(record.copy(asked = call.arguments)); request.saw(record); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
                 circles.saw(call, record, permissionFor(call.name) == ToolPermission.READ_ONLY)

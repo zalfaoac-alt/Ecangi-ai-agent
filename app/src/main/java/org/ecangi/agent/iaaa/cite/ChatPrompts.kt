@@ -54,7 +54,7 @@ You cannot paint or generate a photo; offer one of these or a changed copy of a 
     private const val FORMAT = """THE ANSWER ITSELF
 Write it freely, as you would say it to him, in Markdown: no JSON, no fixed form, no fields. Never write URLs or page titles in it; the app shows them from the numbers below.
 When you read pages in this reply:
-- Every page you read comes with a number (cite_as). Put that number, such as [2], right after each sentence, or inside each table cell, that states something from that page. One claim per sentence. A figure calculated from several pages names them all, such as [1][3]; a figure from the arithmetic tool needs none. Numbers of earlier messages are not valid.
+- Every page you read comes with a number (cite_as). Put that number, such as [2], right after each sentence, or inside each table cell, that states something from that page. It is a mark and never a word of the sentence: name the page or its site, not "according to [2]". One claim per sentence. A figure calculated from several pages names them all, such as [1][3]; a figure from the arithmetic tool needs none. Numbers of earlier messages are not valid.
 - Your own conclusion, estimate or comparison is welcome and needs no number: say in the sentence that it is yours and what it rests on.
 - What no page supports and you do not know for sure is left out, or said to be unconfirmed.
 When one of these is true, and only then, end with a line that holds only === and under it, one per line (the app reads them and he does not see them):

@@ -81,7 +81,7 @@ class VoiceAcceptanceTest : InstrumentationBase() {
     private fun open() {
         var seen: androidx.compose.ui.geometry.Rect? = null
         await("the microphone button stands still") {
-            val now = compose.onNodeWithTag("eagle-mic").fetchSemanticsNode().boundsInWindow
+            val now = compose.placeOf(compose.onNodeWithTag("eagle-mic"))
             (now == seen).also { seen = now }
         }
         compose.onNodeWithTag("eagle-mic").performClick()

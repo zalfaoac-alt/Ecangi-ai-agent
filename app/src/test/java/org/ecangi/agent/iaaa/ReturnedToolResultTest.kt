@@ -137,4 +137,13 @@ class ReturnedToolResultTest {
         assertEquals(text, read.toString())
         assertTrue(parts in 3..8)
     }
+
+    /** Free exam ON5: his own wish was read as a broken tool. */
+    @Test fun aLimitOfHisIsExplainedAndNotReadAsABrokenTool() {
+        listOf("OUTSIDE_EVIDENCE_SCOPE", "OWNER_WANTS_A_PLAN_ONLY").forEach { code ->
+            val told = ReturnedToolResult.modelOutput(ToolExecutionRecord("c", "web_search", false, code))
+            assertTrue(told, told.startsWith("$code: he ") && "No tool is broken" in told)
+        }
+        assertEquals("UNAVAILABLE", ReturnedToolResult.modelOutput(ToolExecutionRecord("c", "web_search", false, "UNAVAILABLE")))
+    }
 }

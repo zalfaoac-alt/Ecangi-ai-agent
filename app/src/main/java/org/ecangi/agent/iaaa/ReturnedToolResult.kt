@@ -39,6 +39,7 @@ internal object ReturnedToolResult {
     /** Keep the original receipt for native verification. Only the copy sent to the model is bounded.
      * A long saved-file result must remain JSON and explicitly disclose model-side text truncation. */
     fun modelOutput(record: ToolExecutionRecord): String {
+        org.ecangi.agent.iaaa.mind.OwnerRequest.told(record.output)?.let { return it }
         val limit = if (record.name in setOf("read_web_page", "research_library")) 64_000 else 8_000
         val raw = record.output
         if (record.name == "read_web_page" && (raw.length > limit || "\"from\":" in raw)) pageWindow(raw, limit)?.let { return it }

@@ -75,7 +75,7 @@ class OpenAiCompatibleProvider(
             active()
             requireCurrent()
             coroutineContext[DeepThinking]?.completed(DeepThinking.FAST)
-            ProviderTurn.distinct(checkNotNull(turn), messages)
+            ProviderTurn.distinct(WrittenCalls.read(checkNotNull(turn), tools), messages)
         }
 
     private fun catalogContract() = catalogFree && TrustedFreeContract.supports(model)

@@ -7,10 +7,13 @@ import java.time.ZoneId
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.diag.Stamp
+import org.ecangi.agent.iaaa.mind.OwnerRequest
 import org.ecangi.agent.iaaa.screen.EnableService
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.watch.WatchLook
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,15 +45,28 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
             val all = store().all()
             JSONObject().put("forecasts", JSONArray(all.sortedByDescending { it.said }.map(::row))).put("accuracy", score(ForecastScore.of(all)))
         },
-        tool(SETTLE, "He said how a forecast ended, or a source you read now shows it: write it down. Never settle one on a guess.",
-            """{"type":"object","properties":{"id":{"type":"string"},"happened":{"type":"boolean"},"proof":{"type":"string","description":"His words, or what the source says and where"}},"required":["id","happened","proof"]}""") { a ->
+        tool(SETTLE, "He said how a forecast ended, or a source read in this request shows it: write it down. Never settle one on a guess: the words are looked up and read again.",
+            """{"type":"object","properties":{"id":{"type":"string"},"happened":{"type":"boolean"},"proof":{"type":"string","description":"Copied word for word: the sentence in which he says it, or the passage of the source"}},"required":["id","happened","proof"]}""") { a ->
             val proof = a.optString("proof").trim()
             val yes = a.opt("happened") as? Boolean
             if (yes == null || proof.isEmpty()) return@tool wrong("happened and proof are needed")
-            val done = store().update(a.optString("id")) { it.settled(yes, proof, now()) } ?: return@tool wrong("unknown id")
-            plan()
-            row(done).put("ok", true).put("accuracy", score(ForecastScore.of(store().all())))
+            settle(store().get(a.optString("id")) ?: return@tool wrong("unknown id"), yes, proof)
         })
+
+    /** GPT G6-02: a sentence of the mind's own is no proof. The words must be his or a source's, and say this outcome. */
+    private suspend fun settle(f: Forecast, yes: Boolean, proof: String): JSONObject {
+        val request = kotlin.coroutines.coroutineContext[OwnerRequest]
+        val own = request?.his(proof) == true
+        val material = if (own) request?.said.orEmpty() else WatchLook.material(request?.read.orEmpty())
+        if (!own && f.decided) return wrong("it is already decided; only his own word changes that")
+        if (!own && material.none { SourceSupportChecker().textContainsQuote(it, proof) }) return wrong("these words stand neither in what he wrote nor in " +
+            "what a tool returned in this request: read a source now and copy its passage, or ask him how it ended")
+        if (ForecastMind.shown(mind(), f, material, proof, own)?.yes != yes) return wrong("those words do not show this outcome, or they could not be checked " +
+            "now; the forecast stays as it is. Read a source that says it, or ask him to say how it ended")
+        val done = store().update(f.id) { it.settled(yes, proof, now(), if (own) Forecast.OWNER else Forecast.SOURCE) } ?: return wrong("unknown id")
+        plan()
+        return row(done).put("ok", true).put("accuracy", score(ForecastScore.of(store().all())))
+    }
 
     private suspend fun make(a: JSONObject): JSONObject {
         val old = a.optString("id").trim().let { id -> if (id.isEmpty()) null else store().get(id) ?: return wrong("unknown id") }
@@ -90,7 +106,7 @@ internal class ForecastTools(private val store: () -> ForecastStore, private val
         .put("chance_percent", ForecastScore.percent(f.chance)).put("said", Stamp.full(f.said)).put("due", f.decides)
         .put("reasons_for", JSONArray(f.reasonsFor)).put("reasons_against", JSONArray(f.reasonsAgainst)).put("would_change_my_mind", f.wouldChange)
         .put("earlier", JSONArray(f.earlier.map { Stamp.full(it.at) + ": " + ForecastScore.percent(it.chance) + "%" }))
-        .put("outcome", f.end.name.lowercase(java.util.Locale.ROOT)).put("proof", f.proof)
+        .put("outcome", f.end.name.lowercase(java.util.Locale.ROOT)).put("proof", f.proof).put("shown_by", f.shownBy)
 
     private fun score(s: ForecastScore): JSONObject = JSONObject().put("decided", s.decided).apply {
         if (!s.known) put("note", "Fewer than ${ForecastScore.ENOUGH} are decided: the true accuracy is not known yet. Say so if it matters.")

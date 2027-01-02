@@ -27,7 +27,7 @@ internal object ProviderTurn {
     fun distinct(turn: ModelTurn, messages: JSONArray): ModelTurn {
         val used = (0 until messages.length()).flatMapTo(hashSetOf()) { ids(messages.optJSONObject(it)) }
         return turn.copy(toolCalls = turn.toolCalls.map { call ->
-            if (used.add(call.id)) call else call.copy(id = "call_" + UUID.randomUUID()).also { used += it.id }
+            if (call.id.isNotBlank() && used.add(call.id)) call else call.copy(id = "call_" + UUID.randomUUID()).also { used += it.id }
         })
     }
 

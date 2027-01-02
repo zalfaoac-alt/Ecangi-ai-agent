@@ -144,7 +144,7 @@ internal object ExecutionOutcomeGuard {
             listOf(l("اطلبه مرة أخرى إن أردت.", "Redemandez-le si vous voulez.", "Ask again if you want it.")) else emptyList()
         val shown = listOfNotNull(header) + lines + notDispatched + retry
         if (shown.isEmpty()) return null
-        return Report(shown.joinToString("\n"), replace)
+        return Report(listOfNotNull(shown.joinToString("\n"), ExecutionOutcomeFormatting.unsaved(outcomes, ::l).takeIf { replace }).joinToString("\n\n"), replace)
     }
 
     fun apply(answer: AgentAnswer, records: List<ToolExecutionRecord>, all: List<ToolExecutionRecord>,
