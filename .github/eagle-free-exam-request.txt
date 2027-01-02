@@ -1,7 +1,7 @@
-# First full round of EAGLE-BASE-1+21, to be held against the 0c738520 run. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
-only=all,owner
-repeats=1
-shards=34
+# The owner group on EAGLE-BASE-1+25, three answers to each question as the 0c738520 run had. The free exam: an open model on GitHub's own machine, no key, no cost. Change a line and push to start it.
+only=owner
+repeats=3
+shards=50
 model=unsloth/Qwen3.5-4B-GGUF:Q4_K_M
 # commit whose app is measured (the exam itself always comes from the pushed commit); empty = the pushed commit
-app=e77a149b74c42541051ef835ff05423e891addff
+app=
