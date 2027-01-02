@@ -20,6 +20,8 @@ class CompletionJudgeTest {
         assertFalse(CompletionJudge.needed("أهلاً", emptyList()))
         assertFalse(CompletionJudge.needed("أهلاً", listOf(alarm.copy(name = OwnerRequest.NAME))))
         assertTrue(CompletionJudge.needed("تم", listOf(alarm)))
+        listOf("¿A quién va dirigido?", "لمن الرسالة؟", "写给谁？").forEach {
+            assertTrue(it, CompletionJudge.needed(it, emptyList())) }
         assertTrue(CompletionJudge.needed("x".repeat(1300), emptyList()))
     }
 
@@ -89,5 +91,10 @@ class CompletionJudgeTest {
         val said = CompletionJudge.request(CompletionJudge.Finding(contradictions =
             setOf(linkedSetOf("It is open.", "It is closed."))))!!
         assertTrue(said, "- Cannot all be true: \"It is open.\" / \"It is closed.\"" in said)
+    }
+
+    @Test fun questionsInPlaceOfADraftAreUnfinishedWork() {
+        val sent = CompletionJudge.prompt(listOf("Écris un brouillon"), "À qui ?", emptyList()).toString()
+        assertTrue(sent, "that work itself is missing" in sent && "not so when he wants to be asked first" in sent)
     }
 }

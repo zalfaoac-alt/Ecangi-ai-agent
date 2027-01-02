@@ -44,9 +44,15 @@ internal object CompletionJudge {
     private const val RESULT_SHOWN = 3000
     private const val WORDS_SHOWN = 20
 
-    /** Talk and short answers need no check; work with tools and long answers do. */
+    private val QUESTION_MARKS = setOf('?', '؟', '？')
+
+    /**
+     * Talk and short answers need no check; work with tools and long answers do. So does an answer that asks him
+     * something: free, 2 Jan 2027, a weak model asked him four questions where he had asked for a draft.
+     */
     fun needed(answer: String, records: List<ToolExecutionRecord>): Boolean =
-        records.any { it.name != OwnerRequest.NAME } || answer.length > LONG_ANSWER
+        records.any { it.name != OwnerRequest.NAME } || answer.length > LONG_ANSWER ||
+            answer.any { it in QUESTION_MARKS }
 
     private const val SYSTEM =
         "You check whether a piece of work is finished. You did not write the answer and you have no " +
@@ -81,7 +87,10 @@ internal object CompletionJudge {
                 "each, in the language of that message. " +
                 "A part the answer gives up is missing too, unless the record shows that it was tried and really could not be " +
                 "done, or it waits for his own yes. The language and the form he asked for count as parts. Nothing that he did " +
-                "not ask for; a question back to him is complete when the work truly depends on it. An answer that speaks about its " +
+                "not ask for; a question back to him is complete when the work truly depends on it. " +
+                "When he asked for something that can be made without his answer (a draft, a plan, a list, a design, a " +
+                "comparison) and got only questions about it, that work itself is missing: made whole now, on " +
+                "assumptions it names, with [brackets] for what only he knows; not so when he wants to be asked first. An answer that speaks about its " +
                 "own earlier version, about a check or a tool record, or about him as 'the user', lacks the answer itself: say so here.")
             appendLine("untrue: each sentence of the answer that says something was done, sent, saved, read or " +
                 "found although the " +
