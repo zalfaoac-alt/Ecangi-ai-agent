@@ -1,0 +1,2108 @@
+[
+ {
+  "id": "M3-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "planned.map { \"• \" + short(it.text) } + tr(",
+  "new": "planned.take(3).map { \"• \" + short(it.text) } + tr(",
+  "risk": "Plan display omits requested entries",
+  "expected_test": "ProgressWordsTest.theFirstMessageIsThePlan",
+  "moved": "the limit of six is gone; the fault now cuts the plan shown to three",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "private const val ENOUGH_TO_RECKON = 2",
+  "new": "private const val ENOUGH_TO_RECKON = 3",
+  "risk": "Estimate missing despite genuine completed samples",
+  "expected_test": "ProgressWordsTest.theMessageCountsWhatIsFinishedAndReckonsTheRestFromIt",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "val best = found.lastOrNull { it.major } ?: found.lastOrNull()",
+  "new": "val best = found.firstOrNull { it.major } ?: found.firstOrNull()",
+  "risk": "Progress surfaces stale rather than latest finding",
+  "expected_test": "ADD: ProgressWordsTest.latestMajorFindingIsDisplayed",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": ".distinctBy { it.key }.size\n",
+  "new": ".distinctBy { it.key }.size + 1\n",
+  "risk": "Off-by-one reported fruitful task count",
+  "expected_test": "ProgressWordsTest.aPartThatGaveNothingIsNotCountedAsAFind",
+  "moved": "same fault on the present line",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "return state.events.count { it.kind == Kind.CLOSED && it.key in planned }",
+  "new": "return state.events.count { it.kind == Kind.CLOSED && it.key in planned } + 1",
+  "risk": "Off-by-one progress count in presentation",
+  "expected_test": "ProgressWordsTest.theMessageCountsWhatIsFinishedAndReckonsTheRestFromIt",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "minutes((now - state.started) / done * left)",
+  "new": "minutes((now - state.started) / (done + 1) * left)",
+  "risk": "ETA underestimates remaining work",
+  "expected_test": "ProgressWordsTest.theMessageCountsWhatIsFinishedAndReckonsTheRestFromIt",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "(millis + MINUTE / 2) / MINUTE",
+  "new": "millis / MINUTE",
+  "risk": "Minute rounding differs at half-minute boundary",
+  "expected_test": "ADD: ProgressWordsTest.halfMinuteRounding",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M3-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibraryTool.kt",
+  "old": "val rows = all.drop(from).take(FOUND)",
+  "new": "val rows = all.drop(from + 1).take(FOUND)",
+  "risk": "First local research item omitted from each page",
+  "expected_test": "ResearchLibraryToolTest.aLongResearchAndALongListAreReadToTheirEnd",
+  "near": [
+   "*EarlierResearchTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M3-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibraryTool.kt",
+  "old": "put(\"next_skip\", from + rows.size)",
+  "new": "put(\"next_skip\", from + rows.size + 1)",
+  "risk": "Local directory pagination skips an item",
+  "expected_test": "ResearchLibraryToolTest.aLongResearchAndALongListAreReadToTheirEnd",
+  "near": [
+   "*EarlierResearchTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M3-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibraryTool.kt",
+  "old": "put(\"next_from\", start + text.length)",
+  "new": "put(\"next_from\", start + text.length + 1)",
+  "risk": "One character omitted across local page chunks",
+  "expected_test": "ResearchLibraryToolTest.aLongResearchAndALongListAreReadToTheirEnd",
+  "near": [
+   "*EarlierResearchTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M3-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibraryTool.kt",
+  "old": "put(\"report_next_from\", start + report.length)",
+  "new": "put(\"report_next_from\", start + report.length + 1)",
+  "risk": "One character omitted across report chunks",
+  "expected_test": "ResearchLibraryToolTest.aLongResearchAndALongListAreReadToTheirEnd",
+  "near": [
+   "*EarlierResearchTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M3-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibraryTool.kt",
+  "old": "((now() - at) / DAY).coerceAtLeast(0)",
+  "new": "((now() - at) / DAY).coerceAtLeast(0) + 1",
+  "risk": "Wrong elapsed day shown for cached research",
+  "expected_test": "ResearchLibraryToolTest.aSearchFindsAndAnIdOpensWithPagesAndDates",
+  "near": [
+   "*EarlierResearchTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M3-13",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/components/LibraryCopiesView.kt",
+  "old": "if (all == 0) tr(\"لا بحوث في المكتبة بعد، فلا شيء يُجرَّب الآن.\")",
+  "new": "if (all == 0) tr(\"لا بحوث في المكتبة بعد.\")",
+  "risk": "Empty library explanation omits why no trial occurred; display only",
+  "expected_test": "ADD: LibraryCopiesViewTest.emptyCopyExplainsNoTrial",
+  "near": [
+   "org.ecangi.agent.cleanv2.components.*"
+  ]
+ },
+ {
+  "id": "M3-14",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/components/LibraryCopiesView.kt",
+  "old": "r.partial -> tr(\"النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.\", r.added, r.known)",
+  "new": "r.partial -> tr(\"النسخة ناقصة: بعض ملفاتها ليس في هذا المكان. عاد %s من البحوث، وكان %s معك أصلاً.\", r.known, r.added)",
+  "risk": "Restored and already-known counters swapped in message only",
+  "expected_test": "ADD: LibraryCopiesViewTest.partialCopyCountsStayDistinct",
+  "near": [
+   "org.ecangi.agent.cleanv2.components.*"
+  ]
+ },
+ {
+  "id": "M3-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/watch/WatchTools.kt",
+  "old": ".put(\"states_kept\", w.history.size)",
+  "new": ".put(\"states_kept\", w.history.size + 1)",
+  "risk": "Wrong retained-history count in display",
+  "expected_test": "ADD: WatchToolsTest.reportedRetainedCountEqualsHistorySize",
+  "moved": "same fault on the present field",
+  "near": [
+   "*WatchToolsTest",
+   "org.ecangi.agent.iaaa.watch.*"
+  ]
+ },
+ {
+  "id": "M3-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "search.trim().takeIf { it.isNotEmpty() }",
+  "new": "search.takeIf { it.isNotEmpty() }",
+  "risk": "Leading whitespace reduces usable benign search length",
+  "expected_test": "ADD: AppDirectoryTest.longSearchWhitespaceDoesNotChangeMeaning",
+  "moved": "the limit of length is gone; the fault now leaves the blanks",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "addQueryParameter(\"sort_by\", \"usage\")",
+  "new": "addQueryParameter(\"sort_by\", \"name\")",
+  "risk": "Directory request no longer uses intended ranking; offline URL construction only",
+  "expected_test": "ADD: AppDirectoryTest.directoryRankingParameter",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "mapNotNull(::app).distinctBy { it.slug }",
+  "new": "mapNotNull(::app).distinctBy { it.name }",
+  "risk": "Distinct catalog products with equal display names collapse",
+  "expected_test": "ADD: AppDirectoryTest.distinctSlugsWithSameNameAreRetained",
+  "moved": "same fault, first of two places",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "Found(apps, maxOf(answer.optInt(\"total_items\"), apps.size),",
+  "new": "Found(apps, apps.size,",
+  "risk": "Directory loses total match count",
+  "expected_test": "AppDirectoryTest.aListThatIsCutKnowsItAndAnotherAnswerIsNoList",
+  "moved": "same",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "line(meta?.opt(\"description\"), \"\").take(MOST_ABOUT)",
+  "new": "line(meta?.opt(\"description\"), \"\").take(MOST_ABOUT / 2)",
+  "risk": "Unnecessarily shortened app descriptions",
+  "expected_test": "ADD: AppDirectoryTest.descriptionUsesAdvertisedLength",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/composio/AppDirectory.kt",
+  "old": "line(row.opt(\"name\"), slug)",
+  "new": "line(row.opt(\"name\"), \"Unnamed\")",
+  "risk": "Missing display name no longer falls back to known catalog slug",
+  "expected_test": "ADD: AppDirectoryTest.missingNameUsesSlug",
+  "near": [
+   "*AppDirectoryDialogTest",
+   "*AppDirectoryTest",
+   "org.ecangi.agent.iaaa.composio.*"
+  ]
+ },
+ {
+  "id": "M3-22",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/components/AppDirectoryDialog.kt",
+  "old": "القائمة.\", found.apps.size, found.total)",
+  "new": "القائمة.\", found.total, found.apps.size)",
+  "risk": "Directory visible/total counts swapped; message only",
+  "expected_test": "ADD: AppDirectoryDialogTest.visibleAndTotalAreNotSwapped",
+  "moved": "same, present line",
+  "near": [
+   "org.ecangi.agent.cleanv2.components.*"
+  ]
+ },
+ {
+  "id": "M3-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "private const val MATCHING = 3",
+  "new": "private const val MATCHING = 1",
+  "risk": "Benign related-topic retrieval omits relevant topics",
+  "expected_test": "ADD: TopicContextTest.threeRelatedTopicsAvailable",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "sortedByDescending { it.updated }",
+  "new": "sortedBy { it.updated }",
+  "risk": "Topic list no longer shows newest first",
+  "expected_test": "ADD: TopicContextTest.otherTopicsMostRecentFirst",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "maxByOrNull { it.chats.getValue(chat) }",
+  "new": "minByOrNull { it.chats.getValue(chat) }",
+  "risk": "Oldest touched topic selected instead of most recent",
+  "expected_test": "ADD: TopicContextTest.latestTouchWinsWithinSameChat",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "(listOfNotNull(current) + matching).distinctBy { it.id }",
+  "new": "(matching + listOfNotNull(current)).distinctBy { it.id }",
+  "risk": "Current subject not prioritized over other related subject",
+  "expected_test": "TopicContextTest.theTopicOfThisChatComesFirstAndAnotherOpensByItsWords",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "Instant.ofEpochMilli(maxOf(l.at, l.message))",
+  "new": "Instant.ofEpochMilli(minOf(l.at, l.message))",
+  "risk": "Incorrect displayed date when last edit differs from message",
+  "expected_test": "ADD: TopicContextTest.topicDateTracksLatestUpdate",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "ThreadLedger.Kind.OPEN -> if (done) \"was open, now settled\" else \"still open\"",
+  "new": "ThreadLedger.Kind.OPEN -> if (done) \"still open\" else \"was open, now settled\"",
+  "risk": "Incorrect open/settled label in local card rendering",
+  "expected_test": "TopicContextTest.nothingToShowIsNothing",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/TopicContext.kt",
+  "old": "others.joinToString(\" · \") { \"«${it.title}»\" }",
+  "new": "others.joinToString(\" · \") { \"«${it.id}»\" }",
+  "risk": "Other topic labels become opaque IDs instead of titles",
+  "expected_test": "TopicContextTest.theTopicOfThisChatComesFirstAndAnotherOpensByItsWords",
+  "near": [
+   "*TopicContextTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/ThreadLedger.kt",
+  "old": "was = line.was + line.text, chat = chat",
+  "new": "was = line.was + text, chat = chat",
+  "risk": "Synthetic edit history records replacement instead of older wording",
+  "expected_test": "ThreadLedgerTest.aCardGrowsAndEveryLineSaysWhereItCameFrom",
+  "near": [
+   "*C2ClosureTest",
+   "*ThreadLedgerTest",
+   "*TopicContextTest",
+   "*TopicsDialogTest",
+   "*TurnNotesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-31",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/ThreadLedger.kt",
+  "old": "before.chats + (chat to now)",
+  "new": "before.chats + (chat to message)",
+  "risk": "Topic touch recency tracks original message not update",
+  "expected_test": "ThreadLedgerTest.aCardGrowsAndEveryLineSaysWhereItCameFrom",
+  "near": [
+   "*C2ClosureTest",
+   "*ThreadLedgerTest",
+   "*TopicContextTest",
+   "*TopicsDialogTest",
+   "*TurnNotesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-32",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/ThreadLedger.kt",
+  "old": "before.copy(lines = lines, updated = now, chats =",
+  "new": "before.copy(lines = lines, updated = before.updated, chats =",
+  "risk": "Topic recency no longer advances after update",
+  "expected_test": "ADD: ThreadLedgerTest.topicUpdatedTimeAdvances",
+  "near": [
+   "*C2ClosureTest",
+   "*ThreadLedgerTest",
+   "*TopicContextTest",
+   "*TopicsDialogTest",
+   "*TurnNotesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-33",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/ThreadLedger.kt",
+  "old": "known.add(kind to FactStore.norm(text))",
+  "new": "known.add(kind to text)",
+  "risk": "Synthetic duplicate entries are no longer normalized",
+  "expected_test": "ADD: ThreadLedgerTest.equivalentWhitespaceDoesNotDuplicate",
+  "near": [
+   "*C2ClosureTest",
+   "*ThreadLedgerTest",
+   "*TopicContextTest",
+   "*TopicsDialogTest",
+   "*TurnNotesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-34",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/components/TopicsDialog.kt",
+  "old": "Stamp.full(maxOf(line.at, line.message))",
+  "new": "Stamp.full(minOf(line.at, line.message))",
+  "risk": "Displayed source date no longer reflects latest edit",
+  "expected_test": "ADD: TopicsDialogTest.sourceDateReflectsLatestEdit",
+  "near": [
+   "org.ecangi.agent.cleanv2.components.*"
+  ]
+ },
+ {
+  "id": "M3-35",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/Preferences.kt",
+  "old": "GAPS.replace(subject.lowercase(java.util.Locale.ROOT), \"_\")",
+  "new": "GAPS.replace(subject.lowercase(java.util.Locale.ROOT), \"-\")",
+  "risk": "Inconsistent key normalization for benign presentation preferences",
+  "expected_test": "PreferencesTest.hisWordReplacesHisEarlierWordAndKeepsItsHistory",
+  "near": [
+   "*PreferencesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-36",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/Preferences.kt",
+  "old": "f.slot.removePrefix(PREFIX)",
+  "new": "f.slot.removePrefix(PREFIX).replace(\"_\", \" \")",
+  "risk": "Preference subject label no longer matches stable underscore key",
+  "expected_test": "PreferencesTest.hisWordReplacesHisEarlierWordAndKeepsItsHistory",
+  "near": [
+   "*PreferencesTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M3-37",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/AnswerLanguage.kt",
+  "old": "d == \"fr\" || d.startsWith(\"french\") -> \"fr\"",
+  "new": "d == \"fr\" || d.startsWith(\"french\") -> \"en\"",
+  "risk": "Declared French response is classified as English",
+  "expected_test": "AnswerLanguageTest.theModelsDeclaredLanguageDecidesNotAWordList",
+  "near": [
+   "*AnswerLanguageTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M3-38",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/AnswerLanguage.kt",
+  "old": "if (words.size < 8) return null",
+  "new": "if (words.size < 12) return null",
+  "risk": "Short benign language sample no longer classified",
+  "expected_test": "ADD: AnswerLanguageTest.shortLatinSampleBoundary",
+  "near": [
+   "*AnswerLanguageTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M3-39",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/AnswerLanguage.kt",
+  "old": "fr > en -> \"fr\"",
+  "new": "fr > en -> \"en\"",
+  "risk": "French text is misclassified as English",
+  "expected_test": "AnswerLanguageTest.b5FrenchAnswerRequiresEnglishRewrite",
+  "near": [
+   "*AnswerLanguageTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M3-40",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/AnswerLanguage.kt",
+  "old": "d.startsWith(\"ar\") -> \"ar\"",
+  "new": "d.startsWith(\"ar\") -> \"fr\"",
+  "risk": "Arabic declared response is classified as French",
+  "expected_test": "ADD: AnswerLanguageTest.declaredArabicPreserved",
+  "near": [
+   "*AnswerLanguageTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M4-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "raw.replace(\"\\r\\n\", \"\\n\").trim().split",
+  "new": "raw.replace(\"\\r\\n\", \"\\n\\n\").trim().split",
+  "risk": "extra blank lines in ordinary Markdown",
+  "expected_test": "ADD CRLF markdown equivalence",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "return raw.trim() to Notes()",
+  "new": "return raw.trim().replace(\"\\n\", \" \") to Notes()",
+  "risk": "ordinary paragraph layout lost",
+  "expected_test": "FreeAnswerTest.whatHeSaysInBracketsOrUnderAHeadingStaysHis",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "lines.take(at).joinToString(\"\\n\").trim()",
+  "new": "lines.take(at).joinToString(\" \").trim()",
+  "risk": "paragraph breaks lost before app notes",
+  "expected_test": "ADD multi paragraph notes preserve layout",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "names(\"apps\").orEmpty(), yes(\"current\")",
+  "new": "names(\"apps\").orEmpty().distinct(), yes(\"current\")",
+  "risk": "repeated app label presentation differs",
+  "expected_test": "ADD repeated app labels documented semantics",
+  "moved": "same",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "(.+)$\")",
+  "new": "(.{2,})$\")",
+  "risk": "one-character note no longer parsed",
+  "expected_test": "ADD one character note",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "const val MOST = 999",
+  "new": "const val MOST = 998",
+  "risk": "one fewer numbered references",
+  "expected_test": "ADD exact 98/99 reference boundary",
+  "moved": "same, present limit",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/FreeAnswer.kt",
+  "old": "own.forEach { id -> put(id, \"[${all.indexOf(id) + 1}]\") }",
+  "new": "own.asReversed().forEach { id -> put(id, \"[${all.indexOf(id) + 1}]\") }",
+  "risk": "ordering of page labels changes",
+  "expected_test": "ADD multi-page receipt insertion order",
+  "near": [
+   "*EvidenceReaderTest",
+   "*FreeAnswerTest",
+   "*TurnCorrectionsTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val SHORTEST = 20",
+  "new": "private const val SHORTEST = 21",
+  "risk": "short legitimate passages missed",
+  "expected_test": "ADD 20 character candidate boundary",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val LONGEST = 1_200",
+  "new": "private const val LONGEST = 1_199",
+  "risk": "long legitimate passage missed",
+  "expected_test": "ADD 1200 character passage",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "private const val REACH = 100_000",
+  "new": "private const val REACH = 99_999",
+  "risk": "late table cell may be missed",
+  "expected_test": "ADD table cell beyond cutoff",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "whole.maxBy(::shared)",
+  "new": "whole.minBy(::shared)",
+  "risk": "ranking declines for normal evidence candidates",
+  "expected_test": "PagePassagesTest.figuresLeadAndWordsDecideBetweenEquals",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "all.maxByOrNull(::shared)",
+  "new": "all.minByOrNull(::shared)",
+  "risk": "lexical ranking declines",
+  "expected_test": "ADD nonnumeric candidate ranking",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-13",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "shared(best) * 2 > words.size",
+  "new": "shared(best) * 2 > words.size + 2",
+  "risk": "short paraphrase candidate delayed",
+  "expected_test": "ADD precise lexical tie threshold",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-14",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "return out.ifEmpty { own }",
+  "new": "return out.asReversed().ifEmpty { own }",
+  "risk": "candidate quote order reversed",
+  "expected_test": "PagePassagesTest.aSentenceWithTwoFiguresMayNeedTwoPassages",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "i + 16",
+  "new": "i + 15",
+  "risk": "one fewer table fragment",
+  "expected_test": "ADD 16 cell candidate boundary",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "parts[j].end - first.start > 700",
+  "new": "parts[j].end - first.start > 699",
+  "risk": "table candidate length changes",
+  "expected_test": "ADD 700 character range",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/PagePassages.kt",
+  "old": "maxOf(0, i - 3)..i",
+  "new": "maxOf(0, i - 2)..i",
+  "risk": "one prior label lost from table candidate",
+  "expected_test": "ADD three preceding labels",
+  "near": [
+   "*PagePassagesTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "sentences[i]] = passage",
+  "new": "sentences[i]] = passage.trimEnd('.')",
+  "risk": "candidate punctuation changes; later literal check remains",
+  "expected_test": "EvidenceReaderTest.aSentenceInOtherWordsIsLookedForOnceInItsPage",
+  "near": [
+   "*EvidenceReaderTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "joinToString(\"\\n\")))",
+  "new": "joinToString(\"\\n\\n\")))",
+  "risk": "prompt presentation spacing",
+  "expected_test": "ADD multi sentence prompt formatting",
+  "near": [
+   "*EvidenceReaderTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/cite/EvidenceReader.kt",
+  "old": "?.takeIf { it.isNotEmpty() }?.let { i to it }",
+  "new": "?.takeIf { it.length > 1 }?.let { i to it }",
+  "risk": "one-character candidate rejected",
+  "expected_test": "ADD single character literal passage",
+  "near": [
+   "*EvidenceReaderTest",
+   "org.ecangi.agent.iaaa.cite.*"
+  ]
+ },
+ {
+  "id": "M4-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val LONG_ANSWER = 1200",
+  "new": "private const val LONG_ANSWER = 1199",
+  "risk": "shorter response reviewed sooner",
+  "expected_test": "ADD exact 1200 character boundary",
+  "near": [
+   "*ChatResearchReviewTest",
+   "*CompletionJudgeTest",
+   "*FromMemoryTest",
+   "*SkillKeeperTest",
+   "*WhatIsLeftTest",
+   "org.ecangi.agent.iaaa.mind.*"
+  ]
+ },
+ {
+  "id": "M4-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val RESULT_SHOWN = 3000",
+  "new": "private const val RESULT_SHOWN = 2999",
+  "risk": "one fewer character in benign tool review excerpt",
+  "expected_test": "ADD synthetic excerpt boundary",
+  "moved": "same, present limit",
+  "near": [
+   "*ChatResearchReviewTest",
+   "*CompletionJudgeTest",
+   "*FromMemoryTest",
+   "*SkillKeeperTest",
+   "*WhatIsLeftTest",
+   "org.ecangi.agent.iaaa.mind.*"
+  ]
+ },
+ {
+  "id": "M4-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "private const val WORDS_SHOWN = 20",
+  "new": "private const val WORDS_SHOWN = 19",
+  "risk": "one fewer synthetic context message",
+  "expected_test": "ADD synthetic conversation context boundary",
+  "moved": "same, present limit",
+  "near": [
+   "*ChatResearchReviewTest",
+   "*CompletionJudgeTest",
+   "*FromMemoryTest",
+   "*SkillKeeperTest",
+   "*WhatIsLeftTest",
+   "org.ecangi.agent.iaaa.mind.*"
+  ]
+ },
+ {
+  "id": "M4-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "f.missing.forEach { appendLine(\"- Still missing: $it\") }",
+  "new": "f.missing.asReversed().forEach { appendLine(\"- Still missing: $it\") }",
+  "risk": "missing sections reported in reverse order",
+  "expected_test": "ADD ordered missing sections",
+  "near": [
+   "*ChatResearchReviewTest",
+   "*CompletionJudgeTest",
+   "*FromMemoryTest",
+   "*SkillKeeperTest",
+   "*WhatIsLeftTest",
+   "org.ecangi.agent.iaaa.mind.*"
+  ]
+ },
+ {
+  "id": "M4-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/mind/CompletionJudge.kt",
+  "old": "set.joinToString(\" / \")",
+  "new": "set.joinToString(\" | \")",
+  "risk": "contradiction display punctuation",
+  "expected_test": "CompletionJudgeTest.whatIsMissingUntrueOrImpossibleGoesBack",
+  "near": [
+   "*ChatResearchReviewTest",
+   "*CompletionJudgeTest",
+   "*FromMemoryTest",
+   "*SkillKeeperTest",
+   "*WhatIsLeftTest",
+   "org.ecangi.agent.iaaa.mind.*"
+  ]
+ },
+ {
+  "id": "M4-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "const val PROOFS = 2",
+  "new": "const val PROOFS = 3",
+  "risk": "skill proof threshold stricter",
+  "expected_test": "SkillStoreTest.itIsOnTrialUntilItWorksAgain",
+  "near": [
+   "*SkillStoreTest",
+   "*SkillToolTest",
+   "org.ecangi.agent.iaaa.skills.*"
+  ]
+ },
+ {
+  "id": "M4-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "avoid = new.avoid, used = now)",
+  "new": "avoid = new.avoid, used = new.used)",
+  "risk": "updated workflow usage timestamp lost",
+  "expected_test": "ADD revised skill recency",
+  "moved": "same",
+  "near": [
+   "*SkillStoreTest",
+   "*SkillToolTest",
+   "org.ecangi.agent.iaaa.skills.*"
+  ]
+ },
+ {
+  "id": "M4-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/skills/SkillStore.kt",
+  "old": "made = now, used = now, worked = 1",
+  "new": "made = now, used = now + 1, worked = 1",
+  "risk": "new workflow timestamps disagree",
+  "expected_test": "ADD created/used timestamp equality",
+  "near": [
+   "*SkillStoreTest",
+   "*SkillToolTest",
+   "org.ecangi.agent.iaaa.skills.*"
+  ]
+ },
+ {
+  "id": "M4-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/scam/LinkTool.kt",
+  "old": "ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0)",
+  "new": "ChronoUnit.DAYS.between(it, today()).coerceAtLeast(0) + 1",
+  "risk": "site age off by one day",
+  "expected_test": "LinkToolTest.aSiteTwelveDaysOldSaysSoAndOnlyItsNameLeaves",
+  "near": [
+   "*ExamHarness",
+   "*LinkToolTest",
+   "org.ecangi.agent.iaaa.scam.*"
+  ]
+ },
+ {
+  "id": "M4-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/scam/LinkTool.kt",
+  "old": "since?.toString() ?: \"not known\"",
+  "new": "since?.toString() ?: \"unknown\"",
+  "risk": "unknown registration label changes",
+  "expected_test": "LinkToolTest.whatIsNotKnownIsSaidAndAMessageWithoutALinkIsStillJudged",
+  "near": [
+   "*ExamHarness",
+   "*LinkToolTest",
+   "org.ecangi.agent.iaaa.scam.*"
+  ]
+ },
+ {
+  "id": "M5-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "private const val PIECE = 24_000",
+  "new": "private const val PIECE = 23_999",
+  "risk": "different batch boundary",
+  "expected_test": "ADD default 24000 boundary",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "private const val AROUND = 350",
+  "new": "private const val AROUND = 349",
+  "risk": "one fewer context character",
+  "expected_test": "ADD 350-character surrounding context",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "piece.text.length > room",
+  "new": "piece.text.length >= room",
+  "risk": "exactly fitting page starts separate batch",
+  "expected_test": "PagePiecesTest.shortPagesShareOneReading",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "sequenceOf(\"\\n\\n\", \"\\n\", \". \", \" \")",
+  "new": "sequenceOf(\"\\n\", \"\\n\\n\", \". \", \" \")",
+  "risk": "paragraph preference changes",
+  "expected_test": "PagePiecesTest.nothingOfALongPageIsLostAndItIsCutWhereAParagraphEnds",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "it > from + size / 2",
+  "new": "it > from + size / 2 + 1",
+  "risk": "choose boundary differently",
+  "expected_test": "ADD midpoint line-break boundary",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "text.indexOf(quote)",
+  "new": "text.lastIndexOf(quote)",
+  "risk": "repeated benign quote surrounding context differs",
+  "expected_test": "ADD repeated quote context disambiguation",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/PagePieces.kt",
+  "old": "replace(Regex(\"\\\\s+\"), \" \").trim()",
+  "new": "replace(Regex(\"\\\\s+\"), \"  \").trim()",
+  "risk": "surrounding whitespace rendering",
+  "expected_test": "PagePiecesTest.theLinesAroundAQuoteAreWholeWords",
+  "near": [
+   "*PagePiecesTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "it.ask.equals(words, ignoreCase = true)",
+  "new": "it.ask.equals(words, ignoreCase = false)",
+  "risk": "case duplicate task headings appear",
+  "expected_test": "ADD case duplicate plan heading",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "appendLine(\"  searched: \" + part.searches.joinToString(\"; \"))",
+  "new": "appendLine(\"  searched: \" + part.searches.joinToString(\" | \"))",
+  "risk": "search history format changes",
+  "expected_test": "ResearchPlanTest.theJudgeSeesEveryPartWithWhatWasFoundAndSearched",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "const val PATIENCE = 2",
+  "new": "const val PATIENCE = 1",
+  "risk": "earlier diagnosis of insufficient information in synthetic fixture; no guard weakened",
+  "expected_test": "ResearchPlanTest.aPartStaysOpenWhileItBringsNewsAndIsGivenUpAfterTwoDryLooks",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "rows.opt(it) as? Int }.filter { it in 1..count }",
+  "new": "rows.opt(it) as? Int }.filter { it in 1 until count }",
+  "risk": "last valid result omitted",
+  "expected_test": "ResearchPlanTest.repliesAreReadLeniently",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "part.ideas.joinToString(\"; \")",
+  "new": "part.ideas.joinToString(\", \")",
+  "risk": "ideas display punctuation changes",
+  "expected_test": "ADD ideas rendering",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-13",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchPlan.kt",
+  "old": "part.state.name.lowercase()",
+  "new": "part.state.name.uppercase()",
+  "risk": "plan status labels capitalized",
+  "expected_test": "ResearchPlanTest.theJudgeSeesEveryPartWithWhatWasFoundAndSearched",
+  "near": [
+   "*ResearchPlanTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-14",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "private companion object { const val FEW = 2 }",
+  "new": "private companion object { const val FEW = 1 }",
+  "risk": "one fewer fallback candidate on synthetic search",
+  "expected_test": "ADD fallback two result selection",
+  "near": [
+   "*ResearchCallsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "hostOf(url) }.distinct().joinToString(\", \")",
+  "new": "hostOf(url) }.distinct().joinToString(\" / \")",
+  "risk": "progress display separators differ",
+  "expected_test": "ADD reading progress with multiple hosts",
+  "near": [
+   "*ResearchCallsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchRounds.kt",
+  "old": "declared?.let { m -> m.keys().asSequence().joinToString(\"; \")",
+  "new": "declared?.let { m -> m.keys().asSequence().joinToString(\", \")",
+  "risk": "publisher metadata punctuation changes",
+  "expected_test": "ADD declared metadata rendering",
+  "near": [
+   "*ResearchCallsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "private const val NAMED = 3",
+  "new": "private const val NAMED = 2",
+  "risk": "one fewer prior public report summary",
+  "expected_test": "ADD three public library entries",
+  "near": [
+   "*EarlierResearchTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "private const val WORDS = 4_000",
+  "new": "private const val WORDS = 3_999",
+  "risk": "one fewer character in public report preview",
+  "expected_test": "ADD public library preview boundary",
+  "near": [
+   "*EarlierResearchTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "+ clean(row.question) + said(clean(report))",
+  "new": "+ clean(row.question) + \"\\n\" + said(clean(report))",
+  "risk": "library public summary blank line differs",
+  "expected_test": "EarlierResearchTest.whatWasFoundBeforeIsSaidWithItsPagesOnBothWays",
+  "moved": "same",
+  "near": [
+   "*EarlierResearchTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/EarlierResearch.kt",
+  "old": "else \"\") + \"\\nIt stood on: \"",
+  "new": "else \"\") + \"\\n\\nIt stood on: \"",
+  "risk": "public summary formatting differs",
+  "expected_test": "ADD public summary parity between two paths",
+  "moved": "same",
+  "near": [
+   "*EarlierResearchTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/SearchNarrow.kt",
+  "old": "it.length <= 253",
+  "new": "it.length < 253",
+  "risk": "boundary rejects longest plain name",
+  "expected_test": "ADD DNS-length normalization boundary with synthetic domain",
+  "near": [
+   "*SearchNarrowTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/SearchNarrow.kt",
+  "old": "it <= today",
+  "new": "it < today",
+  "risk": "today date no longer selectable",
+  "expected_test": "SearchNarrowTest.onlyARealDayThatHasComeNarrows",
+  "near": [
+   "*SearchNarrowTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "setScale(8, RoundingMode.HALF_EVEN)",
+  "new": "setScale(7, RoundingMode.HALF_EVEN)",
+  "risk": "one fewer decimal place for comparison",
+  "expected_test": "ADD eight decimal calculation precision",
+  "near": [
+   "*ResearchMeasurementsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "stripTrailingZeros().toPlainString()",
+  "new": "toPlainString()",
+  "risk": "trailing zeros displayed",
+  "expected_test": "ResearchMeasurementsTest.fourSourceResearchProducesVerifiedConclusion",
+  "near": [
+   "*ResearchMeasurementsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "group.distinct().joinToString(\" | \")",
+  "new": "group.distinct().joinToString(\"; \")",
+  "risk": "comparison report separator",
+  "expected_test": "ADD displayed conflicting publishers",
+  "near": [
+   "*ResearchMeasurementsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/research/ResearchMeasurements.kt",
+  "old": "(listOf(heading) + lines).joinToString(\"\\n\")",
+  "new": "(listOf(heading) + lines).joinToString(\"\\n\\n\")",
+  "risk": "comparison bullet layout",
+  "expected_test": "ADD source-disagreement report paragraph layout",
+  "near": [
+   "*ResearchMeasurementsTest",
+   "org.ecangi.agent.iaaa.research.*"
+  ]
+ },
+ {
+  "id": "M5-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/WebPdf.kt",
+  "old": "joinToString(\"\\n\\n\").ifEmpty",
+  "new": "joinToString(\"\\n\").ifEmpty",
+  "risk": "PDF page delimiter changes",
+  "expected_test": "WebPdfTest.everyPageIsKeptAndAPageWithoutWordsIsNamed",
+  "near": [
+   "*DurableWritesTest",
+   "*WebPdfTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M5-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/WebPdf.kt",
+  "old": "scanned.joinToString(\", \")",
+  "new": "scanned.joinToString(\"; \")",
+  "risk": "blank page numbers separator",
+  "expected_test": "ADD multiple blank page indices",
+  "near": [
+   "*DurableWritesTest",
+   "*WebPdfTest",
+   "org.ecangi.agent.iaaa.*"
+  ]
+ },
+ {
+  "id": "M5-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ListedTaskStep.kt",
+  "old": "private const val SHOWN = 20_000",
+  "new": "private const val SHOWN = 19_999",
+  "risk": "one fewer character in synthetic preceding report excerpt",
+  "expected_test": "ADD 6000 char step context",
+  "moved": "same, present limit",
+  "near": [
+   "*IntegrationAuthorityWitnessTest",
+   "*ListedTaskStepTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M5-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ListedTaskStep.kt",
+  "old": "appendLine(\"${i + 1}. ${step.instruction}\")",
+  "new": "appendLine(\"${i + 1}) ${step.instruction}\")",
+  "risk": "step heading formatting",
+  "expected_test": "ADD step context numbering format",
+  "near": [
+   "*IntegrationAuthorityWitnessTest",
+   "*ListedTaskStepTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M6-01",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "it * it }",
+  "new": "kotlin.math.abs(it) }",
+  "risk": "Brier metric replaced by absolute deviation for synthetic data",
+  "expected_test": "ForecastTest.accuracyIsMeasuredAgainstWhatHappenedAndOnlyClaimedWhenEnoughIsDecided",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-02",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "const val ENOUGH = 20",
+  "new": "const val ENOUGH = 21",
+  "risk": "higher sample threshold",
+  "expected_test": "ForecastTest.accuracyIsMeasuredAgainstWhatHappenedAndOnlyClaimedWhenEnoughIsDecided",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-03",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "private const val WIDTH = 20",
+  "new": "private const val WIDTH = 25",
+  "risk": "calibration grouping changes",
+  "expected_test": "ADD 20 percent bin boundaries",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-04",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "Math.round(chance * PERCENT).toInt()",
+  "new": "(chance * PERCENT).toInt()",
+  "risk": "rounded percentage truncates",
+  "expected_test": "ADD 49.5 percent boundary",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-05",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "private const val LEAST = 0.01",
+  "new": "private const val LEAST = 0.02",
+  "risk": "different log-odds endpoint smoothing",
+  "expected_test": "ADD exact endpoint smoothing",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-06",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "return 1 / (1 + exp(-mean))",
+  "new": "return 1 / (1 + exp(-mean * 0.9))",
+  "risk": "synthetic estimate aggregation shifts toward half",
+  "expected_test": "ForecastTest.separateEstimatesAreJoinedByTheirOdds",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-07",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/Forecast.kt",
+  "old": "done.map { it.miss }.average()",
+  "new": "done.map { it.miss }.max()",
+  "risk": "mean error becomes maximum",
+  "expected_test": "ADD unequal synthetic error sample",
+  "near": [
+   "*ForecastMindTest",
+   "*ForecastScreenTest",
+   "*ForecastStoreTest",
+   "*ForecastTest",
+   "*ForecastToolsTest",
+   "*ForecastWorkerTest",
+   "*PromiseAuthorshipRegressionTest",
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-08",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+  "old": "private const val SHOWN = 5",
+  "new": "private const val SHOWN = 4",
+  "risk": "one fewer scenario sensitivity value",
+  "expected_test": "ADD five sensitivity rows",
+  "near": [
+   "*WhatIfTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-09",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+  "old": "private const val ROUND = 10_000.0",
+  "new": "private const val ROUND = 1_000.0",
+  "risk": "less precision in scenario calculation display",
+  "expected_test": "WhatIfTest.twoOffersAreComparedAndTheTurningPointIsGiven",
+  "near": [
+   "*WhatIfTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-10",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+  "old": "seed = 1)",
+  "new": "seed = 2)",
+  "risk": "alternate deterministic split for synthetic correlations",
+  "expected_test": "ADD fixed repeatable split seed",
+  "near": [
+   "*WhatIfTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-11",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/WhatIf.kt",
+  "old": "it.first + \" / \" + it.second",
+  "new": "it.first + \" & \" + it.second",
+  "risk": "correlation display separator",
+  "expected_test": "WhatIfTest.whatMovesTogetherIsFound",
+  "near": [
+   "*WhatIfTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-12",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/ForecastMind.kt",
+  "old": "private const val MATERIAL = 24_000",
+  "new": "private const val MATERIAL = 23_999",
+  "risk": "one fewer character in public fixture excerpt",
+  "expected_test": "ADD exact public excerpt boundary",
+  "near": [
+   "*ForecastMindTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-13",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/foresight/ForecastMind.kt",
+  "old": "reply.optString(\"why\").trim()",
+  "new": "reply.optString(\"why\").trim().replace(\"\\n\", \" \")",
+  "risk": "reason paragraph formatting",
+  "expected_test": "ADD multiline reason preservation",
+  "near": [
+   "*ForecastMindTest",
+   "org.ecangi.agent.iaaa.foresight.*"
+  ]
+ },
+ {
+  "id": "M6-14",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+  "old": "private const val ROUND = 1000.0",
+  "new": "private const val ROUND = 100.0",
+  "risk": "forecast review error precision differs",
+  "expected_test": "ADD three decimal Brier display",
+  "near": [
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.brief.*"
+  ]
+ },
+ {
+  "id": "M6-15",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+  "old": "private const val WEEK = 7",
+  "new": "private const val WEEK = 6",
+  "risk": "one fewer day in default synthetic review",
+  "expected_test": "ADD default seven-day coverage",
+  "near": [
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.brief.*"
+  ]
+ },
+ {
+  "id": "M6-16",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+  "old": "sortedByDescending { it.value.size }",
+  "new": "sortedBy { it.value.size }",
+  "risk": "failure categories ordered by least frequent",
+  "expected_test": "ADD most frequent event first",
+  "near": [
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.brief.*"
+  ]
+ },
+ {
+  "id": "M6-17",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/brief/SelfReview.kt",
+  "old": "all.last().example",
+  "new": "all.first().example",
+  "risk": "example date selection changes",
+  "expected_test": "SelfReviewTest.onlyWhatWasRecordedInThoseDaysIsCounted",
+  "near": [
+   "*SelfReviewTest",
+   "org.ecangi.agent.iaaa.brief.*"
+  ]
+ },
+ {
+  "id": "M6-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+  "old": "private const val CLEAR = 0.05",
+  "new": "private const val CLEAR = 0.04",
+  "risk": "stricter statistical decision threshold",
+  "expected_test": "ADD paired p between .04 and .05",
+  "near": [
+   "*ModelTrialTest",
+   "*TrialToolsTest",
+   "org.ecangi.agent.iaaa.trial.*"
+  ]
+ },
+ {
+  "id": "M6-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+  "old": "private const val NANOS = 1e9",
+  "new": "private const val NANOS = 1e8",
+  "risk": "timing unit wrong",
+  "expected_test": "ModelTrialTest.bothGetEveryQuestionAndTheirTimeAndCost",
+  "near": [
+   "*ModelTrialTest",
+   "*TrialToolsTest",
+   "org.ecangi.agent.iaaa.trial.*"
+  ]
+ },
+ {
+  "id": "M6-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/trial/ModelTrial.kt",
+  "old": "all.sumOf { it.second } / NANOS / all.size",
+  "new": "all.maxOf { it.second } / NANOS",
+  "risk": "max latency reported instead of mean",
+  "expected_test": "ADD unequal latency sample",
+  "near": [
+   "*ModelTrialTest",
+   "*TrialToolsTest",
+   "org.ecangi.agent.iaaa.trial.*"
+  ]
+ },
+ {
+  "id": "M6-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+  "old": "const val MOST = 512",
+  "new": "const val MOST = 511",
+  "risk": "one fewer default token",
+  "expected_test": "ADD 512-token boundary",
+  "near": [
+   "*MeaningModelTest",
+   "*PieceTokenizerTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+  "old": "text.trim().replace(SPACES, SPACE)",
+  "new": "text.replace(SPACES, SPACE)",
+  "risk": "leading/trailing whitespace changes tokenizer",
+  "expected_test": "ADD whitespace normalization",
+  "near": [
+   "*MeaningModelTest",
+   "*PieceTokenizerTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+  "old": "a.left.compareTo(b.left)",
+  "new": "b.left.compareTo(a.left)",
+  "risk": "tie order of benign text tokens reversed",
+  "expected_test": "ADD equal-score merge tie",
+  "near": [
+   "*MeaningModelTest",
+   "*PieceTokenizerTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/PieceTokenizer.kt",
+  "old": "text.isEmpty()) return emptyList()",
+  "new": "text.isEmpty()) return listOf(UNKNOWN)",
+  "risk": "empty string tokenization changes",
+  "expected_test": "PieceTokenizerTest.aLongTextIsCutAndAnEmptyOneHasOnlyItsMarks",
+  "near": [
+   "*MeaningModelTest",
+   "*PieceTokenizerTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/MeaningModel.kt",
+  "old": "const val SIZE = 256",
+  "new": "const val SIZE = 255",
+  "risk": "one fewer vector component",
+  "expected_test": "ADD 256 dimensional embedding",
+  "near": [
+   "*MeaningIndexTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/meaning/MeaningModel.kt",
+  "old": "private const val THREADS = 4",
+  "new": "private const val THREADS = 3",
+  "risk": "thread count lower for local synthetic performance",
+  "expected_test": "ADD configured CPU thread count",
+  "near": [
+   "*MeaningIndexTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.meaning.*"
+  ]
+ },
+ {
+  "id": "M6-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+  "old": "private const val RRF_K = 60.0",
+  "new": "private const val RRF_K = 61.0",
+  "risk": "different fusion ranking of benign texts",
+  "expected_test": "ADD ranking golden test",
+  "near": [
+   "*HybridRetrieverTest",
+   "*MeaningMemoryTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M6-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+  "old": "const val MIN_NEAR = 0.22f",
+  "new": "const val MIN_NEAR = 0.23f",
+  "risk": "stricter semantic relevance cutoff, synthetic text only",
+  "expected_test": "ADD exact relevance equality",
+  "near": [
+   "*HybridRetrieverTest",
+   "*MeaningMemoryTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M6-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+  "old": "const val MIN_TRIGRAM = 0.22",
+  "new": "const val MIN_TRIGRAM = 0.23",
+  "risk": "stricter lexical relevance cutoff",
+  "expected_test": "ADD trigram relevance at threshold",
+  "near": [
+   "*HybridRetrieverTest",
+   "*MeaningMemoryTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M6-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/HybridRetriever.kt",
+  "old": "sortedByDescending { it.value }.take(limit)",
+  "new": "sortedByDescending { it.value }.take((limit - 1).coerceAtLeast(0))",
+  "risk": "one fewer returned benign ranked item",
+  "expected_test": "ADD rank limit exact",
+  "near": [
+   "*HybridRetrieverTest",
+   "*MeaningMemoryTest",
+   "*MeaningModelTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M7-01",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "maxLines = 4, overflow",
+  "new": "maxLines = 3, overflow",
+  "risk": "fewer visible words in benign draft display",
+  "expected_test": "ADD long spoken transcript legibility",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-02",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "heightIn(min = 64.dp)",
+  "new": "heightIn(min = 60.dp)",
+  "risk": "smaller visual control",
+  "expected_test": "ADD accessible button size",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-03",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "padding(horizontal = 8.dp).testTag",
+  "new": "padding(horizontal = 10.dp).testTag",
+  "risk": "horizontal inset differs",
+  "expected_test": "ADD narrow display layout",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-04",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "Arrangement.spacedBy(8.dp)",
+  "new": "Arrangement.spacedBy(6.dp)",
+  "risk": "control spacing difference",
+  "expected_test": "ADD narrow display spacing",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-05",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "Column(Modifier.padding(12.dp)",
+  "new": "Column(Modifier.padding(10.dp)",
+  "risk": "panel padding differs",
+  "expected_test": "ADD panel alignment",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-06",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "textAlign = TextAlign.Center",
+  "new": "textAlign = TextAlign.Start",
+  "risk": "transcript alignment changes",
+  "expected_test": "ADD Arabic and French direction snapshot",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-07",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "tr(\"أسمعك، تكلّم.\")",
+  "new": "tr(\"أسمعك، تكلّم\")",
+  "risk": "listening status punctuation",
+  "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-08",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "tr(\"أعمل على طلبك.\")",
+  "new": "tr(\"أعمل على طلبك\")",
+  "risk": "working status punctuation",
+  "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-09",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "tr(\"أتكلّم الآن.\")",
+  "new": "tr(\"أتكلّم الآن\")",
+  "risk": "speaking status punctuation",
+  "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-10",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPanel.kt",
+  "old": "tr(\"تابع الحديث\")",
+  "new": "tr(\"استأنف الحديث\")",
+  "risk": "resume label localization differs",
+  "expected_test": "TalkPanelTest.everyMomentHasItsWordsAndItsButton",
+  "near": [
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-11",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPhone.kt",
+  "old": "tr(\"أعمل على طلبك.\")",
+  "new": "tr(\"أعمل على طلبك\")",
+  "risk": "audible waiting phrase punctuation",
+  "expected_test": "ADD exact short waiting message",
+  "near": [
+   "*TalkPhoneTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-12",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/TalkPhone.kt",
+  "old": "tr(\"ما زلت أعمل على طلبك منذ %s دقائق.\", minutes)",
+  "new": "tr(\"ما زلت أعمل على طلبك منذ %s دقائق\", minutes)",
+  "risk": "audible long waiting phrase punctuation",
+  "expected_test": "ADD exact long waiting message",
+  "near": [
+   "*TalkPhoneTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-13",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+  "old": "private const val BEFORE = 40",
+  "new": "private const val BEFORE = 39",
+  "risk": "caption context one char shorter",
+  "expected_test": "ADD caption previous-word boundary",
+  "near": [
+   "*VoiceBarTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-14",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+  "old": "private const val WINDOW = 110",
+  "new": "private const val WINDOW = 109",
+  "risk": "caption window one char shorter",
+  "expected_test": "ADD caption 110 char width",
+  "near": [
+   "*VoiceBarTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-15",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/VoiceBar.kt",
+  "old": "fontWeight = FontWeight.Bold",
+  "new": "fontWeight = FontWeight.Medium",
+  "risk": "current word highlight contrast changes",
+  "expected_test": "ADD caption highlight",
+  "near": [
+   "*VoiceBarTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-16",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/SpokenTurn.kt",
+  "old": "Speak as in a conversation: the answer itself first",
+  "new": "Speak as in a conversation: the answer itself first.",
+  "risk": "speaking format punctuation only",
+  "expected_test": "SpokenTurnTest.aSpokenTurnTellsTheMindItWillBeHeard",
+  "near": [
+   "*SpokenTurnTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-17",
+  "file": "app/src/main/java/org/ecangi/agent/cleanv2/voice/SpokenTurn.kt",
+  "old": "No tables, no headings, no lists of links;",
+  "new": "Use spoken prose instead of tables, headings or lists of links;",
+  "risk": "equivalent phrasing candidate for formatting evaluator",
+  "expected_test": "SpokenTurnTest.aSpokenTurnTellsTheMindItWillBeHeard",
+  "near": [
+   "*SpokenTurnTest",
+   "org.ecangi.agent.cleanv2.voice.*"
+  ]
+ },
+ {
+  "id": "M7-18",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+  "old": "private const val PART = 6000",
+  "new": "private const val PART = 5999",
+  "risk": "benign long text batch boundary changes",
+  "expected_test": "ADD 6000 character partition",
+  "near": [
+   "*C4GovernanceTest",
+   "*C4ThirdAuditTest",
+   "*ChatProjectTest",
+   "*FactExtractorTest",
+   "*OutboundPolicyTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M7-19",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+  "old": "it > most / 2 }\n                ?:",
+  "new": "it > most / 2 + 1 }\n                ?:",
+  "risk": "sentence boundary preference changes",
+  "expected_test": "ADD midpoint punctuation partition",
+  "moved": "same",
+  "near": [
+   "*C4GovernanceTest",
+   "*C4ThirdAuditTest",
+   "*ChatProjectTest",
+   "*FactExtractorTest",
+   "*OutboundPolicyTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M7-20",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+  "old": "charArrayOf('\\n', '.', '!', '?', '؟', '؛')",
+  "new": "charArrayOf('\\n', '.', '!', '?', '؟', '؛', ':')",
+  "risk": "extra sentence split candidate on ordinary prose",
+  "expected_test": "ADD colon boundary preserving all words",
+  "near": [
+   "*C4GovernanceTest",
+   "*C4ThirdAuditTest",
+   "*ChatProjectTest",
+   "*FactExtractorTest",
+   "*OutboundPolicyTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M7-21",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/FactExtractor.kt",
+  "old": "out += rest.take(at).trim()",
+  "new": "out += rest.take(at).trimEnd()",
+  "risk": "leading whitespace representation in part",
+  "expected_test": "ADD multiline spacing invariant",
+  "near": [
+   "*C4GovernanceTest",
+   "*C4ThirdAuditTest",
+   "*ChatProjectTest",
+   "*FactExtractorTest",
+   "*OutboundPolicyTest",
+   "org.ecangi.agent.iaaa.deepmemory.*"
+  ]
+ },
+ {
+  "id": "M7-22",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "private const val LINE = 220",
+  "new": "private const val LINE = 219",
+  "risk": "one fewer preview character",
+  "expected_test": "ADD 220 char summary boundary",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-23",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "private const val ENOUGH_TO_RECKON = 2",
+  "new": "private const val ENOUGH_TO_RECKON = 3",
+  "risk": "stricter estimate sample requirement",
+  "expected_test": "ProgressWordsTest.theMessageCountsWhatIsFinishedAndReckonsTheRestFromIt",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-24",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "(millis + MINUTE / 2) / MINUTE",
+  "new": "millis / MINUTE",
+  "risk": "elapsed minute rounds down",
+  "expected_test": "ProgressWordsTest.theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-25",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "planned.map { \"• \" + short(it.text) }",
+  "new": "planned.map { \"- \" + short(it.text) }",
+  "risk": "bullet style changed",
+  "expected_test": "ProgressWordsTest.theFirstMessageIsThePlan",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-26",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "found.lastOrNull { it.major } ?: found.lastOrNull()",
+  "new": "found.firstOrNull { it.major } ?: found.lastOrNull()",
+  "risk": "old important benign finding shown instead of latest",
+  "expected_test": "ProgressWordsTest.theLatestImportantFindIsNamedAndHalfAMinuteIsRoundedUp",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-27",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "joinToString(\" \").ifEmpty { tr(\"العمل مستمر\") }",
+  "new": "joinToString(\" / \").ifEmpty { tr(\"العمل مستمر\") }",
+  "risk": "persistent progress display separator",
+  "expected_test": "ADD concise status formatting",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-28",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/progress/ProgressWords.kt",
+  "old": "substringBeforeLast(' ') + \"…\"",
+  "new": "substringBeforeLast(' ') + \"...\"",
+  "risk": "preview ellipsis style",
+  "expected_test": "ADD long word ellipsis",
+  "near": [
+   "*ProgressWordsTest",
+   "*WorkLogTest",
+   "org.ecangi.agent.iaaa.progress.*"
+  ]
+ },
+ {
+  "id": "M7-29",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibrary.kt",
+  "old": "private const val WORDS = 1500",
+  "new": "private const val WORDS = 1499",
+  "risk": "one fewer preview character, full record unchanged",
+  "expected_test": "ADD library preview boundary",
+  "near": [
+   "*EarlierResearchTest",
+   "*LibraryBackupTest",
+   "*LibraryCopiesTest",
+   "*LibraryItemTest",
+   "*LibraryKeeperTest",
+   "*LibraryOwedTest",
+   "*LibraryRoomTest",
+   "*MeaningMemoryTest",
+   "*ResearchLibraryTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ },
+ {
+  "id": "M7-30",
+  "file": "app/src/main/java/org/ecangi/agent/iaaa/library/ResearchLibrary.kt",
+  "old": "sortedByDescending { it.at }",
+  "new": "sortedBy { it.at }",
+  "risk": "library display oldest first",
+  "expected_test": "ADD recent reports order",
+  "near": [
+   "*EarlierResearchTest",
+   "*LibraryBackupTest",
+   "*LibraryCopiesTest",
+   "*LibraryItemTest",
+   "*LibraryKeeperTest",
+   "*LibraryOwedTest",
+   "*LibraryRoomTest",
+   "*MeaningMemoryTest",
+   "*ResearchLibraryTest",
+   "*ResearchLibraryToolTest",
+   "org.ecangi.agent.iaaa.library.*"
+  ]
+ }
+]

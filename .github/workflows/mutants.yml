@@ -1,0 +1,23 @@
+name: Planted faults of an audit (no key, no cost)
+on:
+  push:
+    branches: ["trial/mutants-all-plus24"]
+permissions:
+  contents: read
+jobs:
+  faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix: { part: ['M3-01,M3-02,M3-03,M3-04,M3-05,M3-06,M3-07,M3-08', 'M3-09,M3-10,M3-11,M3-12,M3-13,M3-14,M3-15,M3-16', 'M3-17,M3-18,M3-19,M3-20,M3-21,M3-22,M3-23,M3-24', 'M3-25,M3-26,M3-27,M3-28,M3-29,M3-30,M3-31,M3-32', 'M3-33,M3-34,M3-35,M3-36,M3-37,M3-38,M3-39,M3-40', 'M4-01,M4-02,M4-03,M4-04,M4-05,M4-06,M4-07,M4-08', 'M4-09,M4-10,M4-11,M4-12,M4-13,M4-14,M4-15,M4-16', 'M4-17,M4-18,M4-19,M4-20,M4-21,M4-22,M4-23,M4-24', 'M4-25,M4-26,M4-27,M4-28,M4-29,M4-30,M5-01,M5-02', 'M5-03,M5-04,M5-05,M5-06,M5-07,M5-08,M5-09,M5-10', 'M5-11,M5-12,M5-13,M5-14,M5-15,M5-16,M5-17,M5-18', 'M5-19,M5-20,M5-21,M5-22,M5-23,M5-24,M5-25,M5-26', 'M5-27,M5-28,M5-29,M5-30,M6-01,M6-02,M6-03,M6-04', 'M6-05,M6-06,M6-07,M6-08,M6-09,M6-10,M6-11,M6-12', 'M6-13,M6-14,M6-15,M6-16,M6-17,M6-18,M6-19,M6-20', 'M6-21,M6-22,M6-23,M6-24,M6-25,M6-26,M6-27,M6-28', 'M6-29,M6-30,M7-01,M7-02,M7-03,M7-04,M7-05,M7-06', 'M7-07,M7-08,M7-09,M7-10,M7-11,M7-12,M7-13,M7-14', 'M7-15,M7-16,M7-17,M7-18,M7-19,M7-20,M7-21,M7-22', 'M7-23,M7-24,M7-25,M7-26,M7-27,M7-28,M7-29,M7-30'] }
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: python3 mutants.py ${{ matrix.part }}
